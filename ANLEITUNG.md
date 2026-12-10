@@ -1,6 +1,6 @@
 # IonoTTY by OK2ZAW: Anleitung
 
-Programmversion 0.10.0. Die Anleitung beschreibt, was IonoTTY kann und wie
+Programmversion 0.11.0. Die Anleitung beschreibt, was IonoTTY kann und wie
 man es mit Logger und Funkgerät verbindet. Am Ende zeigt sie, wie die
 Kommunikation mit den DXLog-Fenstern und mit der EasyFSK/TinyFSK-Box
 aussieht.
@@ -56,6 +56,10 @@ kleiner.
 
 <img src="docs/okno-uzke.png" alt="IonoTTY, schmales Fenster" width="300">
 
+**Dunkler Modus** (Settings → Dark mode, seit 0.11.0):
+
+![IonoTTY, dunkler Modus](docs/okno-tmave.png)
+
 Von oben nach unten:
 
 - **Menü**: File, View, Decode, Settings, Help.
@@ -63,7 +67,10 @@ Von oben nach unten:
   Signal** setzt die Mitte des Paares. Rechts oben steht die Skala (z. B.
   „AGC 2 dB/div“).
 - **XY-Anzeige** rechts neben dem Spektrum, wie in MMTTY. Ein abgestimmtes
-  Signal zeichnet ein Kreuz „+“, Verstimmung verkürzt die Arme.
+  Signal zeichnet ein Kreuz „+“, Verstimmung verkürzt die Arme. Seit 0.11.0
+  wie ein Oszilloskop-Schirm gezeichnet: eine glatte, kantengeglättete
+  Spur, die etwa 0,25 s nachleuchtet. Formen, denen die Spur ständig folgt,
+  leuchten hell, Rauschen bleibt ein schwacher Schleier.
 - **Wasserfall** unter dem Spektrum (View → Waterfall).
 - **Decoderfenster** in der Reihenfolge C, A, B. Über jedem stehen eine
   Beschriftung und die Tasten **A−** / **A+** (Schriftgröße) und **Clear**
@@ -100,6 +107,9 @@ es an das DXLog-Fenster (`CALL|…`, siehe Kapitel 8).
 - **Controls bar**: Zeile mit AFC, Rev, UOS, SQ, WF, SCP und der Auswahl
   Logger. Ist sie ausgeblendet, liegen diese Elemente im Fenster Settings.
 - **Clear text**: löscht alle Fenster.
+- **Always on top**: das IonoTTY-Fenster bleibt immer im Vordergrund
+  (wie in Settings).
+- **Dark mode**: dunkle Farben (wie in Settings).
 
 ### Decode
 - **C: DeepRTTY (neural)**: neuronales Netz. Liest schwache und gestörte
@@ -131,6 +141,8 @@ Ein ausgeschalteter Decoder verschwindet mitsamt seinem Fenster.
 | AFC, Rev, UOS, SQ, WF | liegen hier, wenn die Controls bar ausgeblendet ist |
 | SCP, -> logger, Get DB | Rufzeichenvorschläge ein/aus; „-> logger“ schickt sie auch an den Logger; Get DB lädt die eingeschalteten Datenbanken |
 | Logger: A / B / C / A+C / B+C | aus welchem Fenster der Text an den Logger geht |
+| Always on top | das IonoTTY-Fenster bleibt im Vordergrund, nichts verdeckt es (seit 0.11.0) |
+| Dark mode | dunkle Farben: Hauptfenster, Textfenster, Settings, Datenbanken, About. Schaltet sofort um. Titelleiste und Menüs werden unter Windows 10 (ab 1903) und 11 dunkel (seit 0.11.0) |
 
 Kurze Erklärung der Schalter:
 

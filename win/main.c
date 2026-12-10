@@ -57,8 +57,8 @@
 #include "mmtty_proto.h"
 
 #define APP_NAME    L"IonoTTY by OK2ZAW"
-#define APP_VERSION "0.10.0"
-#define APP_VERSION_W L"0.10.0"
+#define APP_VERSION "0.11.0"
+#define APP_VERSION_W L"0.11.0"
 #define VERID       "Ver1.70"        /* what hosts read from verMMTTY      */
 #define AUDIO_FS    11025.0
 #define TICK_MS     100
@@ -108,6 +108,9 @@ typedef struct {
   int     db_lotw_days;          /* LoTW: users who uploaded within so many days */
   wchar_t db_hist_path[MAX_PATH];/* N1MM call history file                       */
   int     db_ask, db_ask_days;   /* at start, offer files older than so many days */
+  /* 0.11.0 */
+  int     topmost;               /* the main window always on top          */
+  int     dark;                  /* dark colours                           */
 } Settings;
 
 static Settings S = {
@@ -236,6 +239,8 @@ static void settings_load(void) {
   GetPrivateProfileStringW(g_sec, L"db_history_file", L"", S.db_hist_path, MAX_PATH, g_ini);
   S.db_ask = ini_get_i(L"db_ask_update", 1) != 0;
   S.db_ask_days = ini_get_i(L"db_ask_days", 7);
+  S.topmost = ini_get_i(L"always_on_top", 0) != 0;
+  S.dark = ini_get_i(L"dark_mode", 0) != 0;
   if (S.db_ask_days < 1 || S.db_ask_days > 365) S.db_ask_days = 7;
 }
 
@@ -294,6 +299,8 @@ static void settings_save(void) {
   WritePrivateProfileStringW(g_sec, L"db_history_file", S.db_hist_path, g_ini);
   ini_set_i(L"db_ask_update", S.db_ask);
   ini_set_i(L"db_ask_days", S.db_ask_days);
+  ini_set_i(L"always_on_top", S.topmost);
+  ini_set_i(L"dark_mode", S.dark);
 }
 
 /* ---- DSP (audio thread) ---------------------------------------------------- */
@@ -325,6 +332,7 @@ static float     g_xy_gref = 1.0f;     /* reference filter's gain at the tones *
 #define XY_N 2048
 static float     g_xy[XY_N][3];
 static unsigned  g_xyhead;
+static unsigned  g_xycnt;              /* samples written, ever (0.11.0) */
 static void bp_set(Bp2 *f, double fc, double bw, int ns) {
   f->ns = ns;
   const double w0 = 2.0 * M_PI * fc / AUDIO_FS, q = fc / bw, al = sin(w0) / (2.0 * q);
@@ -530,6 +538,7 @@ static void on_audio(ma_device *dev, void *out, const void *in, ma_uint32 n) {
       g_xy[g_xyhead][2] = bp_run(&g_bpr, mono[i]);
       g_xyhead = (g_xyhead + 1) % XY_N;
     }
+    g_xycnt += m;
     if (g_zoom && zoom_feed(g_zoom, mono, (int)m)) {
       int zn;
       const float *zb = zoom_bins(g_zoom, &zn, &g_zb_f0, &g_zb_df);
@@ -976,10 +985,11 @@ enum {
   ID_RXIN, ID_TXOUT, ID_COM, ID_TCIADDR, ID_TXTEXT, ID_TXSEND, ID_TXSTOP, ID_WF,
   ID_LEAD, ID_TAIL, ID_SETCLOSE, ID_CLRA, ID_CLRB, ID_CLRC, ID_RXC,
   ID_TCILOG, ID_TCILOGCOPY, ID_TCILOGCLR, ID_TCIRECON, ID_DXL, ID_DXLHOST, ID_DXLPORT,
+  ID_TOPMOST, ID_DARK,
   ID_DXP0 = 940, ID_DXPP0 = 950,      /* + pane: per-decoder UDP on / port */
   ID_FMINUS = 260, ID_FPLUS = 270,   /* + pane */
   /* menu (0.5.2) */
-  ID_M_EXIT = 300, ID_M_WF, ID_M_SETTINGS, ID_M_SCPDL, ID_M_ABOUT, ID_M_CLEAR, ID_M_AGC, ID_M_DEEP, ID_M_DEEPLOW, ID_M_DECA, ID_M_DECB, ID_M_TXBAR, ID_M_CTLBAR, ID_M_SPEC, ID_M_DB,
+  ID_M_EXIT = 300, ID_M_WF, ID_M_SETTINGS, ID_M_SCPDL, ID_M_ABOUT, ID_M_CLEAR, ID_M_AGC, ID_M_DEEP, ID_M_DEEPLOW, ID_M_DECA, ID_M_DECB, ID_M_TXBAR, ID_M_CTLBAR, ID_M_SPEC, ID_M_DB, ID_M_TOP, ID_M_DARK,
   ID_M_SPAN0 = 320,                   /* + index into g_spans */
 };
 static const int g_spans[] = { 0, 250, 350, 400, 500, 600, 700, 1000 };
@@ -993,7 +1003,7 @@ static HWND h_device, h_source, h_mark, h_shift, h_baud, h_afc, h_rev, h_uos, h_
             h_rxin, h_txout, h_com, h_tciaddr, h_txtext, h_txsend, h_txstop, h_txstat, h_wf,
             h_lead, h_tail, h_clr[NPANE], h_fm[NPANE], h_fp[NPANE], h_ctlnote,
             h_tcilog, h_tcilogbtn, h_tcilogcopy, h_tcilogclr, h_tcirecon,
-            h_dxl, h_dxlhost, h_dxlport, h_dxp[3], h_dxpp[3];
+            h_dxl, h_dxlhost, h_dxlport, h_dxp[3], h_dxpp[3], h_top, h_dark;
 static int      g_tcilog_open;          /* 0.7.1: Settings → TCI log expanded */
 static unsigned g_tcilog_serial = ~0u;
 static HFONT    g_logfont;
@@ -1003,6 +1013,7 @@ static int   g_ui_busy;
 static RECT  g_spec_rc, g_level_rc, g_xy_rc;
 static float g_xyd[XY_N][3];
 static float g_xyd_gref = 1.0f;
+static unsigned g_xyd_new;      /* samples in g_xyd new since the last snapshot */
 static float g_floor = -1;      /* tracked noise floor, spectrum units */
 /* the zoom frame on the GUI side; g_zd_n = 0 until the first one */
 static float  g_zd[ZB_MAX];
@@ -1010,6 +1021,308 @@ static int    g_zd_n;
 static double g_zd_f0, g_zd_df;
 static RttyStatus g_st;
 static int   g_level;
+
+/* ---- dark mode and always on top (0.11.0) ------------------------------------
+ * Without a manifest the controls are the classic ones, so WM_CTLCOLOR*
+ * colours labels, check boxes, edits and lists; push buttons turn owner
+ * drawn while dark. The title bar (DWM), the menus (uxtheme's dark app
+ * mode, Windows 10 1903+) and the menu bar (drawn here through the
+ * undocumented WM_UAHDRAWMENU*) follow where Windows has them; elsewhere
+ * they stay light. The spectrum, waterfall and XY were dark already. */
+#define DK_BG    RGB(32, 34, 38)      /* window face      */
+#define DK_CTL   RGB(44, 47, 53)      /* edits, lists     */
+#define DK_RX    RGB(22, 24, 28)      /* the text panes   */
+#define DK_TXT   RGB(222, 225, 230)
+#define DK_DIM   RGB(150, 155, 163)
+#define DK_BAR   RGB(38, 40, 45)      /* menu bar         */
+#define DK_HOT   RGB(64, 68, 77)
+static HBRUSH g_dk_bg, g_dk_ctl, g_dk_rx, g_dk_bar, g_dk_hot;
+
+/* the panes' colours are kept as the light ones and mapped when shown */
+static const COLORREF g_dk_map[][2] = {
+  { RGB(0, 0, 0),       RGB(222, 225, 230) },   /* sure            */
+  { RGB(190, 120, 0),   RGB(240, 178, 64) },    /* fair: amber     */
+  { RGB(210, 40, 30),   RGB(255, 102, 92) },    /* weak: red       */
+  { RGB(160, 160, 160), RGB(112, 117, 125) },   /* a guess: grey   */
+  { RGB(20, 80, 220),   RGB(110, 165, 255) },   /* (CALL)          */
+  { RGB(150, 60, 0),    RGB(255, 145, 80) },    /* sent text       */
+};
+#define NDKMAP ((int)(sizeof g_dk_map / sizeof g_dk_map[0]))
+static COLORREF dk_col(COLORREF c, int to_dark) {
+  for (int i = 0; i < NDKMAP; i++) if (g_dk_map[i][!to_dark] == c) return g_dk_map[i][to_dark];
+  return c;
+}
+
+static void dk_brushes(void) {
+  if (g_dk_bg) return;
+  g_dk_bg = CreateSolidBrush(DK_BG);
+  g_dk_ctl = CreateSolidBrush(DK_CTL);
+  g_dk_rx = CreateSolidBrush(DK_RX);
+  g_dk_bar = CreateSolidBrush(DK_BAR);
+  g_dk_hot = CreateSolidBrush(DK_HOT);
+}
+
+static int is_class(HWND h, const wchar_t *cls) {
+  wchar_t b[32];
+  return GetClassNameW(h, b, 32) && !_wcsicmp(b, cls);
+}
+
+/* WM_CTLCOLOR* of any of our windows; NULL = not handled (light) */
+static HBRUSH dk_ctlcolor(UINT msg, HDC dc, HWND ctl) {
+  if (!S.dark) return NULL;
+  switch (msg) {
+  case WM_CTLCOLOREDIT:
+  case WM_CTLCOLORLISTBOX:
+    SetTextColor(dc, DK_TXT);
+    SetBkColor(dc, DK_CTL);
+    return g_dk_ctl;
+  case WM_CTLCOLORSTATIC:
+    if (is_class(ctl, L"Edit")) {                  /* read-only edits */
+      const int rx = ctl == h_rx[0] || ctl == h_rx[1] || ctl == h_rx[2];
+      SetTextColor(dc, DK_TXT);
+      SetBkColor(dc, rx ? DK_RX : DK_CTL);
+      return rx ? g_dk_rx : g_dk_ctl;
+    }
+    SetTextColor(dc, IsWindowEnabled(ctl) ? DK_TXT : DK_DIM);
+    SetBkColor(dc, DK_BG);
+    return g_dk_bg;
+  case WM_CTLCOLORBTN:
+  case WM_CTLCOLORDLG:
+    SetTextColor(dc, DK_TXT);
+    SetBkColor(dc, DK_BG);
+    return g_dk_bg;
+  }
+  return NULL;
+}
+
+/* owner-drawn push button while dark */
+static int dk_drawitem(const DRAWITEMSTRUCT *d) {
+  if (d->CtlType != ODT_BUTTON) return 0;
+  HDC dc = d->hDC;
+  RECT r = d->rcItem;
+  const int down = (d->itemState & ODS_SELECTED) != 0, off = (d->itemState & ODS_DISABLED) != 0;
+  const int def = GetPropW(d->hwndItem, L"IonoBS") == (HANDLE)(INT_PTR)(BS_DEFPUSHBUTTON + 1);
+  HBRUSH b = CreateSolidBrush(down ? RGB(74, 79, 90) : RGB(54, 58, 66));
+  FillRect(dc, &r, b);
+  DeleteObject(b);
+  HPEN p = CreatePen(PS_SOLID, 1, (d->itemState & ODS_FOCUS) || def ? RGB(110, 150, 215) : RGB(88, 94, 106));
+  HGDIOBJ op = SelectObject(dc, p), ob = SelectObject(dc, GetStockObject(NULL_BRUSH));
+  Rectangle(dc, r.left, r.top, r.right, r.bottom);
+  SelectObject(dc, op); SelectObject(dc, ob);
+  DeleteObject(p);
+  wchar_t t[64];
+  GetWindowTextW(d->hwndItem, t, 64);
+  HGDIOBJ of = SelectObject(dc, (HFONT)SendMessageW(d->hwndItem, WM_GETFONT, 0, 0));
+  SetBkMode(dc, TRANSPARENT);
+  SetTextColor(dc, off ? RGB(110, 114, 122) : DK_TXT);
+  if (down) OffsetRect(&r, 1, 1);
+  DrawTextW(dc, t, -1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE |
+                         ((d->itemState & ODS_NOACCEL) ? DT_HIDEPREFIX : 0));
+  SelectObject(dc, of);
+  return 1;
+}
+
+/* uxtheme / dwmapi, loaded by hand: missing on old Windows and in Wine */
+typedef HRESULT (WINAPI *SetWindowThemeFn)(HWND, LPCWSTR, LPCWSTR);
+typedef int     (WINAPI *SetPreferredAppModeFn)(int);      /* uxtheme #135 */
+typedef BOOL    (WINAPI *AllowDarkModeForWindowFn)(HWND, BOOL); /* #133 */
+typedef void    (WINAPI *FlushMenuThemesFn)(void);         /* #136 */
+typedef HRESULT (WINAPI *DwmSetWindowAttributeFn)(HWND, DWORD, LPCVOID, DWORD);
+static SetWindowThemeFn         p_SetWindowTheme;
+static SetPreferredAppModeFn    p_SetPreferredAppMode;
+static AllowDarkModeForWindowFn p_AllowDarkModeForWindow;
+static FlushMenuThemesFn        p_FlushMenuThemes;
+static DwmSetWindowAttributeFn  p_DwmSetWindowAttribute;
+
+static void dk_load(void) {
+  static int done;
+  if (done) return;
+  done = 1;
+  dk_brushes();
+  HMODULE ux = LoadLibraryW(L"uxtheme.dll"), dwm = LoadLibraryW(L"dwmapi.dll");
+  if (ux) p_SetWindowTheme = (SetWindowThemeFn)(void *)GetProcAddress(ux, "SetWindowTheme");
+  if (dwm) p_DwmSetWindowAttribute = (DwmSetWindowAttributeFn)(void *)GetProcAddress(dwm, "DwmSetWindowAttribute");
+  /* the ordinals mean these functions from Windows 10 1903 (build 18362) */
+  typedef LONG (WINAPI *RtlGetVersionFn)(OSVERSIONINFOW *);
+  HMODULE nt = GetModuleHandleW(L"ntdll.dll");
+  RtlGetVersionFn rgv = nt ? (RtlGetVersionFn)(void *)GetProcAddress(nt, "RtlGetVersion") : NULL;
+  OSVERSIONINFOW vi = { sizeof vi };
+  if (ux && rgv && !rgv(&vi) && vi.dwMajorVersion >= 10 && vi.dwBuildNumber >= 18362 &&
+      !GetProcAddress(nt, "wine_get_version")) {
+    p_SetPreferredAppMode = (SetPreferredAppModeFn)(void *)GetProcAddress(ux, MAKEINTRESOURCEA(135));
+    p_AllowDarkModeForWindow = (AllowDarkModeForWindowFn)(void *)GetProcAddress(ux, MAKEINTRESOURCEA(133));
+    p_FlushMenuThemes = (FlushMenuThemesFn)(void *)GetProcAddress(ux, MAKEINTRESOURCEA(136));
+  }
+}
+
+/* a top-level window: background, title bar, its push buttons */
+static BOOL CALLBACK dk_child(HWND c, LPARAM dark) {
+  if (is_class(c, L"Button")) {
+    LONG_PTR st = GetWindowLongPtrW(c, GWL_STYLE);
+    const LONG_PTR type = st & BS_TYPEMASK;
+    INT_PTR keep = (INT_PTR)GetPropW(c, L"IonoBS");
+    if (dark && (type == BS_PUSHBUTTON || type == BS_DEFPUSHBUTTON)) {
+      SetPropW(c, L"IonoBS", (HANDLE)(INT_PTR)(type + 1));
+      SetWindowLongPtrW(c, GWL_STYLE, (st & ~BS_TYPEMASK) | BS_OWNERDRAW);
+    } else if (!dark && keep && type == BS_OWNERDRAW) {
+      SetWindowLongPtrW(c, GWL_STYLE, (st & ~BS_TYPEMASK) | (keep - 1));
+      RemovePropW(c, L"IonoBS");
+    }
+  }
+  /* the sunken 3-D edge is drawn in light system colours: a flat one */
+  if (is_class(c, L"Edit") || is_class(c, MSFTEDIT_CLASS)) {
+    const LONG_PTR ex = GetWindowLongPtrW(c, GWL_EXSTYLE), st = GetWindowLongPtrW(c, GWL_STYLE);
+    if (dark && (ex & WS_EX_CLIENTEDGE)) {
+      SetPropW(c, L"IonoEX", (HANDLE)1);
+      SetWindowLongPtrW(c, GWL_EXSTYLE, ex & ~WS_EX_CLIENTEDGE);
+      SetWindowLongPtrW(c, GWL_STYLE, st | WS_BORDER);
+    } else if (!dark && GetPropW(c, L"IonoEX")) {
+      RemovePropW(c, L"IonoEX");
+      SetWindowLongPtrW(c, GWL_EXSTYLE, ex | WS_EX_CLIENTEDGE);
+      SetWindowLongPtrW(c, GWL_STYLE, st & ~WS_BORDER);
+    }
+    SetWindowPos(c, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+  }
+  if (p_SetWindowTheme && (c == h_rx[0] || c == h_rx[1] || c == h_rx[2] || c == h_tcilog || is_class(c, L"ComboBox"))) {
+    if (p_AllowDarkModeForWindow) p_AllowDarkModeForWindow(c, (BOOL)dark);
+    p_SetWindowTheme(c, dark ? L"DarkMode_Explorer" : NULL, NULL);   /* the scroll bars */
+  }
+  InvalidateRect(c, NULL, TRUE);
+  return TRUE;
+}
+
+static void dk_window(HWND h) {
+  if (!h) return;
+  dk_load();
+  const BOOL dark = S.dark != 0;
+  SetClassLongPtrW(h, GCLP_HBRBACKGROUND, dark ? (LONG_PTR)g_dk_bg : (LONG_PTR)(COLOR_BTNFACE + 1));
+  if (p_AllowDarkModeForWindow) p_AllowDarkModeForWindow(h, dark);
+  if (p_DwmSetWindowAttribute &&   /* 20 from Windows 10 2004, 19 before */
+      FAILED(p_DwmSetWindowAttribute(h, 20, &dark, sizeof dark)))
+    p_DwmSetWindowAttribute(h, 19, &dark, sizeof dark);
+  EnumChildWindows(h, dk_child, dark);
+  SetWindowPos(h, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+  RedrawWindow(h, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
+}
+
+/* the text already in a pane: recolour runs of one colour, halving a
+ * range until it is one colour */
+static void dk_recolor(HWND hr, LONG a, LONG b, int to_dark) {
+  CHARRANGE cr = { a, b };
+  SendMessageW(hr, EM_EXSETSEL, 0, (LPARAM)&cr);
+  CHARFORMAT2W cf;
+  memset(&cf, 0, sizeof cf);
+  cf.cbSize = sizeof cf;
+  SendMessageW(hr, EM_GETCHARFORMAT, SCF_SELECTION, (LPARAM)&cf);
+  if ((cf.dwMask & CFM_COLOR) || b - a <= 1) {
+    const COLORREF c = (cf.dwEffects & CFE_AUTOCOLOR) ? RGB(0, 0, 0) : cf.crTextColor;
+    const COLORREF n = (cf.dwEffects & CFE_AUTOCOLOR) ? (to_dark ? DK_TXT : c) : dk_col(c, to_dark);
+    if (n == c && !(cf.dwEffects & CFE_AUTOCOLOR)) return;
+    memset(&cf, 0, sizeof cf);
+    cf.cbSize = sizeof cf;
+    cf.dwMask = CFM_COLOR;
+    cf.crTextColor = n;
+    SendMessageW(hr, EM_SETCHARFORMAT, SCF_SELECTION, (LPARAM)&cf);
+    return;
+  }
+  const LONG m = a + (b - a) / 2;
+  dk_recolor(hr, a, m, to_dark);
+  dk_recolor(hr, m, b, to_dark);
+}
+
+static void rx_flush(int k);
+static void dk_panes(void) {
+  for (int k = 0; k < NPANE; k++) {
+    HWND hr = h_rx[k];
+    if (!hr || !is_class(hr, MSFTEDIT_CLASS)) continue;
+    rx_flush(k);
+    SendMessageW(hr, EM_SETBKGNDCOLOR, 0, S.dark ? DK_RX : RGB(255, 255, 255));
+    const LONG n = GetWindowTextLengthW(hr);
+    if (n > 0) {
+      SendMessageW(hr, WM_SETREDRAW, FALSE, 0);
+      dk_recolor(hr, 0, n, S.dark);
+      SendMessageW(hr, EM_SETSEL, n, n);
+      SendMessageW(hr, WM_SETREDRAW, TRUE, 0);
+      SendMessageW(hr, WM_VSCROLL, SB_BOTTOM, 0);
+    }
+    InvalidateRect(hr, NULL, TRUE);
+  }
+}
+
+static HWND g_about_w, g_db_w;
+/* dark mode on or off, in every window there is */
+static void dk_apply(void) {
+  dk_load();
+  if (p_SetPreferredAppMode) p_SetPreferredAppMode(S.dark ? 2 : 0);   /* ForceDark / Default */
+  if (p_FlushMenuThemes) p_FlushMenuThemes();
+  dk_window(g_hwnd);
+  dk_window(g_set);
+  dk_window(g_about_w);
+  dk_window(g_db_w);
+  dk_panes();
+  DrawMenuBar(g_hwnd);
+}
+
+/* the undocumented messages Windows 10/11 draw the menu bar with */
+#define WM_UAHDRAWMENU     0x0091
+#define WM_UAHDRAWMENUITEM 0x0092
+typedef union { struct { DWORD cx, cy; } rgsizeBar[2]; struct { DWORD cx, cy; } rgsizePopup[4]; } UAHMENUITEMMETRICS;
+typedef struct { DWORD rgcx[4]; DWORD fUpdateMaxWidths : 2; } UAHMENUPOPUPMETRICS;
+typedef struct { HMENU hmenu; HDC hdc; DWORD dwFlags; } UAHMENU;
+typedef struct { int iPosition; UAHMENUITEMMETRICS umim; UAHMENUPOPUPMETRICS umpm; } UAHMENUITEM;
+typedef struct { DRAWITEMSTRUCT dis; UAHMENU um; UAHMENUITEM umi; } UAHDRAWMENUITEM;
+
+static int dk_menubar(HWND h, UINT msg, LPARAM l) {
+  if (!S.dark) return 0;
+  if (msg == WM_UAHDRAWMENU) {
+    const UAHMENU *m = (const UAHMENU *)l;
+    MENUBARINFO mb = { sizeof mb };
+    if (!GetMenuBarInfo(h, OBJID_MENU, 0, &mb)) return 0;
+    RECT wr, r = mb.rcBar;
+    GetWindowRect(h, &wr);
+    OffsetRect(&r, -wr.left, -wr.top);
+    r.top -= 1;
+    FillRect(m->hdc, &r, g_dk_bar);
+    return 1;
+  }
+  if (msg == WM_UAHDRAWMENUITEM) {
+    const UAHDRAWMENUITEM *d = (const UAHDRAWMENUITEM *)l;
+    wchar_t t[64] = L"";
+    MENUITEMINFOW mi = { sizeof mi };
+    mi.fMask = MIIM_STRING;
+    mi.dwTypeData = t;
+    mi.cch = 63;
+    GetMenuItemInfoW(d->um.hmenu, d->umi.iPosition, TRUE, &mi);
+    const UINT st = d->dis.itemState;
+    RECT r = d->dis.rcItem;
+    FillRect(d->um.hdc, &r, (st & (ODS_HOTLIGHT | ODS_SELECTED)) ? g_dk_hot : g_dk_bar);
+    SetBkMode(d->um.hdc, TRANSPARENT);
+    SetTextColor(d->um.hdc, (st & (ODS_INACTIVE | ODS_GRAYED | ODS_DISABLED)) ? DK_DIM : DK_TXT);
+    DrawTextW(d->um.hdc, t, -1, &r, DT_CENTER | DT_SINGLELINE | DT_VCENTER | ((st & ODS_NOACCEL) ? DT_HIDEPREFIX : 0));
+    return 1;
+  }
+  return 0;
+}
+
+/* the light line Windows leaves under a menu bar */
+static void dk_menuline(HWND h) {
+  if (!S.dark || !GetMenu(h)) return;
+  MENUBARINFO mb = { sizeof mb };
+  if (!GetMenuBarInfo(h, OBJID_MENU, 0, &mb)) return;
+  RECT wr, r = mb.rcBar;
+  GetWindowRect(h, &wr);
+  OffsetRect(&r, -wr.left, -wr.top);
+  r.top = r.bottom;
+  r.bottom = r.top + 1;
+  HDC dc = GetWindowDC(h);
+  FillRect(dc, &r, g_dk_bar);
+  ReleaseDC(h, dc);
+}
+
+static void topmost_apply(void) {
+  SetWindowPos(g_hwnd, S.topmost ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0,
+               SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+}
 
 static void ui_fill_devices(void) {
   SendMessageW(h_device, CB_RESETCONTENT, 0, 0);
@@ -1052,6 +1365,8 @@ static void ui_sync(void) {
   EnableWindow(h_com, S.tx_out == 2);
   EnableWindow(h_tciaddr, S.tx_out == 1 || S.rx_in == 1);
   SendMessageW(h_dxl, BM_SETCHECK, S.dxl_on ? BST_CHECKED : BST_UNCHECKED, 0);
+  SendMessageW(h_top, BM_SETCHECK, S.topmost ? BST_CHECKED : BST_UNCHECKED, 0);
+  SendMessageW(h_dark, BM_SETCHECK, S.dark ? BST_CHECKED : BST_UNCHECKED, 0);
   for (int k = 0; k < 3; k++) {
     wchar_t pb[16];
     SendMessageW(h_dxp[k], BM_SETCHECK, S.dxp_on[k] ? BST_CHECKED : BST_UNCHECKED, 0);
@@ -1081,6 +1396,8 @@ static void ui_sync(void) {
     CheckMenuItem(g_menu, ID_M_TXBAR, S.show_tx ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(g_menu, ID_M_CTLBAR, S.show_ctl ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(g_menu, ID_M_SPEC, S.show_spec ? MF_CHECKED : MF_UNCHECKED);
+    CheckMenuItem(g_menu, ID_M_TOP, S.topmost ? MF_CHECKED : MF_UNCHECKED);
+    CheckMenuItem(g_menu, ID_M_DARK, S.dark ? MF_CHECKED : MF_UNCHECKED);
     int k = 0;
     for (int i = 0; i < NSPANS; i++) if (g_spans[i] == S.span) k = i;
     CheckMenuRadioItem(g_menu, ID_M_SPAN0, ID_M_SPAN0 + NSPANS - 1, ID_M_SPAN0 + k, MF_BYCOMMAND);
@@ -1163,7 +1480,7 @@ static void rx_flush(int k) {
   memset(&cf, 0, sizeof cf);
   cf.cbSize = sizeof cf;
   cf.dwMask = CFM_COLOR | CFM_SIZE;
-  cf.crTextColor = P->run_col;
+  cf.crTextColor = dk_col(P->run_col, S.dark);
   cf.yHeight = S.fsize[k] * 20;
   SendMessageW(hr, EM_SETCHARFORMAT, SCF_SELECTION, (LPARAM)&cf);
   SendMessageW(hr, EM_REPLACESEL, FALSE, (LPARAM)P->run);
@@ -1486,14 +1803,119 @@ static void paint_spectrum(HDC dc) {
   DeleteDC(mem);
 }
 
-/* XY scope: X = mark filter, Y = space filter, the last ~90 ms, AGC'd.
+/* XY scope: X = mark filter, Y = space filter, AGC'd.
  * In tune: a '+' cross (mark draws the horizontal line, space the
- * vertical one). Tilted or elliptic arms: mistuned or wrong shift. */
+ * vertical one). Tilted or elliptic arms: mistuned or wrong shift.
+ * 0.11.0: drawn like a phosphor screen. The new samples are upsampled
+ * ×8 (windowed sinc, so the trace is smooth curves, not chords between
+ * samples 70° of a tone apart), splatted antialiased into an intensity
+ * buffer that fades between frames, and shown through a soft curve: the
+ * shapes the trace keeps to stay bright, noise stays a faint haze. */
+#define XY_UP   8              /* upsampling */
+#define XY_TAPS 16             /* sinc taps per output point */
+static float *g_xyacc;         /* intensity, w × h */
+static int    g_xyacc_w, g_xyacc_h;
+static float  g_xyscale = 1e-3f, g_xygain = 0;
+static float  g_xyk[XY_UP][XY_TAPS];
+
+static void xy_kernel(void) {
+  for (int p = 0; p < XY_UP; p++) {
+    const double t = (double)p / XY_UP;
+    double sum = 0;
+    for (int j = 0; j < XY_TAPS; j++) {
+      const double x = j - (XY_TAPS / 2 - 1) - t;           /* taps -7..8 */
+      const double sinc = fabs(x) < 1e-9 ? 1.0 : sin(M_PI * x) / (M_PI * x);
+      const double win = 0.5 + 0.5 * cos(M_PI * x / (XY_TAPS / 2 + 1));   /* Hann */
+      g_xyk[p][j] = (float)(sinc * win);
+      sum += g_xyk[p][j];
+    }
+    for (int j = 0; j < XY_TAPS; j++) g_xyk[p][j] = (float)(g_xyk[p][j] / sum);
+  }
+}
+
+static void xy_splat(float x, float y, float wgt) {
+  const int w = g_xyacc_w, h = g_xyacc_h;
+  const int x0 = (int)floorf(x), y0 = (int)floorf(y);
+  if (x0 < 0 || y0 < 0 || x0 + 1 >= w || y0 + 1 >= h) return;
+  const float fx = x - x0, fy = y - y0;
+  float *a = g_xyacc + (size_t)y0 * w + x0;
+  a[0]     += wgt * (1 - fx) * (1 - fy);
+  a[1]     += wgt * fx * (1 - fy);
+  a[w]     += wgt * (1 - fx) * fy;
+  a[w + 1] += wgt * fx * fy;
+}
+
+/* GUI timer: fade, then add the samples that came since the last frame */
+static void xy_accumulate(void) {
+  const int w = g_xy_rc.right - g_xy_rc.left, h = g_xy_rc.bottom - g_xy_rc.top;
+  static int kinit;
+  static float px = -1, py = -1;             /* the last point drawn */
+  if (!kinit) { xy_kernel(); kinit = 1; }
+  if (w <= 0 || h <= 0) return;
+  if (!g_xyacc || w != g_xyacc_w || h != g_xyacc_h) {
+    free(g_xyacc);
+    g_xyacc = calloc((size_t)w * h, sizeof *g_xyacc);
+    g_xyacc_w = w; g_xyacc_h = h;
+    px = py = -1;
+    if (!g_xyacc) return;
+  }
+  /* AGC over the last ~90 ms, fast attack, slow release */
+  enum { NSHOW = 1024 };
+  double e = 0;
+  for (int i = XY_N - NSHOW; i < XY_N; i++) e += g_xyd[i][2] * g_xyd[i][2];
+  /* a tone's peak as the tuned tone filter would pass it */
+  const float pk = (float)(sqrt(2.0 * e / NSHOW) / g_xyd_gref);
+  if (pk > g_xyscale) g_xyscale = pk; else g_xyscale += 0.15f * (pk - g_xyscale);
+  if (g_xyscale < 1e-6f) g_xyscale = 1e-6f;
+  /* fade: ~1/e in 0.25 s */
+  const size_t n = (size_t)w * h;
+  for (size_t i = 0; i < n; i++) g_xyacc[i] *= 0.67f;
+  const float cx = w / 2.0f, cy = h / 2.0f, rad = (w < h ? w : h) / 2.0f - 6;
+  const float k = rad / g_xyscale;
+  /* the samples [XY_N - new - L, XY_N - L): L = the taps' look-ahead */
+  const int L = XY_TAPS / 2, nnew = (int)g_xyd_new;
+  int i0 = XY_N - L - nnew;
+  if (i0 < XY_TAPS / 2 - 1) i0 = XY_TAPS / 2 - 1;
+  for (int i = i0; i < XY_N - L; i++) {
+    const float (*s)[3] = (const float (*)[3])&g_xyd[i - (XY_TAPS / 2 - 1)];
+    for (int p = 0; p < XY_UP; p++) {
+      float vx = 0, vy = 0;
+      for (int j = 0; j < XY_TAPS; j++) { vx += g_xyk[p][j] * s[j][0]; vy += g_xyk[p][j] * s[j][1]; }
+      const float x = cx + vx * k, y = cy - vy * k;
+      if (px >= 0) {
+        /* a segment's share is its time (1/XY_UP sample), spread along it */
+        const float dx = x - px, dy = y - py;
+        const int steps = 1 + (int)(sqrtf(dx * dx + dy * dy) * 1.5f);
+        const float wgt = 1.0f / XY_UP / steps;
+        for (int t = 1; t <= steps; t++) xy_splat(px + dx * t / steps, py + dy * t / steps, wgt);
+      }
+      px = x; py = y;
+    }
+  }
+  /* the level where the trace's energy is: sum(a^2)/sum(a) */
+  double s1 = 0, s2 = 0;
+  for (size_t i = 0; i < n; i++) { s1 += g_xyacc[i]; s2 += (double)g_xyacc[i] * g_xyacc[i]; }
+  if (s1 > 1e-9) {
+    const float g = (float)(s1 / s2);
+    g_xygain = g_xygain > 0 ? g_xygain + 0.3f * (g - g_xygain) : g;
+  }
+}
+
 static void paint_xy(HDC dc) {
   const int w = g_xy_rc.right - g_xy_rc.left, h = g_xy_rc.bottom - g_xy_rc.top;
   if (w <= 0 || h <= 0) return;
   HDC mem = CreateCompatibleDC(dc);
-  HBITMAP bmp = CreateCompatibleBitmap(dc, w, h);
+  BITMAPINFO bi;
+  memset(&bi, 0, sizeof bi);
+  bi.bmiHeader.biSize = sizeof bi.bmiHeader;
+  bi.bmiHeader.biWidth = w;
+  bi.bmiHeader.biHeight = -h;                  /* top-down */
+  bi.bmiHeader.biPlanes = 1;
+  bi.bmiHeader.biBitCount = 32;
+  bi.bmiHeader.biCompression = BI_RGB;
+  void *bits = NULL;
+  HBITMAP bmp = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
+  if (!bmp || !bits) { DeleteDC(mem); return; }
   HGDIOBJ old = SelectObject(mem, bmp);
   RECT r = { 0, 0, w, h };
   HBRUSH bg = CreateSolidBrush(RGB(8, 14, 12));
@@ -1501,42 +1923,38 @@ static void paint_xy(HDC dc) {
   DeleteObject(bg);
   const int cx = w / 2, cy = h / 2, rad = (w < h ? w : h) / 2 - 6;
   HPEN grid = CreatePen(PS_SOLID, 1, RGB(30, 52, 44));
-  SelectObject(mem, grid);
+  HGDIOBJ oldpen = SelectObject(mem, grid);
   SelectObject(mem, GetStockObject(NULL_BRUSH));
   Ellipse(mem, cx - rad, cy - rad, cx + rad + 1, cy + rad + 1);
   MoveToEx(mem, 2, cy, NULL); LineTo(mem, w - 2, cy);
   MoveToEx(mem, cx, 2, NULL); LineTo(mem, cx, h - 2);
-  /* AGC over the shown window, fast attack, slow release */
-  enum { NSHOW = 1024 };
-  static float scale = 1e-3f;
-  double e = 0;
-  for (int i = XY_N - NSHOW; i < XY_N; i++) e += g_xyd[i][2] * g_xyd[i][2];
-  /* a tone's peak as the tuned tone filter would pass it */
-  const float pk = (float)(sqrt(2.0 * e / NSHOW) / g_xyd_gref);
-  if (pk > scale) scale = pk; else scale += 0.15f * (pk - scale);
-  if (scale < 1e-6f) scale = 1e-6f;
-  static POINT pts[NSHOW];
-  for (int i = 0; i < NSHOW; i++) {
-    const float *p = g_xyd[XY_N - NSHOW + i];
-    pts[i].x = cx + (int)(p[0] / scale * rad);
-    pts[i].y = cy - (int)(p[1] / scale * rad);
+  GdiFlush();
+  if (g_xyacc && g_xyacc_w == w && g_xyacc_h == h && g_xygain > 0) {
+    /* phosphor: v = 1 - exp(-1.1 (a·g)^1.25): where the trace keeps to is
+     * bright, the haze of the mark/space transitions stays dim */
+    unsigned char *px = bits;
+    for (int i = 0; i < w * h; i++, px += 4) {
+      const float a = g_xyacc[i] * g_xygain;
+      if (a < 1e-3f) continue;
+      const float v = 1.0f - expf(-1.1f * powf(a, 1.25f));
+      const float hot = v * v * v;
+      int b = px[0] + (int)(v * 120 + hot * 80), g = px[1] + (int)(v * 240), rr = px[2] + (int)(v * 90 + hot * 120);
+      px[0] = (unsigned char)(b > 255 ? 255 : b);
+      px[1] = (unsigned char)(g > 255 ? 255 : g);
+      px[2] = (unsigned char)(rr > 255 ? 255 : rr);
+    }
   }
-  HPEN dim = CreatePen(PS_SOLID, 1, RGB(30, 110, 60));
-  HPEN tr = CreatePen(PS_SOLID, 1, RGB(110, 255, 150));
-  SelectObject(mem, dim);
-  Polyline(mem, pts, NSHOW / 2 + 1);             /* older half dimmer */
-  SelectObject(mem, tr);
-  Polyline(mem, pts + NSHOW / 2, NSHOW / 2);
   SetBkMode(mem, TRANSPARENT);
   SetTextColor(mem, RGB(90, 140, 110));
-  SelectObject(mem, g_font);
+  HGDIOBJ oldfont = SelectObject(mem, g_font);
   TextOutW(mem, w - 12, cy - 15, L"M", 1);
   TextOutW(mem, cx + 3, 0, L"S", 1);
   TextOutW(mem, 3, 0, L"XY", 2);
   BitBlt(dc, g_xy_rc.left, g_xy_rc.top, w, h, mem, 0, 0, SRCCOPY);
+  SelectObject(mem, oldfont);
+  SelectObject(mem, oldpen);
   SelectObject(mem, old);
-  SelectObject(mem, GetStockObject(BLACK_PEN));
-  DeleteObject(bmp); DeleteObject(grid); DeleteObject(tr); DeleteObject(dim);
+  DeleteObject(bmp); DeleteObject(grid);
   DeleteDC(mem);
 }
 
@@ -1684,6 +2102,17 @@ static LRESULT CALLBACK set_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       return 0;
     }
     return SendMessageW(g_hwnd, msg, w, l);
+  case WM_CTLCOLOREDIT:
+  case WM_CTLCOLORLISTBOX:
+  case WM_CTLCOLORBTN:
+  case WM_CTLCOLORSTATIC: {
+    HBRUSH b = dk_ctlcolor(msg, (HDC)w, (HWND)l);
+    if (b) return (LRESULT)b;
+    break;
+  }
+  case WM_DRAWITEM:
+    if (dk_drawitem((const DRAWITEMSTRUCT *)l)) return TRUE;
+    break;
   case WM_CLOSE:
     SetFocus(g_hwnd);
     ShowWindow(h, SW_HIDE);
@@ -1801,7 +2230,6 @@ static const struct { const wchar_t *text, *url; int gap; } g_about[] = {
 };
 #define NABOUT ((int)(sizeof g_about / sizeof g_about[0]))
 #define ID_ABOUT0 900
-static HWND  g_about_w;
 static HFONT g_linkfont, g_boldfont;
 
 static LRESULT CALLBACK about_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
@@ -1815,10 +2243,20 @@ static LRESULT CALLBACK about_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
   }
   case WM_CTLCOLORSTATIC: {
     const int id = GetDlgCtrlID((HWND)l);
+    HBRUSH b = dk_ctlcolor(msg, (HDC)w, (HWND)l);
     SetBkMode((HDC)w, TRANSPARENT);
-    if (id >= ID_ABOUT0 && id < ID_ABOUT0 + NABOUT && g_about[id - ID_ABOUT0].url) SetTextColor((HDC)w, RGB(0, 70, 200));
-    return (LRESULT)GetSysColorBrush(COLOR_BTNFACE);
+    if (id >= ID_ABOUT0 && id < ID_ABOUT0 + NABOUT && g_about[id - ID_ABOUT0].url)
+      SetTextColor((HDC)w, S.dark ? RGB(110, 165, 255) : RGB(0, 70, 200));
+    return (LRESULT)(b ? b : GetSysColorBrush(COLOR_BTNFACE));
   }
+  case WM_CTLCOLORBTN: {
+    HBRUSH b = dk_ctlcolor(msg, (HDC)w, (HWND)l);
+    if (b) return (LRESULT)b;
+    break;
+  }
+  case WM_DRAWITEM:
+    if (dk_drawitem((const DRAWITEMSTRUCT *)l)) return TRUE;
+    break;
   case WM_SETCURSOR: {
     const int id = GetDlgCtrlID((HWND)w);
     if (id >= ID_ABOUT0 && id < ID_ABOUT0 + NABOUT && g_about[id - ID_ABOUT0].url) {
@@ -1899,6 +2337,7 @@ static void about_show(void) {
   if (yy < 0) yy = 0;
   SetWindowPos(g_about_w, NULL, x, yy, ww, wh, SWP_NOZORDER);
   EnableWindow(g_hwnd, FALSE);           /* modal, like the message box was */
+  if (S.dark) dk_window(g_about_w);
   ShowWindow(g_about_w, SW_SHOW);
   SetFocus(ok);
 }
@@ -1914,7 +2353,6 @@ static void about_show(void) {
 #define ID_DB_ADAYS  1034
 #define ID_DB_ALL    1035
 #define ID_DB_SUM    1036
-static HWND g_db_w;
 
 static void db_file_date(const wchar_t *path, wchar_t *out, int cap) {
   WIN32_FILE_ATTRIBUTE_DATA fa;
@@ -2005,10 +2443,22 @@ static LRESULT CALLBACK db_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
   }
   case WM_CTLCOLORSTATIC: {
     const int id = GetDlgCtrlID((HWND)l);
+    HBRUSH b = dk_ctlcolor(msg, (HDC)w, (HWND)l);
+    if (b && is_class((HWND)l, L"Edit")) return (LRESULT)b;
     SetBkMode((HDC)w, TRANSPARENT);
-    if (id >= ID_DB_ST0 && id < ID_DB_ST0 + 4) SetTextColor((HDC)w, RGB(90, 90, 90));
-    return (LRESULT)GetSysColorBrush(COLOR_BTNFACE);
+    if (id >= ID_DB_ST0 && id < ID_DB_ST0 + 4) SetTextColor((HDC)w, S.dark ? DK_DIM : RGB(90, 90, 90));
+    return (LRESULT)(b ? b : GetSysColorBrush(COLOR_BTNFACE));
   }
+  case WM_CTLCOLOREDIT:
+  case WM_CTLCOLORLISTBOX:
+  case WM_CTLCOLORBTN: {
+    HBRUSH b = dk_ctlcolor(msg, (HDC)w, (HWND)l);
+    if (b) return (LRESULT)b;
+    break;
+  }
+  case WM_DRAWITEM:
+    if (dk_drawitem((const DRAWITEMSTRUCT *)l)) return TRUE;
+    break;
   case WM_CLOSE:
     SetFocus(h);
     DestroyWindow(h);
@@ -2098,6 +2548,7 @@ static void db_show(void) {
   if (yy < 0) yy = 0;
   SetWindowPos(g_db_w, NULL, x, yy, ww, wh, SWP_NOZORDER);
   db_win_refresh();
+  if (S.dark) dk_window(g_db_w);
   ShowWindow(g_db_w, SW_SHOW);
   SetFocus(ok);
 }
@@ -2122,6 +2573,9 @@ static void menu_create(void) {
   AppendMenuW(v, MF_STRING, ID_M_CTLBAR, L"C&ontrols bar");
   AppendMenuW(v, MF_SEPARATOR, 0, NULL);
   AppendMenuW(v, MF_STRING, ID_M_CLEAR, L"&Clear text");
+  AppendMenuW(v, MF_SEPARATOR, 0, NULL);
+  AppendMenuW(v, MF_STRING, ID_M_TOP, L"Always on to&p");
+  AppendMenuW(v, MF_STRING, ID_M_DARK, L"&Dark mode");
   AppendMenuW(st, MF_STRING, ID_M_SETTINGS, L"&Audio, TCI, TX…");
   AppendMenuW(st, MF_STRING, ID_M_DB, L"&Callsign databases…");
   AppendMenuW(st, MF_STRING, ID_M_SCPDL, L"&Download callsign databases");
@@ -2258,6 +2712,8 @@ static void ui_create(void) {
   h_lead = mk(L"EDIT", L"", ES_NUMBER | WS_TABSTOP, ID_LEAD);
   h_tail = mk(L"EDIT", L"", ES_NUMBER | WS_TABSTOP, ID_TAIL);
   HWND hc = mk(L"BUTTON", L"Close", BS_DEFPUSHBUTTON | WS_TABSTOP, ID_SETCLOSE);
+  h_top = mk(L"BUTTON", L"Always on top", BS_AUTOCHECKBOX | WS_TABSTOP, ID_TOPMOST);   /* 0.11.0 */
+  h_dark = mk(L"BUTTON", L"Dark mode", BS_AUTOCHECKBOX | WS_TABSTOP, ID_DARK);
   {
     const int cx = 140;
     MoveWindow(h_device, cx, 8, 280, 300, TRUE);
@@ -2270,6 +2726,8 @@ static void ui_create(void) {
     MoveWindow(h_lead, cx, 200, 60, 22, TRUE);
     MoveWindow(h_tail, cx + 70, 200, 60, 22, TRUE);
     MoveWindow(hc, 340, SET_CTL_Y + 72, 80, 26, TRUE);
+    MoveWindow(h_top, 12, SET_CTL_Y + 73, 110, 24, TRUE);
+    MoveWindow(h_dark, 130, SET_CTL_Y + 73, 100, 24, TRUE);
   }
   tcilog_layout();
   g_parent = NULL;
@@ -2912,6 +3370,12 @@ static void on_tick(void) {
     have_z = 1;
   }
   g_xyd_gref = g_xy_gref;
+  {
+    static unsigned last;
+    const unsigned d = g_xycnt - last;
+    last = g_xycnt;
+    g_xyd_new = d > XY_N ? XY_N : d;
+  }
   for (int i = 0; i < XY_N; i++) {              /* oldest first */
     const unsigned j = (g_xyhead + i) % XY_N;
     g_xyd[i][0] = g_xy[j][0]; g_xyd[i][1] = g_xy[j][1]; g_xyd[i][2] = g_xy[j][2];
@@ -2988,6 +3452,7 @@ static void on_tick(void) {
     wf_push();
     if (IsWindowVisible(g_hwnd)) InvalidateRect(g_hwnd, &g_spec_rc, FALSE);
   }
+  xy_accumulate();
   if (IsWindowVisible(g_hwnd)) InvalidateRect(g_hwnd, &g_xy_rc, FALSE);
   if (IsWindowVisible(g_hwnd)) {
     InvalidateRect(g_hwnd, &g_level_rc, FALSE);
@@ -3186,6 +3651,16 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       }
       swprintf(b, 16, L"%d", S.dxp_port[k]);
       SetWindowTextW(h_dxpp[k], b);
+    } else if ((id == ID_TOPMOST && code == BN_CLICKED) || id == ID_M_TOP) {
+      S.topmost = id == ID_M_TOP ? !S.topmost : SendMessageW(h_top, BM_GETCHECK, 0, 0) == BST_CHECKED;
+      topmost_apply();
+      ui_sync();
+      settings_save();
+    } else if ((id == ID_DARK && code == BN_CLICKED) || id == ID_M_DARK) {
+      S.dark = id == ID_M_DARK ? !S.dark : SendMessageW(h_dark, BM_GETCHECK, 0, 0) == BST_CHECKED;
+      dk_apply();
+      ui_sync();
+      settings_save();
     } else if (id == ID_DXL && code == BN_CLICKED) {
       S.dxl_on = SendMessageW(h_dxl, BM_GETCHECK, 0, 0) == BST_CHECKED;
       dxl_open();
@@ -3244,7 +3719,31 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     }
     return 0;
   }
+  case WM_CTLCOLOREDIT:
+  case WM_CTLCOLORLISTBOX:
+  case WM_CTLCOLORBTN: {
+    HBRUSH b = dk_ctlcolor(msg, (HDC)w, (HWND)l);
+    if (b) return (LRESULT)b;
+    break;
+  }
+  case WM_DRAWITEM:
+    if (dk_drawitem((const DRAWITEMSTRUCT *)l)) return TRUE;
+    break;
+  case WM_UAHDRAWMENU:
+  case WM_UAHDRAWMENUITEM:
+    if (dk_menubar(h, msg, l)) return 0;
+    break;
+  case WM_NCPAINT:
+  case WM_NCACTIVATE: {
+    const LRESULT r = DefWindowProcW(h, msg, w, l);
+    dk_menuline(h);
+    return r;
+  }
   case WM_CTLCOLORSTATIC:
+    {
+      HBRUSH b = dk_ctlcolor(msg, (HDC)w, (HWND)l);
+      if (b) return (LRESULT)b;
+    }
     if ((HWND)l == h_rx[0] || (HWND)l == h_rx[1] || (HWND)l == h_rx[2]) {
       SetBkColor((HDC)w, RGB(255, 255, 255));
       return (LRESULT)GetStockObject(WHITE_BRUSH);
@@ -3344,6 +3843,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
 #ifdef IONOTTY_DEEP
   CreateThread(NULL, 0, deep_thread, NULL, 0, NULL);
 #endif
+  topmost_apply();
+  if (S.dark) dk_apply();
   if (!g_showoff) ShowWindow(h, show);
   if (GetEnvironmentVariableW(L"IONOTTY_SHOW_SETTINGS", NULL, 0)) settings_show();   /* screenshots */
   if (GetEnvironmentVariableW(L"IONOTTY_SHOW_TCILOG", NULL, 0)) { g_tcilog_open = 1; tcilog_layout(); }

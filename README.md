@@ -1,4 +1,4 @@
-# IonoTTY by OK2ZAW (0.10.0): RTTY for Windows with an MMTTY interface
+# IonoTTY by OK2ZAW (0.11.0): RTTY for Windows with an MMTTY interface
 
 IonoTTY takes audio from a sound card or over TCI, decodes RTTY and passes
 the text to a logger exactly like **MMTTY in remote mode**. A logger
@@ -8,6 +8,8 @@ decoded text and **transmit**: FSK through an EasyFSK/TinyFSK box, or AFSK
 over TCI.
 
 ![IonoTTY, wide window](docs/okno-siroke.png)
+
+![IonoTTY, dark mode](docs/okno-tmave.png)
 
 ## Download
 
@@ -238,7 +240,15 @@ in `txBuffCount` in shared memory. Decoding pauses while transmitting.
   to the logger in `arrayFFT`.
 - **XY scope**: X is a narrow mark filter, Y a narrow space filter; the
   scale comes from a wide filter over the pair, so mistuning shortens the
-  arms.
+  arms. Since 0.11.0 it is drawn like a phosphor screen: the samples are
+  upsampled ×8 (smooth curves instead of chords), drawn antialiased, and
+  fade over about 0.25 s, so the shapes the trace keeps to stay bright and
+  the noise is a faint haze.
+- **Always on top** and **Dark mode** (Settings → Audio, TCI, TX…, or the
+  View menu; saved in `ionotty.ini` as `always_on_top` and `dark_mode`).
+  Dark mode colours the main window, the text panes, Settings, Callsign
+  databases and About, and switches at once. The title bar, the menus and
+  the menu bar turn dark on Windows 10 (1903 and newer) and 11.
 - `--wav file.wav` plays a recording in real time instead of the sound card
   (16-bit PCM, mono or stereo, any sample rate).
 
@@ -352,6 +362,8 @@ shipped with the EXE).
 
 ## Changelog
 
+- **0.11.0:** Always on top and Dark mode (Settings and View menu); XY
+  scope drawn like a phosphor screen (smooth antialiased trace that fades).
 - **0.10.0:** callsign databases (Settings → Callsign databases…):
   MASTER.SCP, cty.dat prefix check, ARRL LoTW users and an N1MM call
   history file, merged for the call suggestions; download buttons and an

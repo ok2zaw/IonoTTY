@@ -8,7 +8,7 @@
 </head><body>
 <section id="ionotty-by-ok2zaw-user-guide" class="level1">
 <h1>IonoTTY by OK2ZAW: user guide</h1>
-<p>Program version 0.10.0. This guide describes what IonoTTY can do and
+<p>Program version 0.11.0. This guide describes what IonoTTY can do and
 how to connect it to a logger and a radio. At the end it shows what the
 communication with the DXLog windows and with the EasyFSK/TinyFSK box
 looks like.</p>
@@ -63,6 +63,8 @@ for example next to the logger. The decoder panes are stacked and the
 spectrum gets smaller.</p>
 <img src="okno-uzke.png" alt="IonoTTY, narrow window" width="300">
 
+<p><strong>Dark mode</strong> (Settings → Dark mode, since 0.11.0):</p>
+<p><img src="okno-tmave.png" alt="IonoTTY, dark mode" /></p>
 <p>From top to bottom:</p>
 <ul>
 <li><strong>Menu</strong>: File, View, Decode, Settings, Help.</li>
@@ -70,7 +72,10 @@ spectrum gets smaller.</p>
 <strong>Click on a signal</strong> to set the centre of the pair. The
 scale is shown top right (e.g. “AGC 2 dB/div”).</li>
 <li><strong>XY scope</strong> to the right of the spectrum, as in MMTTY.
-A tuned signal draws a cross “+”, mistuning shortens the arms.</li>
+A tuned signal draws a cross “+”, mistuning shortens the arms. Since
+0.11.0 it is drawn like an oscilloscope screen: a smooth antialiased
+trace that glows for about 0.25 s. The shapes the trace keeps to are
+bright, noise is only a faint haze.</li>
 <li><strong>Waterfall</strong> below the spectrum (View →
 Waterfall).</li>
 <li><strong>Decoder panes</strong> in the order C, A, B. Above each is a
@@ -115,6 +120,9 @@ remain).</li>
 and the Logger choice. When it is hidden, these controls are in the
 Settings window.</li>
 <li><strong>Clear text</strong>: clears all panes.</li>
+<li><strong>Always on top</strong>: the IonoTTY window stays on top of
+all other windows (same as in Settings).</li>
+<li><strong>Dark mode</strong>: dark colours (same as in Settings).</li>
 </ul>
 </section>
 <section id="decode" class="level3">
@@ -201,6 +209,17 @@ logger; Get DB downloads the enabled databases</td>
 <tr class="even">
 <td>Logger: A / B / C / A+C / B+C</td>
 <td>which pane’s text goes to the logger</td>
+</tr>
+<tr class="odd">
+<td>Always on top</td>
+<td>the IonoTTY window stays on top, nothing covers it (since
+0.11.0)</td>
+</tr>
+<tr class="even">
+<td>Dark mode</td>
+<td>dark colours: main window, text panes, Settings, databases, About.
+Switches at once. The title bar and the menus turn dark on Windows 10
+(1903 and newer) and 11 (since 0.11.0)</td>
 </tr>
 </tbody>
 </table>

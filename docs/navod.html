@@ -8,7 +8,7 @@
 </head><body>
 <section id="ionotty-by-ok2zaw-návod" class="level1">
 <h1>IonoTTY by OK2ZAW: návod</h1>
-<p>Verze programu 0.10.0. Návod popisuje, co IonoTTY umí, jak ho zapojit
+<p>Verze programu 0.11.0. Návod popisuje, co IonoTTY umí, jak ho zapojit
 s loggerem a rádiem, a na konci ukazuje, jak vypadá komunikace s okny
 DXLogu a s krabičkou EasyFSK/TinyFSK.</p>
 <p>Další jazyky: <a href="guide.html">English</a> · <a
@@ -59,6 +59,8 @@ nahrávky přijaté přes TCI.</p>
 vedle loggeru. Okna dekodérů jsou pod sebou a spektrum se zmenší.</p>
 <img src="okno-uzke.png" alt="IonoTTY, úzké okno" width="300">
 
+<p><strong>Tmavý režim</strong> (Settings → Dark mode, od 0.11.0):</p>
+<p><img src="okno-tmave.png" alt="IonoTTY, tmavý režim" /></p>
 <p>Odshora dolů:</p>
 <ul>
 <li><strong>Menu</strong>: File, View, Decode, Settings, Help.</li>
@@ -66,7 +68,10 @@ vedle loggeru. Okna dekodérů jsou pod sebou a spektrum se zmenší.</p>
 <strong>Kliknutím na signál</strong> nastavíte střed páru. Vpravo nahoře
 je měřítko (např. „AGC 2 dB/div“).</li>
 <li><strong>XY okénko</strong> vpravo od spektra, jako v MMTTY. Naladěný
-signál kreslí kříž „+“, rozladění zkracuje ramena.</li>
+signál kreslí kříž „+“, rozladění zkracuje ramena. Od 0.11.0 se kreslí
+jako stínítko osciloskopu: hladká vyhlazená stopa, která asi 0,25 s
+dosvítí. Tvary, kudy stopa vede stále, svítí jasně, šum je jen slabý
+opar.</li>
 <li><strong>Vodopád</strong> pod spektrem (View → Waterfall).</li>
 <li><strong>Okna dekodérů</strong> v pořadí C, A, B. Nad každým je popis
 a tlačítka <strong>A−</strong> / <strong>A+</strong> (velikost písma) a
@@ -109,6 +114,10 @@ textem).</li>
 <li><strong>Controls bar</strong>: řádek s AFC, Rev, UOS, SQ, WF, SCP a
 volbou Logger. Když je skrytý, jsou tyto prvky v okně Settings.</li>
 <li><strong>Clear text</strong>: smaže všechna okna.</li>
+<li><strong>Always on top</strong>: okno IonoTTY zůstane vždy nahoře,
+nepřekryje ho jiné okno (stejné jako v Settings).</li>
+<li><strong>Dark mode</strong>: tmavý režim (stejné jako v
+Settings).</li>
 </ul>
 </section>
 <section id="decode" class="level3">
@@ -195,6 +204,16 @@ Get DB stáhne zapnuté databáze</td>
 <tr class="even">
 <td>Logger: A / B / C / A+C / B+C</td>
 <td>z kterého okna jde text do loggeru</td>
+</tr>
+<tr class="odd">
+<td>Always on top</td>
+<td>okno IonoTTY je vždy nahoře, nic ho nepřekryje (od 0.11.0)</td>
+</tr>
+<tr class="even">
+<td>Dark mode</td>
+<td>tmavé barvy: hlavní okno, okna s textem, Settings, databáze, About.
+Přepne se hned. Titulek okna a menu ztmavnou ve Windows 10 (od verze
+1903) a 11 (od 0.11.0)</td>
 </tr>
 </tbody>
 </table>

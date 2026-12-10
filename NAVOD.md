@@ -1,6 +1,6 @@
 # IonoTTY by OK2ZAW: návod
 
-Verze programu 0.10.0. Návod popisuje, co IonoTTY umí, jak ho zapojit
+Verze programu 0.11.0. Návod popisuje, co IonoTTY umí, jak ho zapojit
 s loggerem a rádiem, a na konci ukazuje, jak vypadá komunikace s okny
 DXLogu a s krabičkou EasyFSK/TinyFSK.
 
@@ -49,13 +49,19 @@ dekodérů jsou pod sebou a spektrum se zmenší.
 
 <img src="docs/okno-uzke.png" alt="IonoTTY, úzké okno" width="300">
 
+**Tmavý režim** (Settings → Dark mode, od 0.11.0):
+
+![IonoTTY, tmavý režim](docs/okno-tmave.png)
+
 Odshora dolů:
 
 - **Menu**: File, View, Decode, Settings, Help.
 - **Spektrum** s vyznačeným mark (M) a space (S). **Kliknutím na signál**
   nastavíte střed páru. Vpravo nahoře je měřítko (např. „AGC 2 dB/div“).
 - **XY okénko** vpravo od spektra, jako v MMTTY. Naladěný signál kreslí kříž
-  „+“, rozladění zkracuje ramena.
+  „+“, rozladění zkracuje ramena. Od 0.11.0 se kreslí jako stínítko
+  osciloskopu: hladká vyhlazená stopa, která asi 0,25 s dosvítí. Tvary,
+  kudy stopa vede stále, svítí jasně, šum je jen slabý opar.
 - **Vodopád** pod spektrem (View → Waterfall).
 - **Okna dekodérů** v pořadí C, A, B. Nad každým je popis a tlačítka
   **A−** / **A+** (velikost písma) a **Clear** (smaže to okno).
@@ -88,6 +94,9 @@ viz kapitola 8).
 - **Controls bar**: řádek s AFC, Rev, UOS, SQ, WF, SCP a volbou Logger. Když je
   skrytý, jsou tyto prvky v okně Settings.
 - **Clear text**: smaže všechna okna.
+- **Always on top**: okno IonoTTY zůstane vždy nahoře, nepřekryje ho jiné
+  okno (stejné jako v Settings).
+- **Dark mode**: tmavý režim (stejné jako v Settings).
 
 ### Decode
 - **C: DeepRTTY (neural)**: neuronová síť. Nejlépe čte slabé a rušené
@@ -118,6 +127,8 @@ Vypnutý dekodér zmizí i se svým oknem.
 | AFC, Rev, UOS, SQ, WF | jsou zde, když je skrytý Controls bar |
 | SCP, -> logger, Get DB | návrhy značek (zapnout/vypnout); „-> logger“ je pošle i loggeru; Get DB stáhne zapnuté databáze |
 | Logger: A / B / C / A+C / B+C | z kterého okna jde text do loggeru |
+| Always on top | okno IonoTTY je vždy nahoře, nic ho nepřekryje (od 0.11.0) |
+| Dark mode | tmavé barvy: hlavní okno, okna s textem, Settings, databáze, About. Přepne se hned. Titulek okna a menu ztmavnou ve Windows 10 (od verze 1903) a 11 (od 0.11.0) |
 
 Krátké vysvětlení přepínačů:
 

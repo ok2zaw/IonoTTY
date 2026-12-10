@@ -8,7 +8,7 @@
 </head><body>
 <section id="ionotty-by-ok2zaw-anleitung" class="level1">
 <h1>IonoTTY by OK2ZAW: Anleitung</h1>
-<p>Programmversion 0.10.0. Die Anleitung beschreibt, was IonoTTY kann
+<p>Programmversion 0.11.0. Die Anleitung beschreibt, was IonoTTY kann
 und wie man es mit Logger und Funkgerät verbindet. Am Ende zeigt sie,
 wie die Kommunikation mit den DXLog-Fenstern und mit der
 EasyFSK/TinyFSK-Box aussieht.</p>
@@ -64,6 +64,9 @@ zum Beispiel neben dem Logger. Die Decoderfenster liegen untereinander
 und das Spektrum wird kleiner.</p>
 <img src="okno-uzke.png" alt="IonoTTY, schmales Fenster" width="300">
 
+<p><strong>Dunkler Modus</strong> (Settings → Dark mode, seit
+0.11.0):</p>
+<p><img src="okno-tmave.png" alt="IonoTTY, dunkler Modus" /></p>
 <p>Von oben nach unten:</p>
 <ul>
 <li><strong>Menü</strong>: File, View, Decode, Settings, Help.</li>
@@ -72,7 +75,10 @@ und das Spektrum wird kleiner.</p>
 Rechts oben steht die Skala (z. B. „AGC 2 dB/div“).</li>
 <li><strong>XY-Anzeige</strong> rechts neben dem Spektrum, wie in MMTTY.
 Ein abgestimmtes Signal zeichnet ein Kreuz „+“, Verstimmung verkürzt die
-Arme.</li>
+Arme. Seit 0.11.0 wie ein Oszilloskop-Schirm gezeichnet: eine glatte,
+kantengeglättete Spur, die etwa 0,25 s nachleuchtet. Formen, denen die
+Spur ständig folgt, leuchten hell, Rauschen bleibt ein schwacher
+Schleier.</li>
 <li><strong>Wasserfall</strong> unter dem Spektrum (View →
 Waterfall).</li>
 <li><strong>Decoderfenster</strong> in der Reihenfolge C, A, B. Über
@@ -121,6 +127,9 @@ Textfenster bleiben).</li>
 und der Auswahl Logger. Ist sie ausgeblendet, liegen diese Elemente im
 Fenster Settings.</li>
 <li><strong>Clear text</strong>: löscht alle Fenster.</li>
+<li><strong>Always on top</strong>: das IonoTTY-Fenster bleibt immer im
+Vordergrund (wie in Settings).</li>
+<li><strong>Dark mode</strong>: dunkle Farben (wie in Settings).</li>
 </ul>
 </section>
 <section id="decode" class="level3">
@@ -208,6 +217,17 @@ Logger; Get DB lädt die eingeschalteten Datenbanken</td>
 <tr class="even">
 <td>Logger: A / B / C / A+C / B+C</td>
 <td>aus welchem Fenster der Text an den Logger geht</td>
+</tr>
+<tr class="odd">
+<td>Always on top</td>
+<td>das IonoTTY-Fenster bleibt im Vordergrund, nichts verdeckt es (seit
+0.11.0)</td>
+</tr>
+<tr class="even">
+<td>Dark mode</td>
+<td>dunkle Farben: Hauptfenster, Textfenster, Settings, Datenbanken,
+About. Schaltet sofort um. Titelleiste und Menüs werden unter Windows 10
+(ab 1903) und 11 dunkel (seit 0.11.0)</td>
 </tr>
 </tbody>
 </table>
