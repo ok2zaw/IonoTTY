@@ -18,6 +18,9 @@ All windows can be open at the same time.
 - **Click a number** (e.g. 015): replaces the field that currently has the cursor in DXLog.
 - **Ctrl+click any word:** replaces the current field with it (name, state, zone…).
 - **Callsign highlighting:** new call, already in the log, or not in MASTER.SCP (possible decoding error).
+- **Callsign suggestions from DXLog's MASTER.SCP** (`%APPDATA%\DXLog.net\Database`): hover a call to see whether it is in the log and in the SCP. Right-click an unknown call to pick a similar call from the SCP and put it into the entry line.
+
+  ![Callsign suggestions in the right-click menu](docs/img/dxlog_call.png)
 - **Right-click menu:** background color, text color, font and size, highlight colors, MASTER.SCP file, clear window. Ctrl+mouse wheel changes the font size.
 - **Auto-scroll** with a blank line below the newest text. The window stays put while you scroll back to read older text.
 - **GRITTY only:** late character corrections from GRITTY are applied live, and uncertain characters are shown in gray.

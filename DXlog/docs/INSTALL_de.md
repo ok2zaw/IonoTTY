@@ -96,6 +96,10 @@ Im GRITTY-Fenster werden **unsichere Zeichen** (von GRITTY als weak markiert) in
 - **Mauszeiger** auf ein Rufzeichen: Ein Tooltip zeigt, ob es im Log und in MASTER.SCP ist. Bei unbekannten Rufzeichen listet er ähnliche Rufzeichen aus MASTER.SCP auf (*Did you mean…*).
 - **Rechtsklick** auf ein unbekanntes (oranges) Rufzeichen: Die Vorschläge erscheinen oben im Menü. Ein Klick überträgt den Vorschlag in die Eingabezeile.
 
+![Rufzeichen-Vorschläge aus MASTER.SCP im Rechtsklick-Menü](img/dxlog_call.png)
+
+*Rechtsklick auf EA4PY: oben ähnliche Rufzeichen aus MASTER.SCP, in der Mitte die SCP-Statuszeile (50.019 Rufzeichen aus `%APPDATA%\DXLog.net\Database\MASTER.SCP`). Die Farben wurden in diesem Beispiel im Menü geändert.*
+
 ## Aussehen und Einstellungen
 
 Mit der **rechten Maustaste** im Fenster öffnest du das Menü (Einträge auf Englisch):

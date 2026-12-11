@@ -96,6 +96,10 @@ V okně GRITTY jsou **nejisté znaky** (GRITTY je označuje jako weak) zobrazen�
 - **Najetí myší** na značku: bublina ukáže, jestli je značka v logu a v MASTER.SCP. U neznámé značky nabídne podobné značky z MASTER.SCP (*Did you mean…*).
 - **Pravé tlačítko** na neznámé (oranžové) značce: návrhy se objeví nahoře v menu. Kliknutím návrh zapíšeš do vstupního řádku.
 
+![Našeptávání značek z MASTER.SCP v menu pod pravým tlačítkem](img/dxlog_call.png)
+
+*Pravé tlačítko na EA4PY: nahoře podobné značky z MASTER.SCP, uprostřed stavový řádek SCP (50 019 značek z `%APPDATA%\DXLog.net\Database\MASTER.SCP`). Barvy jsou v tomto příkladu změněné v menu.*
+
 ## Vzhled a nastavení
 
 **Pravým tlačítkem** v okně otevřeš menu (položky jsou anglicky):

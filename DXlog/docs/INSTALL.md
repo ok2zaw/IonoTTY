@@ -96,6 +96,10 @@ In the GRITTY window, **uncertain characters** (GRITTY marks them as weak) are s
 - **Hover** over a callsign: a tooltip says whether it is in the log and in MASTER.SCP. For an unknown call it lists similar calls from MASTER.SCP (*Did you mean…*).
 - **Right-click** an unknown (orange) callsign: the suggestions appear at the top of the menu. Click one to put it into the entry line.
 
+![Callsign suggestions from MASTER.SCP in the right-click menu](img/dxlog_call.png)
+
+*Right-click on EA4PY: similar calls from MASTER.SCP at the top of the menu, the SCP status line (50,019 calls from `%APPDATA%\DXLog.net\Database\MASTER.SCP`) in the middle. In this example the colors were changed in the menu.*
+
 ## Appearance and settings
 
 **Right-click** inside the window to open the menu:
