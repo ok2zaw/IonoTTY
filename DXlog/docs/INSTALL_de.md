@@ -90,7 +90,11 @@ Jedes Rufzeichen im Text bekommt einen **farbigen Hintergrund**:
 
 Im GRITTY-Fenster werden **unsichere Zeichen** (von GRITTY als weak markiert) in grauer Schrift angezeigt. Spätere Korrekturen von GRITTY ersetzen die Zeichen, die bereits auf dem Bildschirm stehen.
 
-**MASTER.SCP:** Das Fenster sucht `MASTER.SCP` in `%APPDATA%\DXLog.net\` und im DXLog-Ordner. Eine andere Datei kann im Menü gewählt werden.
+**MASTER.SCP (Rufzeichen-Datenbank):** Das Fenster nutzt dieselbe Datei wie DXLog. Es sucht in `%APPDATA%\DXLog.net\Database\` (dorthin lädt DXLog seine Datenbanken), dann in `%APPDATA%\DXLog.net\`, im DXLog-Programmordner und zuletzt nach einer beliebigen `*.scp`-Datei unter `%APPDATA%\DXLog.net\`. Eine andere Datei wählst du mit **Select MASTER.SCP file…**. Das Rechtsklick-Menü zeigt eine Statuszeile, z. B. *SCP: 45,000 calls – Pfad* oder *MASTER.SCP not found*.
+
+**Rufzeichen-Vorschläge:**
+- **Mauszeiger** auf ein Rufzeichen: Ein Tooltip zeigt, ob es im Log und in MASTER.SCP ist. Bei unbekannten Rufzeichen listet er ähnliche Rufzeichen aus MASTER.SCP auf (*Did you mean…*).
+- **Rechtsklick** auf ein unbekanntes (oranges) Rufzeichen: Die Vorschläge erscheinen oben im Menü. Ein Klick überträgt den Vorschlag in die Eingabezeile.
 
 ## Aussehen und Einstellungen
 
@@ -155,6 +159,7 @@ Keine Kommentare in dieselbe Zeile wie einen Wert schreiben.
 | Titel zeigt *port … is busy* | Ein anderes Programm oder Fenster nutzt den Port bereits. `port=` in der `.ini` des Fensters ändern. |
 | GRITTY-Fenster zeigt *waiting for GRITTY* | GRITTY läuft nicht oder verwendet einen anderen TCP-Port als in `ExtDecoder_gritty.ini`. |
 | Rufzeichen werden nicht hervorgehoben | **Highlight callsigns** im Rechtsklick-Menü einschalten. |
+| Keine orangen Rufzeichen, keine Vorschläge | Die Statuszeile im Rechtsklick-Menü zeigt *MASTER.SCP not found*. Datenbanken in DXLog aktualisieren (*Options → Data files → Update database*) oder die Datei mit **Select MASTER.SCP file…** wählen. |
 | GRITTY-Text sieht falsch aus (doppelte Buchstaben, kurze Zeilen) | **Log raw GRITTY data to file** einschalten, eine Minute laufen lassen und `ExtDecoder_gritty_raw.log` an den Autor schicken. |
 
 > [!WARNING]

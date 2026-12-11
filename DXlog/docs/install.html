@@ -231,9 +231,24 @@ after every saved QSO.</td>
 <p>In the GRITTY window, <strong>uncertain characters</strong> (GRITTY
 marks them as weak) are shown in gray text. Late corrections from GRITTY
 replace the characters that are already on screen.</p>
-<p><strong>MASTER.SCP:</strong> the window looks for
-<code>MASTER.SCP</code> in <code>%APPDATA%\DXLog.net\</code> and in the
-DXLog folder. Another file can be chosen from the menu.</p>
+<p><strong>MASTER.SCP (callsign database):</strong> the window uses the
+same file as DXLog. It looks in
+<code>%APPDATA%\DXLog.net\Database\</code> (where DXLog downloads its
+databases), then <code>%APPDATA%\DXLog.net\</code>, then the DXLog
+program folder, and finally for any <code>*.scp</code> file under
+<code>%APPDATA%\DXLog.net\</code>. Another file can be chosen with
+<strong>Select MASTER.SCP file…</strong>. The right-click menu shows a
+status line such as <em>SCP: 45,000 calls – path</em> or <em>MASTER.SCP
+not found</em>.</p>
+<p><strong>Callsign suggestions:</strong></p>
+<ul>
+<li><strong>Hover</strong> over a callsign: a tooltip says whether it is
+in the log and in MASTER.SCP. For an unknown call it lists similar calls
+from MASTER.SCP (<em>Did you mean…</em>).</li>
+<li><strong>Right-click</strong> an unknown (orange) callsign: the
+suggestions appear at the top of the menu. Click one to put it into the
+entry line.</li>
+</ul>
 </section>
 <section id="appearance-and-settings" class="level2">
 <h2>Appearance and settings</h2>
@@ -420,6 +435,13 @@ firewall.</td>
 menu.</td>
 </tr>
 <tr class="odd">
+<td>No orange calls, no suggestions</td>
+<td>The status line in the right-click menu says <em>MASTER.SCP not
+found</em>. Update the databases in DXLog (<em>Options → Data files →
+Update database</em>) or choose the file with <strong>Select MASTER.SCP
+file…</strong>.</td>
+</tr>
+<tr class="even">
 <td>GRITTY text looks wrong (doubled letters, short lines)</td>
 <td>Turn on <strong>Log raw GRITTY data to file</strong>, let it run for
 a minute, and send <code>ExtDecoder_gritty_raw.log</code> to the

@@ -87,6 +87,7 @@ namespace DXLog.net
                 HideSelection = false
             };
             _rtb.MouseDown += Rtb_MouseDown;
+            _rtb.MouseMove += Rtb_MouseMove;
             Controls.Add(_rtb);
             LoadConfig();
             Text = "IonoTTY UDP B – port " + UdpPort;
@@ -226,6 +227,28 @@ namespace DXLog.net
             sc.CheckedChanged += (o, e) => { UseScp = sc.Checked; LoadScp(); Rehighlight(0); SaveConfig(); };
             m.Items.Add(sc);
             m.Items.Add("Select MASTER.SCP file…", null, (o, e) => PickScp());
+            var st = new ToolStripMenuItem("SCP:") { Enabled = false };
+            m.Items.Add(st);
+            m.Opening += (o, e) =>
+            {
+                st.Text = ScpStatus();
+                // návrhy z MASTER.SCP pro značku pod myší: klik = zapsat do logu
+                for (int i = m.Items.Count - 1; i >= 0; i--)
+                    if ((m.Items[i].Tag as string) == "sug") m.Items.RemoveAt(i);
+                var pt = _rtb.PointToClient(Cursor.Position);
+                string w = WordAt(_rtb.Text, _rtb.GetCharIndexFromPosition(pt));
+                if (w.Length == 0 || !CallRx.IsMatch(w) || _scp.Count == 0 || _scp.Contains(w)) return;
+                var sug = Suggest(w, 8);
+                int pos = 0;
+                foreach (var c in sug)
+                {
+                    string call = c;
+                    var it = new ToolStripMenuItem("→ " + call) { Tag = "sug", Font = new Font(m.Font, FontStyle.Bold) };
+                    it.Click += (o2, e2) => PutCallToEntry(call);
+                    m.Items.Insert(pos++, it);
+                }
+                if (pos > 0) m.Items.Insert(pos, new ToolStripSeparator { Tag = "sug" });
+            };
             m.Items.Add("Callsign color…", null, (o, e) => PickHl(0));
             m.Items.Add("Callsign color – already in log…", null, (o, e) => PickHl(1));
             m.Items.Add("Callsign color – not in SCP…", null, (o, e) => PickHl(2));
@@ -294,22 +317,43 @@ namespace DXLog.net
 
         // MASTER.SCP: jedna značka na řádek, řádky s # jsou komentáře.
         // Když cesta není v ini, zkusí se %APPDATA%\DXLog.net a instalační složka DXlogu.
+        private string _scpPath;      // skutečně načtený soubor SCP (nebo null)
+
+        // MASTER.SCP: jedna značka na řádek, řádky s # jsou komentáře.
+        // Pořadí hledání: cesta z ini, %APPDATA%\DXLog.net\Database (kam DXlog stahuje
+        // databáze), %APPDATA%\DXLog.net, instalační složka DXlogu (i \Database),
+        // nakonec libovolný *.scp kdekoli pod %APPDATA%\DXLog.net.
         private void LoadScp()
         {
             _scp.Clear();
+            _scpPath = null;
             if (!UseScp) return;
             try
             {
                 string path = ScpFile;
                 if (string.IsNullOrEmpty(path) || !System.IO.File.Exists(path))
                 {
+                    string app = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DXLog.net");
+                    string exe = AppDomain.CurrentDomain.BaseDirectory;
                     string[] cand =
                     {
-                        System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DXLog.net", "MASTER.SCP"),
-                        System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "MASTER.SCP")
+                        System.IO.Path.Combine(app, "Database", "MASTER.SCP"),
+                        System.IO.Path.Combine(app, "MASTER.SCP"),
+                        System.IO.Path.Combine(exe, "Database", "MASTER.SCP"),
+                        System.IO.Path.Combine(exe, "MASTER.SCP")
                     };
                     path = null;
                     foreach (var c in cand) if (System.IO.File.Exists(c)) { path = c; break; }
+                    if (path == null && System.IO.Directory.Exists(app))
+                    {
+                        string best = null;
+                        foreach (var f in System.IO.Directory.EnumerateFiles(app, "*.scp", System.IO.SearchOption.AllDirectories))
+                        {
+                            if (System.IO.Path.GetFileName(f).Equals("MASTER.SCP", StringComparison.OrdinalIgnoreCase)) { best = f; break; }
+                            if (best == null) best = f;
+                        }
+                        path = best;
+                    }
                 }
                 if (path == null) return;
                 foreach (var line in System.IO.File.ReadLines(path))
@@ -317,8 +361,70 @@ namespace DXLog.net
                     string t = line.Trim();
                     if (t.Length > 0 && t[0] != '#') _scp.Add(t);
                 }
+                _scpPath = path;
             }
             catch { }
+        }
+
+        private string ScpStatus()
+        {
+            if (!UseScp) return "SCP check: off";
+            if (_scpPath == null) return "SCP: MASTER.SCP not found – use Select MASTER.SCP file…";
+            return "SCP: " + _scp.Count.ToString("N0") + " calls – " + _scpPath;
+        }
+
+        // ---- našeptávání: tooltip nad značkou ----
+        private readonly ToolTip _tip = new ToolTip { InitialDelay = 300, ReshowDelay = 100, AutoPopDelay = 8000 };
+        private string _tipWord = "";
+
+        private void Rtb_MouseMove(object sender, MouseEventArgs e)
+        {
+            int idx = _rtb.GetCharIndexFromPosition(e.Location);
+            string w = WordAt(_rtb.Text, idx);
+            if (w.Length == 0 || !CallRx.IsMatch(w)) { if (_tipWord != "") { _tip.Hide(_rtb); _tipWord = ""; } return; }
+            if (w == _tipWord) return;
+            _tipWord = w;
+            _tip.SetToolTip(_rtb, CallInfo(w));
+        }
+
+        private string CallInfo(string call)
+        {
+            var sb = new StringBuilder(call);
+            if (_worked.Contains(call)) sb.Append(" – already in log");
+            if (!UseScp || _scp.Count == 0) { sb.Append(_scp.Count == 0 && UseScp ? " (MASTER.SCP not loaded)" : ""); return sb.ToString(); }
+            if (_scp.Contains(call)) { sb.Append(" – in MASTER.SCP"); return sb.ToString(); }
+            sb.Append(" – NOT in MASTER.SCP");
+            var sug = Suggest(call, 8);
+            if (sug.Count > 0) sb.Append("\nDid you mean: " + string.Join("  ", sug));
+            return sb.ToString();
+        }
+
+        // Značky z SCP, které se od call liší o 1 znak (záměna, vložení, vynechání),
+        // případně obsahují call jako část (partial check).
+        private System.Collections.Generic.List<string> Suggest(string call, int max)
+        {
+            var res = new System.Collections.Generic.List<string>();
+            foreach (var c in _scp)
+                if (EditDist1(call, c)) { res.Add(c.ToUpperInvariant()); if (res.Count >= max) return res; }
+            if (call.Length >= 3)
+                foreach (var c in _scp)
+                    if (c.IndexOf(call, StringComparison.OrdinalIgnoreCase) >= 0 && !res.Contains(c.ToUpperInvariant()))
+                    { res.Add(c.ToUpperInvariant()); if (res.Count >= max) break; }
+            return res;
+        }
+
+        private static bool EditDist1(string a, string b)
+        {
+            int la = a.Length, lb = b.Length;
+            if (Math.Abs(la - lb) > 1 || string.Equals(a, b, StringComparison.OrdinalIgnoreCase)) return false;
+            int i = 0, j = 0, diff = 0;
+            while (i < la && j < lb)
+            {
+                if (char.ToUpperInvariant(a[i]) == char.ToUpperInvariant(b[j])) { i++; j++; continue; }
+                if (++diff > 1) return false;
+                if (la > lb) i++; else if (lb > la) j++; else { i++; j++; }
+            }
+            return diff + (la - i) + (lb - j) <= 1;
         }
 
         private Color? HlColorFor(string call)

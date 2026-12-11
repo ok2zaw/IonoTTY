@@ -237,9 +237,24 @@ aktualisiert sich nach jedem gespeicherten QSO.</td>
 GRITTY als weak markiert) in grauer Schrift angezeigt. Spätere
 Korrekturen von GRITTY ersetzen die Zeichen, die bereits auf dem
 Bildschirm stehen.</p>
-<p><strong>MASTER.SCP:</strong> Das Fenster sucht
-<code>MASTER.SCP</code> in <code>%APPDATA%\DXLog.net\</code> und im
-DXLog-Ordner. Eine andere Datei kann im Menü gewählt werden.</p>
+<p><strong>MASTER.SCP (Rufzeichen-Datenbank):</strong> Das Fenster nutzt
+dieselbe Datei wie DXLog. Es sucht in
+<code>%APPDATA%\DXLog.net\Database\</code> (dorthin lädt DXLog seine
+Datenbanken), dann in <code>%APPDATA%\DXLog.net\</code>, im
+DXLog-Programmordner und zuletzt nach einer beliebigen
+<code>*.scp</code>-Datei unter <code>%APPDATA%\DXLog.net\</code>. Eine
+andere Datei wählst du mit <strong>Select MASTER.SCP file…</strong>. Das
+Rechtsklick-Menü zeigt eine Statuszeile, z. B. <em>SCP: 45,000 calls –
+Pfad</em> oder <em>MASTER.SCP not found</em>.</p>
+<p><strong>Rufzeichen-Vorschläge:</strong></p>
+<ul>
+<li><strong>Mauszeiger</strong> auf ein Rufzeichen: Ein Tooltip zeigt,
+ob es im Log und in MASTER.SCP ist. Bei unbekannten Rufzeichen listet er
+ähnliche Rufzeichen aus MASTER.SCP auf (<em>Did you mean…</em>).</li>
+<li><strong>Rechtsklick</strong> auf ein unbekanntes (oranges)
+Rufzeichen: Die Vorschläge erscheinen oben im Menü. Ein Klick überträgt
+den Vorschlag in die Eingabezeile.</li>
+</ul>
 </section>
 <section id="aussehen-und-einstellungen" class="level2">
 <h2>Aussehen und Einstellungen</h2>
@@ -429,6 +444,13 @@ Fensters gleich ist (52060, A = 52062, B = 52063). Firewall prüfen.</td>
 einschalten.</td>
 </tr>
 <tr class="odd">
+<td>Keine orangen Rufzeichen, keine Vorschläge</td>
+<td>Die Statuszeile im Rechtsklick-Menü zeigt <em>MASTER.SCP not
+found</em>. Datenbanken in DXLog aktualisieren (<em>Options → Data files
+→ Update database</em>) oder die Datei mit <strong>Select MASTER.SCP
+file…</strong> wählen.</td>
+</tr>
+<tr class="even">
 <td>GRITTY-Text sieht falsch aus (doppelte Buchstaben, kurze
 Zeilen)</td>
 <td><strong>Log raw GRITTY data to file</strong> einschalten, eine

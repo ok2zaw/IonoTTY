@@ -90,7 +90,11 @@ Every callsign in the text gets a **colored background**:
 
 In the GRITTY window, **uncertain characters** (GRITTY marks them as weak) are shown in gray text. Late corrections from GRITTY replace the characters that are already on screen.
 
-**MASTER.SCP:** the window looks for `MASTER.SCP` in `%APPDATA%\DXLog.net\` and in the DXLog folder. Another file can be chosen from the menu.
+**MASTER.SCP (callsign database):** the window uses the same file as DXLog. It looks in `%APPDATA%\DXLog.net\Database\` (where DXLog downloads its databases), then `%APPDATA%\DXLog.net\`, then the DXLog program folder, and finally for any `*.scp` file under `%APPDATA%\DXLog.net\`. Another file can be chosen with **Select MASTER.SCP file…**. The right-click menu shows a status line such as *SCP: 45,000 calls – path* or *MASTER.SCP not found*.
+
+**Callsign suggestions:**
+- **Hover** over a callsign: a tooltip says whether it is in the log and in MASTER.SCP. For an unknown call it lists similar calls from MASTER.SCP (*Did you mean…*).
+- **Right-click** an unknown (orange) callsign: the suggestions appear at the top of the menu. Click one to put it into the entry line.
 
 ## Appearance and settings
 
@@ -155,6 +159,7 @@ Do not put comments on the same line as a value.
 | Title says *port … is busy* | Another program or window already uses that port. Change `port=` in the window's `.ini`. |
 | GRITTY window shows *waiting for GRITTY* | GRITTY is not running, or uses a different TCP port than `ExtDecoder_gritty.ini`. |
 | Callsigns are not highlighted | Turn on **Highlight callsigns** in the right-click menu. |
+| No orange calls, no suggestions | The status line in the right-click menu says *MASTER.SCP not found*. Update the databases in DXLog (*Options → Data files → Update database*) or choose the file with **Select MASTER.SCP file…**. |
 | GRITTY text looks wrong (doubled letters, short lines) | Turn on **Log raw GRITTY data to file**, let it run for a minute, and send `ExtDecoder_gritty_raw.log` to the author. |
 
 > [!WARNING]

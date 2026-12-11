@@ -90,7 +90,11 @@ Každá značka v textu dostane **barevné pozadí**:
 
 V okně GRITTY jsou **nejisté znaky** (GRITTY je označuje jako weak) zobrazené šedým písmem. Dodatečné opravy z GRITTY přepisují znaky, které už jsou na obrazovce.
 
-**MASTER.SCP:** okno hledá `MASTER.SCP` v `%APPDATA%\DXLog.net\` a ve složce DXLogu. Jiný soubor vybereš v menu.
+**MASTER.SCP (databáze značek):** okno používá stejný soubor jako DXLog. Hledá ho v `%APPDATA%\DXLog.net\Database\` (sem DXLog stahuje databáze), potom v `%APPDATA%\DXLog.net\`, ve složce programu DXLog a nakonec jakýkoli `*.scp` pod `%APPDATA%\DXLog.net\`. Jiný soubor vybereš přes **Select MASTER.SCP file…**. V menu pod pravým tlačítkem je stavový řádek, např. *SCP: 45 000 calls – cesta* nebo *MASTER.SCP not found*.
+
+**Našeptávání značek:**
+- **Najetí myší** na značku: bublina ukáže, jestli je značka v logu a v MASTER.SCP. U neznámé značky nabídne podobné značky z MASTER.SCP (*Did you mean…*).
+- **Pravé tlačítko** na neznámé (oranžové) značce: návrhy se objeví nahoře v menu. Kliknutím návrh zapíšeš do vstupního řádku.
 
 ## Vzhled a nastavení
 
@@ -155,6 +159,7 @@ Na řádek s hodnotou nepiš komentář.
 | V titulku je *port … is busy* | Port už používá jiný program nebo okno. Změň `port=` v `.ini` daného okna. |
 | Okno GRITTY ukazuje *waiting for GRITTY* | GRITTY neběží, nebo používá jiný TCP port než `ExtDecoder_gritty.ini`. |
 | Značky nejsou zvýrazněné | Zapni **Highlight callsigns** v menu pod pravým tlačítkem. |
+| Žádné oranžové značky ani návrhy | Stavový řádek v menu ukazuje *MASTER.SCP not found*. Aktualizuj databáze v DXLogu (*Options → Data files → Update database*) nebo vyber soubor přes **Select MASTER.SCP file…**. |
 | Text z GRITTY je divný (zdvojená písmena, krátké řádky) | Zapni **Log raw GRITTY data to file**, nech běžet minutu a pošli `ExtDecoder_gritty_raw.log` autorovi. |
 
 > [!WARNING]

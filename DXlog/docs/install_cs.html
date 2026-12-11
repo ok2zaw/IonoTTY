@@ -228,9 +228,23 @@ aktualizuje po každém uloženém spojení.</td>
 <p>V okně GRITTY jsou <strong>nejisté znaky</strong> (GRITTY je označuje
 jako weak) zobrazené šedým písmem. Dodatečné opravy z GRITTY přepisují
 znaky, které už jsou na obrazovce.</p>
-<p><strong>MASTER.SCP:</strong> okno hledá <code>MASTER.SCP</code> v
-<code>%APPDATA%\DXLog.net\</code> a ve složce DXLogu. Jiný soubor
-vybereš v menu.</p>
+<p><strong>MASTER.SCP (databáze značek):</strong> okno používá stejný
+soubor jako DXLog. Hledá ho v <code>%APPDATA%\DXLog.net\Database\</code>
+(sem DXLog stahuje databáze), potom v <code>%APPDATA%\DXLog.net\</code>,
+ve složce programu DXLog a nakonec jakýkoli <code>*.scp</code> pod
+<code>%APPDATA%\DXLog.net\</code>. Jiný soubor vybereš přes
+<strong>Select MASTER.SCP file…</strong>. V menu pod pravým tlačítkem je
+stavový řádek, např. <em>SCP: 45 000 calls – cesta</em> nebo
+<em>MASTER.SCP not found</em>.</p>
+<p><strong>Našeptávání značek:</strong></p>
+<ul>
+<li><strong>Najetí myší</strong> na značku: bublina ukáže, jestli je
+značka v logu a v MASTER.SCP. U neznámé značky nabídne podobné značky z
+MASTER.SCP (<em>Did you mean…</em>).</li>
+<li><strong>Pravé tlačítko</strong> na neznámé (oranžové) značce: návrhy
+se objeví nahoře v menu. Kliknutím návrh zapíšeš do vstupního
+řádku.</li>
+</ul>
 </section>
 <section id="vzhled-a-nastavení" class="level2">
 <h2>Vzhled a nastavení</h2>
@@ -417,6 +431,13 @@ okna (52060, A = 52062, B = 52063). Zkontroluj firewall.</td>
 tlačítkem.</td>
 </tr>
 <tr class="odd">
+<td>Žádné oranžové značky ani návrhy</td>
+<td>Stavový řádek v menu ukazuje <em>MASTER.SCP not found</em>.
+Aktualizuj databáze v DXLogu (<em>Options → Data files → Update
+database</em>) nebo vyber soubor přes <strong>Select MASTER.SCP
+file…</strong>.</td>
+</tr>
+<tr class="even">
 <td>Text z GRITTY je divný (zdvojená písmena, krátké řádky)</td>
 <td>Zapni <strong>Log raw GRITTY data to file</strong>, nech běžet
 minutu a pošli <code>ExtDecoder_gritty_raw.log</code> autorovi.</td>
