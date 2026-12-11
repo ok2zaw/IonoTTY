@@ -114,8 +114,13 @@ namespace DXLog.net
         private void StartUdp()
         {
             if (_running) return;
+            try { _udp = new UdpClient(new IPEndPoint(IPAddress.Loopback, UdpPort)); }
+            catch (SocketException)
+            {
+                if (!Text.Contains("busy")) Text += " – port " + UdpPort + " is busy";   // port už používá jiný program/okno
+                return;
+            }
             _running = true;
-            _udp = new UdpClient(new IPEndPoint(IPAddress.Loopback, UdpPort));
             _rxThread = new Thread(RxLoop) { IsBackground = true, Name = "ExtDecoderRx" };
             _rxThread.Start();
         }

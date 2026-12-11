@@ -26,7 +26,7 @@ DLL najdeš ve složce [`DXlog/release`](https://github.com/ok2zaw/IonoTTY/tree/
 
 | Soubor | Okno v menu Custom |
 |---|---|
-| `DXLogExtDecoder.dll` | Ext RTTY decoder (IonoTTY) |
+| `DXLogExtDecoder.dll` | Ext RTTY decoder (IonoTTY), IonoTTY UDP A, IonoTTY UDP B |
 | `DXLogExtDecoder_gritty.dll` | Ext RTTY decoder (GRITTY) |
 
 1. **Zavři DXLog.**
@@ -60,9 +60,11 @@ Postup proveď na Windows PC, kde je nainstalovaný DXLog. Visual Studio není p
 | Okno | Spojení | Nastavení |
 |---|---|---|
 | IonoTTY | UDP `127.0.0.1:52060` | V IonoTTY nastav cíl pro DXLog na `127.0.0.1` a port `52060`. |
+| IonoTTY UDP A | UDP `127.0.0.1:52062` | Dekodér A v IonoTTY posílá na port `52062`. |
+| IonoTTY UDP B | UDP `127.0.0.1:52063` | Dekodér B v IonoTTY posílá na port `52063`. |
 | GRITTY | TCP `127.0.0.1:7500` | Spusť GRITTY na stejném PC. Okno se připojí samo a při výpadku se každé 3 s připojuje znovu. V titulku je vidět *connected* nebo *waiting for GRITTY*. |
 
-Jiný port nastavíš klíčem `port=` v `ExtDecoder.ini` nebo `ExtDecoder_gritty.ini` (viz níže).
+Okna **IonoTTY UDP A** a **B** fungují stejně jako okno IonoTTY, každé má vlastní port a vlastní soubor nastavení (`ExtDecoder_A.ini`, `ExtDecoder_B.ini`). Port je vidět v titulku okna. Jiný port nastavíš klíčem `port=` v `.ini` souboru daného okna (viz níže).
 
 ## Práce s oknem
 
@@ -149,7 +151,8 @@ Na řádek s hodnotou nepiš komentář.
 |---|---|
 | Chybí menu **Custom** | DLL není v `%APPDATA%\DXLog.net\CustomForms\`, nebo DXLog nebyl restartován. |
 | Chyba při otevření okna | DLL byla sestavena pro jinou verzi DXLogu. Použij **možnost 2**. |
-| Okno IonoTTY zůstává prázdné | Zkontroluj, že port je stejný v IonoTTY i v `ExtDecoder.ini` (výchozí 52060). Zkontroluj firewall. |
+| Okno IonoTTY zůstává prázdné | Zkontroluj, že port je stejný v IonoTTY i v `.ini` daného okna (52060, A = 52062, B = 52063). Zkontroluj firewall. |
+| V titulku je *port … is busy* | Port už používá jiný program nebo okno. Změň `port=` v `.ini` daného okna. |
 | Okno GRITTY ukazuje *waiting for GRITTY* | GRITTY neběží, nebo používá jiný TCP port než `ExtDecoder_gritty.ini`. |
 | Značky nejsou zvýrazněné | Zapni **Highlight callsigns** v menu pod pravým tlačítkem. |
 | Text z GRITTY je divný (zdvojená písmena, krátké řádky) | Zapni **Log raw GRITTY data to file**, nech běžet minutu a pošli `ExtDecoder_gritty_raw.log` autorovi. |

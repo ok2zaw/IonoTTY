@@ -72,7 +72,7 @@ href="https://github.com/ok2zaw/IonoTTY/tree/main/DXlog/release"><code>DXlog/rel
 <tbody>
 <tr class="odd">
 <td><code>DXLogExtDecoder.dll</code></td>
-<td>Ext RTTY decoder (IonoTTY)</td>
+<td>Ext RTTY decoder (IonoTTY), IonoTTY UDP A, IonoTTY UDP B</td>
 </tr>
 <tr class="even">
 <td><code>DXLogExtDecoder_gritty.dll</code></td>
@@ -146,6 +146,16 @@ an.</p></div>
 <code>52060</code> einstellen.</td>
 </tr>
 <tr class="even">
+<td>IonoTTY UDP A</td>
+<td>UDP <code>127.0.0.1:52062</code></td>
+<td>Decoder A in IonoTTY sendet an Port <code>52062</code>.</td>
+</tr>
+<tr class="odd">
+<td>IonoTTY UDP B</td>
+<td>UDP <code>127.0.0.1:52063</code></td>
+<td>Decoder B in IonoTTY sendet an Port <code>52063</code>.</td>
+</tr>
+<tr class="even">
 <td>GRITTY</td>
 <td>TCP <code>127.0.0.1:7500</code></td>
 <td>GRITTY auf demselben PC starten. Das Fenster verbindet sich selbst
@@ -154,9 +164,12 @@ und versucht es bei Ausfall alle 3 s erneut. Der Titel zeigt
 </tr>
 </tbody>
 </table>
-<p>Einen anderen Port stellst du mit <code>port=</code> in
-<code>ExtDecoder.ini</code> bzw. <code>ExtDecoder_gritty.ini</code> ein
-(siehe unten).</p>
+<p>Die Fenster <strong>IonoTTY UDP A</strong> und <strong>B</strong>
+arbeiten genau wie das IonoTTY-Fenster, jedes mit eigenem Port und
+eigener Einstellungsdatei (<code>ExtDecoder_A.ini</code>,
+<code>ExtDecoder_B.ini</code>). Der Port steht im Fenstertitel. Einen
+anderen Port stellst du mit <code>port=</code> in der
+<code>.ini</code>-Datei des Fensters ein (siehe unten).</p>
 </section>
 <section id="arbeiten-mit-dem-fenster" class="level2">
 <h2>Arbeiten mit dem Fenster</h2>
@@ -397,20 +410,25 @@ neu gestartet.</td>
 </tr>
 <tr class="odd">
 <td>IonoTTY-Fenster bleibt leer</td>
-<td>Prüfen, ob der Port in IonoTTY und in <code>ExtDecoder.ini</code>
-gleich ist (Standard 52060). Firewall prüfen.</td>
+<td>Prüfen, ob der Port in IonoTTY und in der <code>.ini</code> des
+Fensters gleich ist (52060, A = 52062, B = 52063). Firewall prüfen.</td>
 </tr>
 <tr class="even">
+<td>Titel zeigt <em>port … is busy</em></td>
+<td>Ein anderes Programm oder Fenster nutzt den Port bereits.
+<code>port=</code> in der <code>.ini</code> des Fensters ändern.</td>
+</tr>
+<tr class="odd">
 <td>GRITTY-Fenster zeigt <em>waiting for GRITTY</em></td>
 <td>GRITTY läuft nicht oder verwendet einen anderen TCP-Port als in
 <code>ExtDecoder_gritty.ini</code>.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Rufzeichen werden nicht hervorgehoben</td>
 <td><strong>Highlight callsigns</strong> im Rechtsklick-Menü
 einschalten.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>GRITTY-Text sieht falsch aus (doppelte Buchstaben, kurze
 Zeilen)</td>
 <td><strong>Log raw GRITTY data to file</strong> einschalten, eine

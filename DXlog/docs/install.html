@@ -70,7 +70,7 @@ href="https://github.com/ok2zaw/IonoTTY/tree/main/DXlog/release"><code>DXlog/rel
 <tbody>
 <tr class="odd">
 <td><code>DXLogExtDecoder.dll</code></td>
-<td>Ext RTTY decoder (IonoTTY)</td>
+<td>Ext RTTY decoder (IonoTTY), IonoTTY UDP A, IonoTTY UDP B</td>
 </tr>
 <tr class="even">
 <td><code>DXLogExtDecoder_gritty.dll</code></td>
@@ -142,6 +142,16 @@ elsewhere, edit the <code>set DXLOG=...</code> line in the BAT file.</p></div>
 <code>52060</code>.</td>
 </tr>
 <tr class="even">
+<td>IonoTTY UDP A</td>
+<td>UDP <code>127.0.0.1:52062</code></td>
+<td>Decoder A in IonoTTY sends to port <code>52062</code>.</td>
+</tr>
+<tr class="odd">
+<td>IonoTTY UDP B</td>
+<td>UDP <code>127.0.0.1:52063</code></td>
+<td>Decoder B in IonoTTY sends to port <code>52063</code>.</td>
+</tr>
+<tr class="even">
 <td>GRITTY</td>
 <td>TCP <code>127.0.0.1:7500</code></td>
 <td>Start GRITTY on the same PC. The window connects by itself and
@@ -150,9 +160,12 @@ for GRITTY</em>.</td>
 </tr>
 </tbody>
 </table>
-<p>A different port can be set with <code>port=</code> in
-<code>ExtDecoder.ini</code> or <code>ExtDecoder_gritty.ini</code> (see
-below).</p>
+<p>The windows <strong>IonoTTY UDP A</strong> and <strong>B</strong>
+work exactly like the IonoTTY window, each with its own port and its own
+settings file (<code>ExtDecoder_A.ini</code>,
+<code>ExtDecoder_B.ini</code>). The port is shown in the window title. A
+different port can be set with <code>port=</code> in the window's
+<code>.ini</code> file (see below).</p>
 </section>
 <section id="working-with-the-window" class="level2">
 <h2>Working with the window</h2>
@@ -387,20 +400,26 @@ DXLog was not restarted.</td>
 </tr>
 <tr class="odd">
 <td>IonoTTY window stays empty</td>
-<td>Check that the port is the same in IonoTTY and
-<code>ExtDecoder.ini</code> (default 52060). Check the firewall.</td>
+<td>Check that the port is the same in IonoTTY and in the window's
+<code>.ini</code> (52060, A = 52062, B = 52063). Check the
+firewall.</td>
 </tr>
 <tr class="even">
+<td>Title says <em>port … is busy</em></td>
+<td>Another program or window already uses that port. Change
+<code>port=</code> in the window's <code>.ini</code>.</td>
+</tr>
+<tr class="odd">
 <td>GRITTY window shows <em>waiting for GRITTY</em></td>
 <td>GRITTY is not running, or uses a different TCP port than
 <code>ExtDecoder_gritty.ini</code>.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Callsigns are not highlighted</td>
 <td>Turn on <strong>Highlight callsigns</strong> in the right-click
 menu.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>GRITTY text looks wrong (doubled letters, short lines)</td>
 <td>Turn on <strong>Log raw GRITTY data to file</strong>, let it run for
 a minute, and send <code>ExtDecoder_gritty_raw.log</code> to the

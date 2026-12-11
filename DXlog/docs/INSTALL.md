@@ -26,7 +26,7 @@ The DLLs are in the GitHub folder [`DXlog/release`](https://github.com/ok2zaw/Io
 
 | File | Window in the Custom menu |
 |---|---|
-| `DXLogExtDecoder.dll` | Ext RTTY decoder (IonoTTY) |
+| `DXLogExtDecoder.dll` | Ext RTTY decoder (IonoTTY), IonoTTY UDP A, IonoTTY UDP B |
 | `DXLogExtDecoder_gritty.dll` | Ext RTTY decoder (GRITTY) |
 
 1. **Close DXLog.**
@@ -60,9 +60,11 @@ Do this on the Windows PC where DXLog is installed. Visual Studio is not needed.
 | Window | Connection | How to set it up |
 |---|---|---|
 | IonoTTY | UDP `127.0.0.1:52060` | In IonoTTY, set the DXLog target to `127.0.0.1` and port `52060`. |
+| IonoTTY UDP A | UDP `127.0.0.1:52062` | Decoder A in IonoTTY sends to port `52062`. |
+| IonoTTY UDP B | UDP `127.0.0.1:52063` | Decoder B in IonoTTY sends to port `52063`. |
 | GRITTY | TCP `127.0.0.1:7500` | Start GRITTY on the same PC. The window connects by itself and reconnects every 3 s. The title shows *connected* or *waiting for GRITTY*. |
 
-A different port can be set with `port=` in `ExtDecoder.ini` or `ExtDecoder_gritty.ini` (see below).
+The windows **IonoTTY UDP A** and **B** work exactly like the IonoTTY window, each with its own port and its own settings file (`ExtDecoder_A.ini`, `ExtDecoder_B.ini`). The port is shown in the window title. A different port can be set with `port=` in the window's `.ini` file (see below).
 
 ## Working with the window
 
@@ -149,7 +151,8 @@ Do not put comments on the same line as a value.
 |---|---|
 | No **Custom** menu | The DLL is not in `%APPDATA%\DXLog.net\CustomForms\`, or DXLog was not restarted. |
 | Error when opening a window | The DLL was built for a different DXLog version. Use **Option 2**. |
-| IonoTTY window stays empty | Check that the port is the same in IonoTTY and `ExtDecoder.ini` (default 52060). Check the firewall. |
+| IonoTTY window stays empty | Check that the port is the same in IonoTTY and in the window's `.ini` (52060, A = 52062, B = 52063). Check the firewall. |
+| Title says *port … is busy* | Another program or window already uses that port. Change `port=` in the window's `.ini`. |
 | GRITTY window shows *waiting for GRITTY* | GRITTY is not running, or uses a different TCP port than `ExtDecoder_gritty.ini`. |
 | Callsigns are not highlighted | Turn on **Highlight callsigns** in the right-click menu. |
 | GRITTY text looks wrong (doubled letters, short lines) | Turn on **Log raw GRITTY data to file**, let it run for a minute, and send `ExtDecoder_gritty_raw.log` to the author. |

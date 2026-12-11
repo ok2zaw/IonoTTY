@@ -6,5 +6,5 @@ dotnet build "%~dp0ExtDecoder.csproj" -c Release -p:DXLogDir="%DXLOG%"
 if errorlevel 1 goto :eof
 if not exist "%APPDATA%\DXLog.net\CustomForms" mkdir "%APPDATA%\DXLog.net\CustomForms"
 copy /Y "%~dp0bin\Release\net48\DXLogExtDecoder.dll" "%APPDATA%\DXLog.net\CustomForms\"
-echo Done. Restart DXLog and open menu Custom - Ext RTTY decoder (IonoTTY).
+echo Done. Restart DXLog and open menu Custom - Ext RTTY decoder (IonoTTY), IonoTTY UDP A or IonoTTY UDP B.
 pause

@@ -1,0 +1,593 @@
+// ExtDecoder_A.cs – okno "IonoTTY UDP A" pro DXLog.net (dekodér A, UDP port 52062)
+// Okno zobrazuje text z externího dekodéru (přes UDP na localhostu)
+// a kliknutím na značku ji přenese do vstupního řádku DXlogu.
+//
+// Build: .NET Framework 4.8, Platform target x86, reference na DXLog.net.exe,
+// DXLogDAL.dll (a další podle vzoru github.com/bjornekelund/DXLogCustomForms).
+// Instalace: DLL do %appdata%\DXLog.net\CustomForms, v DXlogu menu Custom.
+
+using System;
+using System.Drawing;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Windows.Forms;
+
+namespace DXLog.net
+{
+    public partial class ExtDecoderUdpA : KForm
+    {
+        // --- identifikace pro DXlog (unikátní jméno a ID v rámci DLL) ---
+        public static string CusWinName { get { return "IonoTTY UDP A"; } }
+        public static int CusFormID { get { return 1103; } }
+
+        // --- nastavení ---
+        // Port: výchozí 52060 (mimo 12060 = N1MM/DXlog UDP broadcast).
+        // Lze změnit souborem %appdata%\DXLog.net\ExtDecoder.ini s řádkem  port=NNNNN
+        private int UdpPort = 52062;
+        private string WipeKey = "%w";          // Alt+W; v ini lze změnit: wipekey=...
+        private Color BackCol = Color.Black;
+        private Color ForeCol = Color.LightGreen;
+        private string FontName = "Consolas";
+        private float FontSize = 10f;
+        // zvýraznění značek
+        private bool Highlight = true;
+        private bool UseScp = true;
+        private Color CallBack = Color.FromArgb(0, 70, 140);     // značka (nová / známá v SCP)
+        private Color DupeBack = Color.FromArgb(110, 110, 110);  // už je v logu
+        private Color UnknownBack = Color.FromArgb(150, 80, 0);  // není v MASTER.SCP (možná chyba)
+        private string ScpFile = "";
+        private readonly System.Collections.Generic.HashSet<string> _scp =
+            new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private readonly System.Collections.Generic.HashSet<string> _worked =
+            new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        private static string IniPath => System.IO.Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "DXLog.net", "ExtDecoder_A.ini");
+        private const int MaxChars = 20000;     // délka historie v okně
+
+        private ContestData _cdata;
+        private FrmMain _main;
+        private RichTextBox _rtb;
+        private UdpClient _udp;
+        private Thread _rxThread;
+        private volatile bool _running;
+
+        // jednoduchý regex na značky (K1ABC, OK2ZAW, 9A5K, OK2ZAW/P …)
+        private static readonly Regex CallRx = new Regex(
+            @"\b(?:[A-Z0-9]{1,3}/)?[A-Z0-9]{1,2}[0-9][A-Z0-9]{0,3}[A-Z](?:/[A-Z0-9]{1,4})?\b",
+            RegexOptions.Compiled);
+
+        public ExtDecoderUdpA() { BuildUi(); }
+
+        public ExtDecoderUdpA(ContestData cdata)
+        {
+            _cdata = cdata;
+            BuildUi();
+            FormLayoutChangeEvent += InitializeLayout;
+        }
+
+        private void BuildUi()
+        {
+            Text = "IonoTTY UDP A – port " + UdpPort;
+            FormID = CusFormID;
+            Name = "ExtDecoderIonoTTYUdpA";            // DXlog rozlišuje okna podle Name a FormID – musí být unikátní
+            ClientSize = new Size(520, 160);
+            _rtb = new RichTextBox
+            {
+                Dock = DockStyle.Fill,
+                ReadOnly = true,
+                BackColor = Color.Black,
+                ForeColor = Color.LightGreen,
+                Font = new Font("Consolas", 10f),
+                DetectUrls = false,
+                HideSelection = false
+            };
+            _rtb.MouseDown += Rtb_MouseDown;
+            Controls.Add(_rtb);
+            LoadConfig();
+            Text = "IonoTTY UDP A – port " + UdpPort;
+            ApplyLook();
+            BuildMenu();
+            _rtb.AppendText(Tail);
+        }
+
+        public override void InitializeLayout()
+        {
+            base.InitializeLayout(_rtb.Font);
+            ApplyLook();   // DXlog může při změně layoutu přepsat barvy/písmo
+            if (_main == null)
+            {
+                _main = (FrmMain)(ParentForm ?? Owner);
+                if (_main != null)
+                    _main.NewQSOSaved += new FrmMain.NewQSOSavedEvent(MainForm_NewQSOSaved);
+                LoadWorked();
+                LoadScp();
+                Rehighlight(0);
+            }
+            StartUdp();
+        }
+
+        // ================= příjem textu =================
+        private void StartUdp()
+        {
+            if (_running) return;
+            try { _udp = new UdpClient(new IPEndPoint(IPAddress.Loopback, UdpPort)); }
+            catch (SocketException)
+            {
+                if (!Text.Contains("busy")) Text += " – port " + UdpPort + " is busy";   // port už používá jiný program/okno
+                return;
+            }
+            _running = true;
+            _rxThread = new Thread(RxLoop) { IsBackground = true, Name = "ExtDecoderRxA" };
+            _rxThread.Start();
+        }
+
+        private void LoadConfig()
+        {
+            try
+            {
+                if (!System.IO.File.Exists(IniPath)) return;
+                foreach (var line in System.IO.File.ReadAllLines(IniPath))
+                {
+                    int eq = line.IndexOf('=');
+                    if (eq < 0) continue;
+                    string key = line.Substring(0, eq).Trim().ToLowerInvariant();
+                    string val = line.Substring(eq + 1).Trim();
+                    switch (key)
+                    {
+                        case "port":
+                            if (int.TryParse(val, out int port) && port > 1024 && port < 65536) UdpPort = port;
+                            break;
+                        case "wipekey": if (val.Length > 0) WipeKey = val; break;
+                        case "backcolor": BackCol = ParseColor(val, BackCol); break;
+                        case "forecolor": ForeCol = ParseColor(val, ForeCol); break;
+                        case "fontname": if (val.Length > 0) FontName = val; break;
+                        case "highlight": Highlight = val == "1"; break;
+                        case "usescp": UseScp = val == "1"; break;
+                        case "callback": CallBack = ParseColor(val, CallBack); break;
+                        case "dupeback": DupeBack = ParseColor(val, DupeBack); break;
+                        case "unknownback": UnknownBack = ParseColor(val, UnknownBack); break;
+                        case "scpfile": ScpFile = val; break;
+                        case "fontsize":
+                            if (float.TryParse(val, System.Globalization.NumberStyles.Float,
+                                System.Globalization.CultureInfo.InvariantCulture, out float fs) && fs >= 6 && fs <= 48)
+                                FontSize = fs;
+                            break;
+                    }
+                }
+            }
+            catch { /* ponech výchozí hodnoty */ }
+        }
+
+        private void SaveConfig()
+        {
+            try
+            {
+                System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(IniPath));
+                var inv = System.Globalization.CultureInfo.InvariantCulture;
+                System.IO.File.WriteAllLines(IniPath, new[]
+                {
+                    "port=" + UdpPort,
+                    "wipekey=" + WipeKey,
+                    "backcolor=" + ColorTranslator.ToHtml(BackCol),
+                    "forecolor=" + ColorTranslator.ToHtml(ForeCol),
+                    "fontname=" + FontName,
+                    "fontsize=" + FontSize.ToString(inv),
+                    "highlight=" + (Highlight ? "1" : "0"),
+                    "usescp=" + (UseScp ? "1" : "0"),
+                    "callback=" + ColorTranslator.ToHtml(CallBack),
+                    "dupeback=" + ColorTranslator.ToHtml(DupeBack),
+                    "unknownback=" + ColorTranslator.ToHtml(UnknownBack),
+                    "scpfile=" + ScpFile
+                });
+            }
+            catch { /* uložení není kritické */ }
+        }
+
+        private static Color ParseColor(string s, Color fallback)
+        {
+            try { return ColorTranslator.FromHtml(s); } catch { return fallback; }
+        }
+
+        // ================= vzhled a kontextové menu =================
+        private void ApplyLook()
+        {
+            _rtb.BackColor = BackCol;
+            _rtb.ForeColor = ForeCol;
+            BackColor = BackCol;
+            try { _rtb.Font = new Font(FontName, FontSize); }
+            catch { _rtb.Font = new Font("Consolas", FontSize); }
+            // přebarvit i už vypsaný text
+            int ss = _rtb.SelectionStart, sl = _rtb.SelectionLength;
+            _rtb.SelectAll();
+            _rtb.SelectionColor = ForeCol;
+            _rtb.SelectionFont = _rtb.Font;
+            _rtb.Select(ss, sl);
+        }
+
+        private void BuildMenu()
+        {
+            var m = new ContextMenuStrip();
+            m.Items.Add("Background color…", null, (o, e) => PickColor(true));
+            m.Items.Add("Text color…", null, (o, e) => PickColor(false));
+            m.Items.Add("Font and size…", null, (o, e) => PickFont());
+            m.Items.Add("Larger font (Ctrl+wheel up)", null, (o, e) => ChangeSize(+1));
+            m.Items.Add("Smaller font (Ctrl+wheel down)", null, (o, e) => ChangeSize(-1));
+            m.Items.Add(new ToolStripSeparator());
+            m.Items.Add(new ToolStripSeparator());
+            var hl = new ToolStripMenuItem("Highlight callsigns") { Checked = Highlight, CheckOnClick = true };
+            hl.CheckedChanged += (o, e) => { Highlight = hl.Checked; Rehighlight(0); SaveConfig(); };
+            m.Items.Add(hl);
+            var sc = new ToolStripMenuItem("Check against MASTER.SCP") { Checked = UseScp, CheckOnClick = true };
+            sc.CheckedChanged += (o, e) => { UseScp = sc.Checked; LoadScp(); Rehighlight(0); SaveConfig(); };
+            m.Items.Add(sc);
+            m.Items.Add("Select MASTER.SCP file…", null, (o, e) => PickScp());
+            m.Items.Add("Callsign color…", null, (o, e) => PickHl(0));
+            m.Items.Add("Callsign color – already in log…", null, (o, e) => PickHl(1));
+            m.Items.Add("Callsign color – not in SCP…", null, (o, e) => PickHl(2));
+            m.Items.Add(new ToolStripSeparator());
+            m.Items.Add("Clear window", null, (o, e) => ClearWindow());
+            _rtb.ContextMenuStrip = m;
+            _rtb.MouseWheel += (o, e) =>
+            {
+                if ((ModifierKeys & Keys.Control) != Keys.Control) return;
+                ChangeSize(e.Delta > 0 ? +1 : -1);
+                if (e is HandledMouseEventArgs h) h.Handled = true;
+            };
+        }
+
+        private void PickColor(bool background)
+        {
+            using (var d = new ColorDialog { Color = background ? BackCol : ForeCol, FullOpen = true })
+            {
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+                if (background) BackCol = d.Color; else ForeCol = d.Color;
+            }
+            ApplyLook(); SaveConfig();
+        }
+
+        private void PickHl(int which)
+        {
+            Color c = which == 0 ? CallBack : which == 1 ? DupeBack : UnknownBack;
+            using (var d = new ColorDialog { Color = c, FullOpen = true })
+            {
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+                if (which == 0) CallBack = d.Color; else if (which == 1) DupeBack = d.Color; else UnknownBack = d.Color;
+            }
+            Rehighlight(0); SaveConfig();
+        }
+
+        private void PickScp()
+        {
+            using (var d = new OpenFileDialog { Filter = "SCP (*.scp)|*.scp|All files (*.*)|*.*", Title = "MASTER.SCP" })
+            {
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+                ScpFile = d.FileName;
+            }
+            LoadScp(); Rehighlight(0); SaveConfig();
+        }
+
+        // ================= kontrola značek =================
+        // Značky už uložené v aktuálním logu DXlogu (bez ohledu na pásmo).
+        private void LoadWorked()
+        {
+            _worked.Clear();
+            try
+            {
+                if (_cdata?.QSOList == null) return;
+                for (int i = 0; i < _cdata.QSOList.Count; i++)
+                    _worked.Add(_cdata.QSOList[i].Callsign);
+            }
+            catch { }
+        }
+
+        private void MainForm_NewQSOSaved(DXQSO qso)
+        {
+            if (InvokeRequired) { BeginInvoke((Action)(() => MainForm_NewQSOSaved(qso))); return; }
+            if (qso != null && !string.IsNullOrEmpty(qso.Callsign)) _worked.Add(qso.Callsign);
+            Rehighlight(0);
+        }
+
+        // MASTER.SCP: jedna značka na řádek, řádky s # jsou komentáře.
+        // Když cesta není v ini, zkusí se %APPDATA%\DXLog.net a instalační složka DXlogu.
+        private void LoadScp()
+        {
+            _scp.Clear();
+            if (!UseScp) return;
+            try
+            {
+                string path = ScpFile;
+                if (string.IsNullOrEmpty(path) || !System.IO.File.Exists(path))
+                {
+                    string[] cand =
+                    {
+                        System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DXLog.net", "MASTER.SCP"),
+                        System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "MASTER.SCP")
+                    };
+                    path = null;
+                    foreach (var c in cand) if (System.IO.File.Exists(c)) { path = c; break; }
+                }
+                if (path == null) return;
+                foreach (var line in System.IO.File.ReadLines(path))
+                {
+                    string t = line.Trim();
+                    if (t.Length > 0 && t[0] != '#') _scp.Add(t);
+                }
+            }
+            catch { }
+        }
+
+        private Color? HlColorFor(string call)
+        {
+            if (_worked.Contains(call)) return DupeBack;
+            if (UseScp && _scp.Count > 0 && !_scp.Contains(call)) return UnknownBack;
+            return CallBack;
+        }
+
+        // Přebarví pozadí značek od pozice start do konce textu.
+        private void Rehighlight(int start) { Rehighlight(start, true); }
+
+        // Přebarví pozadí značek od pozice start do konce textu.
+        private void Rehighlight(int start, bool ownUpdate)
+        {
+            if (_rtb.TextLength == 0) return;
+            bool follow = ownUpdate && IsAtBottom();
+            Point keep = GetScrollPos();
+            if (ownUpdate) BeginUpdate();
+            try
+            {
+                int ss = _rtb.SelectionStart, sl = _rtb.SelectionLength;
+                if (start < 0) start = 0;
+                _rtb.Select(start, _rtb.TextLength - start);
+                _rtb.SelectionBackColor = BackCol;
+                if (Highlight)
+                {
+                    string text = _rtb.Text;
+                    foreach (Match mt in CallRx.Matches(text, start))
+                    {
+                        Color? c = HlColorFor(mt.Value);
+                        if (c == null) continue;
+                        _rtb.Select(mt.Index, mt.Length);
+                        _rtb.SelectionBackColor = c.Value;
+                    }
+                }
+                _rtb.Select(ss, sl);
+            }
+            finally
+            {
+                if (ownUpdate)
+                {
+                    if (!follow) SetScrollPos(keep);
+                    EndUpdate();
+                }
+            }
+            if (follow) ScrollToBottom();
+        }
+
+        private void PickFont()
+        {
+            using (var d = new FontDialog { Font = _rtb.Font, ShowColor = false, FontMustExist = true })
+            {
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+                FontName = d.Font.Name; FontSize = d.Font.Size;
+            }
+            ApplyLook(); SaveConfig();
+        }
+
+        private void ChangeSize(int step)
+        {
+            float n = Math.Max(6f, Math.Min(48f, FontSize + step));
+            if (n == FontSize) return;
+            FontSize = n; ApplyLook(); SaveConfig();
+        }
+
+        private void RxLoop()
+        {
+            var remote = new IPEndPoint(IPAddress.Any, 0);
+            while (_running)
+            {
+                try
+                {
+                    byte[] data = _udp.Receive(ref remote);
+                    string all = Encoding.UTF8.GetString(data);
+                    // jeden datagram může nést víc zpráv oddělených \n
+                    foreach (var msg in all.Split('\n'))
+                    {
+                        string m = msg.TrimEnd('\r');
+                        if (m.Length == 0) continue;
+                        BeginInvoke((Action)(() => HandleMessage(m)));
+                    }
+                }
+                catch (SocketException) { if (!_running) break; }
+                catch (ObjectDisposedException) { break; }
+            }
+        }
+
+        // Protokol (řádkový, UTF-8):
+        // Jedna zpráva = jeden řádek zakončený \n.
+        //   TXT|<text>        dekódovaný text k připsání do okna (\n v textu se kóduje jako \\n)
+        //   CALL|<značka>     program sám poslal značku -> rovnou do logu
+        //   CLR|              smazat okno
+        private void HandleMessage(string msg)
+        {
+            int p = msg.IndexOf('|');
+            string cmd = p < 0 ? "TXT" : msg.Substring(0, p);
+            string arg = p < 0 ? msg : msg.Substring(p + 1);
+
+            switch (cmd)
+            {
+                case "TXT": AppendText(arg.Replace("\\n", "\n")); break;
+                case "HELLO": Text = "IonoTTY UDP A – " + arg; break;
+                case "CALL": PutCallToEntry(arg.Trim().ToUpperInvariant()); break;
+                case "CLR": ClearWindow(); break;
+            }
+        }
+
+        // Text v okně vždy končí jedním prázdným řádkem navíc (Tail), aby byl
+        // poslední přijatý text vidět nad spodním okrajem okna.
+        private const string Tail = "\n";
+
+        private void ClearWindow()
+        {
+            _rtb.Clear();
+            _rtb.AppendText(Tail);
+        }
+
+        private void AppendText(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return;
+            bool follow = IsAtBottom();          // posouvat jen když uživatel neodscrolloval nahoru
+            Point keep = GetScrollPos();
+            BeginUpdate();
+            try
+            {
+                if (!_rtb.Text.EndsWith(Tail)) _rtb.AppendText(Tail);
+                int insertAt = _rtb.TextLength - Tail.Length;
+
+                // od kterého místa přebarvit (značka může být rozdělená mezi dávky)
+                int from = insertAt > 0 ? _rtb.Text.LastIndexOfAny(new[] { '\n', ' ' }, insertAt - 1) : 0;
+                from = from < 0 ? 0 : from;
+
+                _rtb.Select(insertAt, 0);
+                _rtb.SelectedText = s.ToUpperInvariant();
+
+                if (_rtb.TextLength > MaxChars)
+                {
+                    // ořezat celé řádky ze začátku
+                    int cut = _rtb.TextLength - MaxChars;
+                    int nl = _rtb.Text.IndexOf('\n', cut);
+                    if (nl > 0 && nl < _rtb.TextLength - Tail.Length) cut = nl + 1;
+                    _rtb.Select(0, cut);
+                    _rtb.SelectedText = "";
+                    from = Math.Max(0, from - cut);
+                }
+                Rehighlight(from, false);
+                _rtb.Select(_rtb.TextLength, 0);
+            }
+            finally
+            {
+                if (!follow) SetScrollPos(keep);   // uživatel čte starší text: nechat ho tam
+                EndUpdate();
+            }
+            if (follow) ScrollToBottom();
+        }
+
+        // ---- posouvání bez blikání (Win32) ----
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool GetScrollInfo(IntPtr hwnd, int bar, ref SCROLLINFO si);
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        private struct SCROLLINFO { public int cbSize, fMask, nMin, nMax, nPage, nPos, nTrackPos; }
+        private const int WM_SETREDRAW = 0x000B, WM_VSCROLL = 0x0115, SB_BOTTOM = 7, SB_VERT = 1, SIF_ALL = 0x17;
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, ref Point lParam);
+        private const int EM_GETSCROLLPOS = 0x04DD, EM_SETSCROLLPOS = 0x04DE;
+        private Point GetScrollPos() { var p = Point.Empty; SendMessage(_rtb.Handle, EM_GETSCROLLPOS, IntPtr.Zero, ref p); return p; }
+        private void SetScrollPos(Point p) { SendMessage(_rtb.Handle, EM_SETSCROLLPOS, IntPtr.Zero, ref p); }
+
+        // Během úprav dočasně vypnout ReadOnly: read-only RichEdit nemusí
+        // programové mazání (SelectedText = "") provést.
+        private void BeginUpdate()
+        {
+            SendMessage(_rtb.Handle, WM_SETREDRAW, IntPtr.Zero, IntPtr.Zero);
+            _rtb.ReadOnly = false;
+        }
+        private void EndUpdate()
+        {
+            _rtb.ReadOnly = true;
+            SendMessage(_rtb.Handle, WM_SETREDRAW, (IntPtr)1, IntPtr.Zero);
+            _rtb.Invalidate();
+        }
+
+        private bool IsAtBottom()
+        {
+            var si = new SCROLLINFO { cbSize = System.Runtime.InteropServices.Marshal.SizeOf(typeof(SCROLLINFO)), fMask = SIF_ALL };
+            if (!GetScrollInfo(_rtb.Handle, SB_VERT, ref si)) return true;   // bez posuvníku = vše vidět
+            int lineH = Math.Max(1, _rtb.Font.Height);
+            return si.nPos + si.nPage >= si.nMax - 2 * lineH;
+        }
+
+        private void ScrollToBottom()
+        {
+            SendMessage(_rtb.Handle, WM_VSCROLL, (IntPtr)SB_BOTTOM, IntPtr.Zero);
+        }
+
+        // ================= klik na značku =================
+        // Klik:
+        //   značka            -> Alt+W (vymaže řádek) a zapíše značku do pole Callsign
+        //   číslo (např. 015) -> přepíše obsah pole, ve kterém je v DXlogu kurzor
+        //   Ctrl+klik na cokoli -> přepíše obsah aktuálního pole (jméno, stát, zóna...)
+        private static readonly Regex NumRx = new Regex(@"^[0-9]{1,6}$", RegexOptions.Compiled);
+
+        private void Rtb_MouseDown(object sender, MouseEventArgs e)
+        {
+            if (e.Button != MouseButtons.Left) return;   // pravé tlačítko = menu
+            int idx = _rtb.GetCharIndexFromPosition(e.Location);
+            string word = WordAt(_rtb.Text, idx);
+            if (word.Length == 0) return;
+
+            if ((ModifierKeys & Keys.Control) == Keys.Control)
+                PutToCurrentField(word);
+            else if (NumRx.IsMatch(word))
+                PutToCurrentField(word);
+            else if (CallRx.IsMatch(word))
+                PutCallToEntry(word);
+        }
+
+        private static string WordAt(string text, int i)
+        {
+            if (i < 0 || i >= text.Length) return "";
+            int a = i, b = i;
+            while (a > 0 && !char.IsWhiteSpace(text[a - 1])) a--;
+            while (b < text.Length && !char.IsWhiteSpace(text[b])) b++;
+            return text.Substring(a, b - a).Trim(',', '.', ':', ';');
+        }
+
+        // ================= zápis do vstupního řádku DXlogu =================
+        // POZOR: DXlog nemá zdokumentované API pro zápis značky.
+        // Ověřené je jen čtení: _main.CurrentNewEntryLine.ActualQSO.Callsign
+        // a _main.panelQSO.GetLogEntryLine(radio + 9).
+        // Přesnou metodu je potřeba najít v DXLog.net.exe (ILSpy / Object Browser
+        // ve Visual Studiu) – hledej, co volá vestavěné RTTY okno při kliknutí
+        // na značku (grab call). Do té doby funguje varianta B.
+        private void PutCallToEntry(string call)
+        {
+            if (_main == null || string.IsNullOrEmpty(call)) return;
+            _main.Activate();
+            SendKeys.SendWait(WipeKey);        // Alt+W: vymaže vstupní řádek, kurzor skočí do Callsign
+            SendKeys.SendWait(Escape(call));
+        }
+
+        // Přepíše obsah pole, ve kterém v DXlogu právě stojí kurzor.
+        private void PutToCurrentField(string text)
+        {
+            if (_main == null || string.IsNullOrEmpty(text)) return;
+            _main.Activate();
+            SendKeys.SendWait("{HOME}+{END}"); // označí obsah pole
+            SendKeys.SendWait(Escape(text));   // napsaný text ho nahradí
+        }
+
+        // SendKeys má speciální znaky + ^ % ~ ( ) { } [ ]
+        private static string Escape(string s)
+        {
+            var sb = new StringBuilder();
+            foreach (char c in s)
+                if ("+^%~(){}[]".IndexOf(c) >= 0) sb.Append('{').Append(c).Append('}');
+                else sb.Append(c);
+            return sb.ToString();
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            _running = false;
+            try { _udp?.Close(); } catch { }
+            base.OnFormClosed(e);
+        }
+    }
+}

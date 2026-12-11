@@ -6,8 +6,10 @@ Two Custom Forms (plug-in windows) for the [DXLog.net](https://dxlog.net) contes
 |---|---|---|---|
 | Ext RTTY decoder (IonoTTY) | IonoTTY over UDP `127.0.0.1:52060` | `DXLogExtDecoder.dll` | `ExtDecoder.ini` |
 | Ext RTTY decoder (GRITTY) | GRITTY over TCP `127.0.0.1:7500` | `DXLogExtDecoder_gritty.dll` | `ExtDecoder_gritty.ini` |
+| IonoTTY UDP A | IonoTTY decoder A over UDP `127.0.0.1:52062` | `DXLogExtDecoder.dll` | `ExtDecoder_A.ini` |
+| IonoTTY UDP B | IonoTTY decoder B over UDP `127.0.0.1:52063` | `DXLogExtDecoder.dll` | `ExtDecoder_B.ini` |
 
-Both windows can be open at the same time.
+All windows can be open at the same time.
 
 ## Features
 - **Click a callsign:** clears the entry line (Alt+W) and types the callsign.
