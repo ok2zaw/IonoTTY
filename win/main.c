@@ -1016,6 +1016,7 @@ enum {
   ID_DXP0 = 940, ID_DXPP0 = 950,      /* + pane: per-decoder UDP on / port */
   ID_FMINUS = 260, ID_FPLUS = 270,   /* + pane */
   ID_PANEHAM = 280,
+  ID_PAUSE = 290,                     /* + pane: pause / play the text */
   /* menu (0.5.2) */
   ID_M_EXIT = 300, ID_M_WF, ID_M_SETTINGS, ID_M_SCPDL, ID_M_ABOUT, ID_M_CLEAR, ID_M_AGC, ID_M_DEEP, ID_M_DEEPLOW, ID_M_DECA, ID_M_DECB, ID_M_TXBAR, ID_M_CTLBAR, ID_M_SPEC, ID_M_DB, ID_M_TOP, ID_M_DARK, ID_M_RESETSZ, ID_M_CLICKTUNE,
   ID_M_SPAN0 = 320,                   /* + index into g_spans */
@@ -1029,7 +1030,7 @@ static HMENU g_menu;
 static HWND h_device, h_source, h_mark, h_shift, h_baud, h_afc, h_rev, h_uos, h_sq,
             h_rx[NPANE], h_lab[NPANE], h_status, h_ham, h_clear, h_scp, h_scp2app, h_scpdl, h_toapp,
             h_rxin, h_txout, h_com, h_tciaddr, h_txtext, h_txsend, h_txstop, h_txstat, h_wf,
-            h_lead, h_tail, h_clr[NPANE], h_fm[NPANE], h_fp[NPANE], h_paneham, h_ctlham, h_ctlnote,
+            h_lead, h_tail, h_clr[NPANE], h_fm[NPANE], h_fp[NPANE], h_paneham, h_ctlham, h_pause[NPANE], h_ctlnote,
             h_tcilog, h_tcilogbtn, h_tcilogcopy, h_tcilogclr, h_tcirecon,
             h_dxl, h_dxlhost, h_dxlport, h_dxp[3], h_dxpp[3], h_top, h_dark;
 static int      g_tcilog_open;          /* 0.7.1: Settings → TCI log expanded */
@@ -1159,6 +1160,7 @@ static COLORREF mixc(COLORREF a, COLORREF b, int pa) {   /* pa % of a */
              (GetBValue(a) * pa + GetBValue(b) * (100 - pa)) / 100);
 }
 static HFONT g_font_b;
+static int g_paused[NPANE];       /* pane k's text held (pause / play)    */
 static void pill_draw(HWND h, HDC dc) {
   RECT r;
   GetClientRect(h, &r);
@@ -1173,7 +1175,8 @@ static void pill_draw(HWND h, HDC dc) {
   DeleteObject(fb);
   const LONG_PTR type = GetWindowLongPtrW(h, GWL_STYLE) & BS_TYPEMASK;
   const int toggle = type == BS_AUTOCHECKBOX || type == BS_CHECKBOX;
-  const int on = toggle && SendMessageW(h, BM_GETCHECK, 0, 0) == BST_CHECKED;
+  const int icon = (int)(INT_PTR)GetPropW(h, L"IonoIcon");   /* pane + 1: pause / play */
+  const int on = icon ? g_paused[icon - 1] : toggle && SendMessageW(h, BM_GETCHECK, 0, 0) == BST_CHECKED;
   const int down = (SendMessageW(h, BM_GETSTATE, 0, 0) & BST_PUSHED) != 0;
   const int en = IsWindowEnabled(h), foc = GetFocus() == h;
   const COLORREF c = (COLORREF)(UINT_PTR)GetPropW(h, L"IonoPill") & 0xFFFFFF;
@@ -1196,6 +1199,26 @@ static void pill_draw(HWND h, HDC dc) {
   RoundRect(mem, 0, 0, w, ht, 9, 9);
   SelectObject(mem, op); SelectObject(mem, obr);
   DeleteObject(pen); DeleteObject(b);
+  if (icon) {                       /* paused: a play triangle, else two bars */
+    HBRUSH ib = CreateSolidBrush(txt);
+    HGDIOBJ oib = SelectObject(mem, ib), oip = SelectObject(mem, GetStockObject(NULL_PEN));
+    const int cx = w / 2, cy = ht / 2 + (down ? 1 : 0);
+    if (on) {
+      POINT tri[3] = { { cx - 3, cy - 5 }, { cx - 3, cy + 6 }, { cx + 5, cy } };
+      Polygon(mem, tri, 3);
+    } else {
+      RECT a = { cx - 4, cy - 5, cx - 1, cy + 6 }, bb = { cx + 2, cy - 5, cx + 5, cy + 6 };
+      FillRect(mem, &a, ib);
+      FillRect(mem, &bb, ib);
+    }
+    SelectObject(mem, oib); SelectObject(mem, oip);
+    DeleteObject(ib);
+    BitBlt(dc, 0, 0, w, ht, mem, 0, 0, SRCCOPY);
+    SelectObject(mem, ob);
+    DeleteObject(bmp);
+    DeleteDC(mem);
+    return;
+  }
   wchar_t t[64];
   GetWindowTextW(h, t, 64);
   HGDIOBJ of = SelectObject(mem, on && g_font_b ? g_font_b : (HFONT)SendMessageW(h, WM_GETFONT, 0, 0));
@@ -1586,11 +1609,26 @@ static void pane_font(int k, int step) {
   SendMessageW(h_rx[k], WM_VSCROLL, SB_BOTTOM, 0);
 }
 
-static void rx_flush(int k) {
-  Pane *P = &g_pane[k];
+/* Pause (0.11.0): while pane k is paused its text goes here, with each
+ * character's colour, and is written out on Play. The newest HOLD_N kept. */
+#define HOLD_N 60000
+static wchar_t  g_hold_t[NPANE][HOLD_N];
+static COLORREF g_hold_c[NPANE][HOLD_N];
+static int      g_hold_n[NPANE];
+static void hold_add(int k, const wchar_t *t, int n, COLORREF col) {
+  if (n <= 0 || n > 2048) return;             /* one run (Pane.run) */
+  if (g_hold_n[k] + n > HOLD_N) {
+    const int drop = g_hold_n[k] + n - HOLD_N;
+    memmove(g_hold_t[k], g_hold_t[k] + drop, (g_hold_n[k] - drop) * sizeof(wchar_t));
+    memmove(g_hold_c[k], g_hold_c[k] + drop, (g_hold_n[k] - drop) * sizeof(COLORREF));
+    g_hold_n[k] -= drop;
+  }
+  for (int i = 0; i < n; i++) { g_hold_t[k][g_hold_n[k] + i] = t[i]; g_hold_c[k][g_hold_n[k] + i] = col; }
+  g_hold_n[k] += n;
+}
+
+static void rx_write(int k, const wchar_t *text, COLORREF col) {
   HWND hr = h_rx[k];
-  if (!P->run_n) return;
-  P->run[P->run_n] = 0;
   int len = GetWindowTextLengthW(hr);
   if (len > 60000) {
     SendMessageW(hr, EM_SETSEL, 0, 20000);
@@ -1602,12 +1640,34 @@ static void rx_flush(int k) {
   memset(&cf, 0, sizeof cf);
   cf.cbSize = sizeof cf;
   cf.dwMask = CFM_COLOR | CFM_SIZE;
-  cf.crTextColor = dk_col(P->run_col, S.dark);
+  cf.crTextColor = dk_col(col, S.dark);
   cf.yHeight = S.fsize[k] * 20;
   SendMessageW(hr, EM_SETCHARFORMAT, SCF_SELECTION, (LPARAM)&cf);
-  SendMessageW(hr, EM_REPLACESEL, FALSE, (LPARAM)P->run);
+  SendMessageW(hr, EM_REPLACESEL, FALSE, (LPARAM)text);
   SendMessageW(hr, WM_VSCROLL, SB_BOTTOM, 0);
+}
+
+static void rx_flush(int k) {
+  Pane *P = &g_pane[k];
+  if (!P->run_n) return;
+  P->run[P->run_n] = 0;
+  if (g_paused[k]) hold_add(k, P->run, P->run_n, P->run_col);
+  else rx_write(k, P->run, P->run_col);
   P->run_n = 0;
+}
+
+/* Play: the held text into the pane, in runs of one colour */
+static void hold_release(int k) {
+  static wchar_t b[2049];
+  int i = 0;
+  while (i < g_hold_n[k]) {
+    const COLORREF col = g_hold_c[k][i];
+    int n = 0;
+    while (i < g_hold_n[k] && g_hold_c[k][i] == col && n < 2048) b[n++] = g_hold_t[k][i++];
+    b[n] = 0;
+    rx_write(k, b, col);
+  }
+  g_hold_n[k] = 0;
 }
 
 static void rx_put(int k, wchar_t c, COLORREF col) {
@@ -2256,6 +2316,7 @@ static void layout(void) {
       ShowWindow(h_rx[k], v ? SW_SHOW : SW_HIDE);
       ShowWindow(h_fm[k], v ? SW_SHOW : SW_HIDE);
       ShowWindow(h_fp[k], v ? SW_SHOW : SW_HIDE);
+      ShowWindow(h_pause[k], v ? SW_SHOW : SW_HIDE);
     }
     for (int j = 0; j < np; j++) {
       const int k = vis[j];
@@ -2265,7 +2326,9 @@ static void layout(void) {
       g_pane_sz[k] = sz;
       const int x0 = stack ? m : m + pos, cw = stack ? W - 2 * m : sz;
       const int y0 = stack ? y + pos : y, ph = stack ? sz : H - y - m;
-      const int hw = j == 0 && !S.show_ctl ? hb + 4 : 0;   /* HAM on the first pane */
+      const int pw = fb + 4;                       /* pause / play */
+      MoveWindow(h_pause[k], x0 + cw - bw - 2 * fb - 4 - pw, y0, fb, bh, TRUE);
+      const int hw = (j == 0 && !S.show_ctl ? hb + 4 : 0) + pw;   /* HAM on the first pane */
       if (j == 0) MoveWindow(h_paneham, x0 + cw - bw - 2 * fb - 4 - hw, y0, hb, bh, TRUE);
       MoveWindow(h_lab[k], x0, y0 + 3, cw - bw - 2 * fb - 8 - hw > 10 ? cw - bw - 2 * fb - 8 - hw : 10, lh, TRUE);
       MoveWindow(h_fm[k], x0 + cw - bw - 2 * fb - 4, y0, fb, bh, TRUE);   /* font size (0.6.1) */
@@ -2867,6 +2930,11 @@ static void ui_create(void) {
   h_paneham = mk(L"BUTTON", L"HAM", BS_PUSHBUTTON, ID_PANEHAM);   /* back to the preset */
   h_ctlham = mk(L"BUTTON", L"HAM", BS_PUSHBUTTON | WS_TABSTOP, ID_PANEHAM);   /* the same in the controls bar */
   pill_make(h_ctlham, RGB(128, 128, 128));
+  for (int k = 0; k < NPANE; k++) {          /* pause / play: amber while paused */
+    h_pause[k] = mk(L"BUTTON", L"", BS_PUSHBUTTON, ID_PAUSE + k);
+    SetPropW(h_pause[k], L"IonoIcon", (HANDLE)(INT_PTR)(k + 1));
+    pill_make(h_pause[k], RGB(236, 168, 40));
+  }
   for (int k = 0; k < NPANE; k++) {
     const int id = k == 2 ? ID_RXC : k ? ID_RXB : ID_RX;
     h_rx[k] = CreateWindowExW(WS_EX_CLIENTEDGE, MSFTEDIT_CLASS, L"",
@@ -3900,10 +3968,18 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       const int k = id - ID_CLRA;
       SetWindowTextW(h_rx[k], L"");
       g_pane[k].run_n = 0;
+      g_hold_n[k] = 0;
       if (k == (S.to_app <= 2 ? S.to_app : S.to_app - 3) || (k == 2 && S.to_app >= 3)) logger_clr();
       dxl_cmd(g_dxp[k], "CLR", "");
+    } else if (id >= ID_PAUSE && id < ID_PAUSE + NPANE) {
+      const int k = id - ID_PAUSE;
+      rx_flush(k);
+      g_paused[k] = !g_paused[k];
+      if (!g_paused[k]) hold_release(k);
+      InvalidateRect(h_pause[k], NULL, FALSE);
+      SetFocus(g_hwnd);
     } else if (id == ID_M_CLEAR) {
-      for (int k = 0; k < NPANE; k++) { SetWindowTextW(h_rx[k], L""); g_pane[k].run_n = 0; }
+      for (int k = 0; k < NPANE; k++) { SetWindowTextW(h_rx[k], L""); g_pane[k].run_n = 0; g_hold_n[k] = 0; }
       logger_clr();
       for (int j = 0; j < 3; j++) dxl_cmd(g_dxp[j], "CLR", "");
     } else if (id == ID_M_EXIT) {
