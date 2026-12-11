@@ -80,7 +80,10 @@ bright, noise is only a faint haze.</li>
 Waterfall).</li>
 <li><strong>Decoder panes</strong> in the order C, A, B. Above each is a
 label and the buttons <strong>A−</strong> / <strong>A+</strong> (font
-size) and <strong>Clear</strong> (clears that pane).</li>
+size) and <strong>Clear</strong> (clears that pane). The first pane also
+has <strong>HAM</strong>: back to the mark set in Settings (the preset),
+shift 170 and 45.45 Bd, undoing a click in the spectrum (since
+0.11.0).</li>
 <li><strong>Window title</strong> shows the status: COPY, SNR, AFC and
 so on.</li>
 </ul>
@@ -129,6 +132,9 @@ and the Logger choice. When it is hidden, these controls are in the
 Settings window.</li>
 <li><strong>Reset pane sizes</strong>: the spectrum's height and the
 decoder panes' sizes back to automatic (since 0.11.0).</li>
+<li><strong>Click in spectrum tunes</strong>: a click in the spectrum
+changes the frequency. Off, the spectrum only shows and cannot be
+retuned by mistake (since 0.11.0).</li>
 <li><strong>Clear text</strong>: clears all panes.</li>
 <li><strong>Always on top</strong>: the IonoTTY window stays on top of
 all other windows (same as in Settings).</li>
@@ -196,7 +202,9 @@ Reconnect, Copy and Clear buttons</td>
 </tr>
 <tr class="odd">
 <td>Mark / shift / baud, HAM</td>
-<td>tuning; HAM sets 2125 / 170 / 45.45</td>
+<td>Mark is the preset: pick 1275, 1615 or 2125, or type your own. HAM
+(and the HAM button on the first decoder pane) sets preset / 170 /
+45.45</td>
 </tr>
 <tr class="even">
 <td>DXLog UDP</td>

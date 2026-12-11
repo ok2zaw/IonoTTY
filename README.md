@@ -235,7 +235,10 @@ in `txBuffCount` in shared memory. Decoding pauses while transmitting.
 - **Logger: A+C / B+C**: live text from A (B), with words from C inserted
   on a line of their own between live words; when the live decoder has been
   silent for 1 s, C flows straight through.
-- Spectrum: click on a signal to set the pair centre; **View → Span**
+- Spectrum: click on a signal to set the pair centre (off with **View →
+  Click in spectrum tunes**); **HAM** on the first decoder pane returns to
+  the mark preset from Settings (1275, 1615, 2125 or your own), shift 170,
+  45.45 Bd; **View → Span**
   0–3000 Hz or 250–1000 Hz around the pair, with a zoom FFT (1.3–2.7 Hz per
   bin) for narrow spans; **View → Auto AGC** picks 1–20 dB per division from
   the noise floor and the strongest peak. The full-band spectrum also goes
@@ -366,7 +369,9 @@ shipped with the EXE).
 
 - **0.11.0:** Always on top and Dark mode (Settings and View menu); XY
   scope drawn like a phosphor screen (smooth antialiased trace that fades);
-  draggable splitters for the spectrum's height and the decoder panes' sizes.
+  draggable splitters for the spectrum's height and the decoder panes' sizes;
+  mark presets 1275 / 1615 / 2125 or own, HAM button on the first decoder
+  pane, View → Click in spectrum tunes.
 - **0.10.0:** callsign databases (Settings → Callsign databases…):
   MASTER.SCP, cty.dat prefix check, ARRL LoTW users and an N1MM call
   history file, merged for the call suggestions; download buttons and an

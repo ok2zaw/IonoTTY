@@ -57,14 +57,17 @@ Odshora dolů:
 
 - **Menu**: File, View, Decode, Settings, Help.
 - **Spektrum** s vyznačeným mark (M) a space (S). **Kliknutím na signál**
-  nastavíte střed páru. Vpravo nahoře je měřítko (např. „AGC 2 dB/div“).
+  nastavíte střed páru (vypnout jde ve View → Click in spectrum tunes).
+  Vpravo nahoře je měřítko (např. „AGC 2 dB/div“).
 - **XY okénko** vpravo od spektra, jako v MMTTY. Naladěný signál kreslí kříž
   „+“, rozladění zkracuje ramena. Od 0.11.0 se kreslí jako stínítko
   osciloskopu: hladká vyhlazená stopa, která asi 0,25 s dosvítí. Tvary,
   kudy stopa vede stále, svítí jasně, šum je jen slabý opar.
 - **Vodopád** pod spektrem (View → Waterfall).
 - **Okna dekodérů** v pořadí C, A, B. Nad každým je popis a tlačítka
-  **A−** / **A+** (velikost písma) a **Clear** (smaže to okno).
+  **A−** / **A+** (velikost písma) a **Clear** (smaže to okno). U prvního
+  okna je navíc **HAM**: vrátí ladění na mark z Settings (preset), shift
+  170 a 45,45 Bd, tedy zruší odladění kliknutím do spektra (od 0.11.0).
 - **Titulek okna** ukazuje stav: COPY, SNR, AFC a podobně.
 
 Okno jde zmenšit až na 300 × 200 bodů. V úzkém okně jsou dekodéry pod sebou.
@@ -102,6 +105,8 @@ viz kapitola 8).
   skrytý, jsou tyto prvky v okně Settings.
 - **Reset pane sizes**: vrátí výšku spektra a velikosti oken dekodérů na
   automatické (od 0.11.0).
+- **Click in spectrum tunes**: kliknutí do spektra mění kmitočet. Vypnutím
+  se spektrum jen zobrazuje a omylem ho nepřeladíte (od 0.11.0).
 - **Clear text**: smaže všechna okna.
 - **Always on top**: okno IonoTTY zůstane vždy nahoře, nepřekryje ho jiné
   okno (stejné jako v Settings).
@@ -130,7 +135,7 @@ Vypnutý dekodér zmizí i se svým oknem.
 | TCI server | adresa a port, výchozí `localhost:40001` |
 | TCI log >> | rozbalí diagnostický log (TCI, DXLog UDP, varování dekodéru C), s tlačítky Reconnect, Copy a Clear |
 | AFSK lead / tail ms | náběh a doběh AFSK při vysílání přes TCI |
-| Mark / shift / baud, HAM | ladění; HAM nastaví 2125 / 170 / 45,45 |
+| Mark / shift / baud, HAM | Mark je preset: vyberte 1275, 1615 nebo 2125, nebo napište vlastní. HAM (i tlačítko HAM u prvního okna dekodéru) nastaví preset / 170 / 45,45 |
 | DXLog UDP | Send text (zap./vyp.), IP adresa a port okna v DXLogu |
 | Per decoder UDP | C, A, B: každý dekodér posílá svůj vlastní text na svůj port (výchozí 52061, 52062, 52063, vypnuto) |
 | AFC, Rev, UOS, SQ, WF | jsou zde, když je skrytý Controls bar |

@@ -69,7 +69,10 @@ From top to bottom:
   faint haze.
 - **Waterfall** below the spectrum (View → Waterfall).
 - **Decoder panes** in the order C, A, B. Above each is a label and the
-  buttons **A−** / **A+** (font size) and **Clear** (clears that pane).
+  buttons **A−** / **A+** (font size) and **Clear** (clears that pane). The
+  first pane also has **HAM**: back to the mark set in Settings (the
+  preset), shift 170 and 45.45 Bd, undoing a click in the spectrum (since
+  0.11.0).
 - **Window title** shows the status: COPY, SNR, AFC and so on.
 
 The window can be shrunk down to 300 × 200 pixels. In a narrow window the
@@ -110,6 +113,9 @@ brown in pane A.
   choice. When it is hidden, these controls are in the Settings window.
 - **Reset pane sizes**: the spectrum's height and the decoder panes' sizes
   back to automatic (since 0.11.0).
+- **Click in spectrum tunes**: a click in the spectrum changes the
+  frequency. Off, the spectrum only shows and cannot be retuned by mistake
+  (since 0.11.0).
 - **Clear text**: clears all panes.
 - **Always on top**: the IonoTTY window stays on top of all other windows
   (same as in Settings).
@@ -138,7 +144,7 @@ A decoder that is switched off disappears together with its pane.
 | TCI server | address and port, default `localhost:40001` |
 | TCI log >> | opens the diagnostic log (TCI, DXLog UDP, decoder C warnings), with Reconnect, Copy and Clear buttons |
 | AFSK lead / tail ms | AFSK lead-in and tail when transmitting over TCI |
-| Mark / shift / baud, HAM | tuning; HAM sets 2125 / 170 / 45.45 |
+| Mark / shift / baud, HAM | Mark is the preset: pick 1275, 1615 or 2125, or type your own. HAM (and the HAM button on the first decoder pane) sets preset / 170 / 45.45 |
 | DXLog UDP | Send text (on/off), IP address and port of the DXLog window |
 | Per decoder UDP | C, A, B: each decoder sends its own text to its own port (default 52061, 52062, 52063, off) |
 | AFC, Rev, UOS, SQ, WF | are here when the Controls bar is hidden |

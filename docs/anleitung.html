@@ -71,8 +71,9 @@ und das Spektrum wird kleiner.</p>
 <ul>
 <li><strong>Menü</strong>: File, View, Decode, Settings, Help.</li>
 <li><strong>Spektrum</strong> mit markiertem Mark (M) und Space (S).
-<strong>Ein Klick auf ein Signal</strong> setzt die Mitte des Paares.
-Rechts oben steht die Skala (z. B. „AGC 2 dB/div“).</li>
+<strong>Ein Klick auf ein Signal</strong> setzt die Mitte des Paares
+(abschaltbar mit View → Click in spectrum tunes). Rechts oben steht die
+Skala (z. B. „AGC 2 dB/div“).</li>
 <li><strong>XY-Anzeige</strong> rechts neben dem Spektrum, wie in MMTTY.
 Ein abgestimmtes Signal zeichnet ein Kreuz „+“, Verstimmung verkürzt die
 Arme. Seit 0.11.0 wie ein Oszilloskop-Schirm gezeichnet: eine glatte,
@@ -84,7 +85,9 @@ Waterfall).</li>
 <li><strong>Decoderfenster</strong> in der Reihenfolge C, A, B. Über
 jedem stehen eine Beschriftung und die Tasten <strong>A−</strong> /
 <strong>A+</strong> (Schriftgröße) und <strong>Clear</strong> (löscht
-dieses Fenster).</li>
+dieses Fenster). Das erste Fenster hat zusätzlich <strong>HAM</strong>:
+zurück auf den Mark aus Settings (Preset), Shift 170 und 45,45 Bd, hebt
+also ein Verstimmen per Klick ins Spektrum auf (seit 0.11.0).</li>
 <li><strong>Fenstertitel</strong> zeigt den Status: COPY, SNR, AFC
 usw.</li>
 </ul>
@@ -137,6 +140,9 @@ und der Auswahl Logger. Ist sie ausgeblendet, liegen diese Elemente im
 Fenster Settings.</li>
 <li><strong>Reset pane sizes</strong>: Höhe des Spektrums und Größen der
 Decoderfenster wieder automatisch (seit 0.11.0).</li>
+<li><strong>Click in spectrum tunes</strong>: ein Klick ins Spektrum
+ändert die Frequenz. Ausgeschaltet zeigt das Spektrum nur an und lässt
+sich nicht versehentlich verstimmen (seit 0.11.0).</li>
 <li><strong>Clear text</strong>: löscht alle Fenster.</li>
 <li><strong>Always on top</strong>: das IonoTTY-Fenster bleibt immer im
 Vordergrund (wie in Settings).</li>
@@ -205,7 +211,9 @@ mit den Tasten Reconnect, Copy und Clear</td>
 </tr>
 <tr class="odd">
 <td>Mark / shift / baud, HAM</td>
-<td>Abstimmung; HAM setzt 2125 / 170 / 45,45</td>
+<td>Mark ist das Preset: 1275, 1615 oder 2125 wählen oder eigenen Wert
+eingeben. HAM (auch die Taste HAM am ersten Decoderfenster) setzt Preset
+/ 170 / 45,45</td>
 </tr>
 <tr class="even">
 <td>DXLog UDP</td>

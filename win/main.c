@@ -114,6 +114,8 @@ typedef struct {
   /* splitters: the spectrum's height (without / with the waterfall) and the
    * panes' sizes, one under another (h) or side by side (w); 0 = automatic */
   int     spec_h[2], pane_h[3], pane_w[3];
+  int     mark_preset;           /* HAM returns the mark here (1275, 1615, 2125 or own) */
+  int     click_tune;            /* a click in the spectrum tunes          */
 } Settings;
 
 static Settings S = {
@@ -245,6 +247,9 @@ static void settings_load(void) {
   S.topmost = ini_get_i(L"always_on_top", 0) != 0;
   S.dark = ini_get_i(L"dark_mode", 0) != 0;
   if (S.db_ask_days < 1 || S.db_ask_days > 365) S.db_ask_days = 7;
+  S.mark_preset = ini_get_i(L"mark_preset", (int)(S.mark + 0.5));
+  if (S.mark_preset <= 100 || S.mark_preset >= 3000) S.mark_preset = 2125;
+  S.click_tune = ini_get_i(L"click_tune", 1) != 0;
   S.spec_h[0] = ini_get_i(L"spectrum_h", 0);
   S.spec_h[1] = ini_get_i(L"spectrum_wf_h", 0);
   {
@@ -315,6 +320,8 @@ static void settings_save(void) {
   ini_set_i(L"db_ask_days", S.db_ask_days);
   ini_set_i(L"always_on_top", S.topmost);
   ini_set_i(L"dark_mode", S.dark);
+  ini_set_i(L"mark_preset", S.mark_preset);
+  ini_set_i(L"click_tune", S.click_tune);
   ini_set_i(L"spectrum_h", S.spec_h[0]);
   ini_set_i(L"spectrum_wf_h", S.spec_h[1]);
   {
@@ -1008,8 +1015,9 @@ enum {
   ID_TOPMOST, ID_DARK,
   ID_DXP0 = 940, ID_DXPP0 = 950,      /* + pane: per-decoder UDP on / port */
   ID_FMINUS = 260, ID_FPLUS = 270,   /* + pane */
+  ID_PANEHAM = 280,
   /* menu (0.5.2) */
-  ID_M_EXIT = 300, ID_M_WF, ID_M_SETTINGS, ID_M_SCPDL, ID_M_ABOUT, ID_M_CLEAR, ID_M_AGC, ID_M_DEEP, ID_M_DEEPLOW, ID_M_DECA, ID_M_DECB, ID_M_TXBAR, ID_M_CTLBAR, ID_M_SPEC, ID_M_DB, ID_M_TOP, ID_M_DARK, ID_M_RESETSZ,
+  ID_M_EXIT = 300, ID_M_WF, ID_M_SETTINGS, ID_M_SCPDL, ID_M_ABOUT, ID_M_CLEAR, ID_M_AGC, ID_M_DEEP, ID_M_DEEPLOW, ID_M_DECA, ID_M_DECB, ID_M_TXBAR, ID_M_CTLBAR, ID_M_SPEC, ID_M_DB, ID_M_TOP, ID_M_DARK, ID_M_RESETSZ, ID_M_CLICKTUNE,
   ID_M_SPAN0 = 320,                   /* + index into g_spans */
 };
 static const int g_spans[] = { 0, 250, 350, 400, 500, 600, 700, 1000 };
@@ -1021,7 +1029,7 @@ static HMENU g_menu;
 static HWND h_device, h_source, h_mark, h_shift, h_baud, h_afc, h_rev, h_uos, h_sq,
             h_rx[NPANE], h_lab[NPANE], h_status, h_ham, h_clear, h_scp, h_scp2app, h_scpdl, h_toapp,
             h_rxin, h_txout, h_com, h_tciaddr, h_txtext, h_txsend, h_txstop, h_txstat, h_wf,
-            h_lead, h_tail, h_clr[NPANE], h_fm[NPANE], h_fp[NPANE], h_ctlnote,
+            h_lead, h_tail, h_clr[NPANE], h_fm[NPANE], h_fp[NPANE], h_paneham, h_ctlnote,
             h_tcilog, h_tcilogbtn, h_tcilogcopy, h_tcilogclr, h_tcirecon,
             h_dxl, h_dxlhost, h_dxlport, h_dxp[3], h_dxpp[3], h_top, h_dark;
 static int      g_tcilog_open;          /* 0.7.1: Settings → TCI log expanded */
@@ -1364,7 +1372,7 @@ static void ui_fill_devices(void) {
 static void ui_sync(void) {
   wchar_t b[32];
   g_ui_busy = 1;
-  swprintf(b, 32, L"%.0f", S.mark);
+  swprintf(b, 32, L"%d", S.mark_preset);   /* the preset; the spectrum shows the tuning */
   SetWindowTextW(h_mark, b);
   swprintf(b, 32, L"%.0f", S.space - S.mark);
   SetWindowTextW(h_shift, b);
@@ -1408,6 +1416,7 @@ static void ui_sync(void) {
   SendMessageW(h_wf, BM_SETCHECK, S.wf ? BST_CHECKED : BST_UNCHECKED, 0);
   if (g_menu) {
     CheckMenuItem(g_menu, ID_M_WF, S.wf ? MF_CHECKED : MF_UNCHECKED);
+    CheckMenuItem(g_menu, ID_M_CLICKTUNE, S.click_tune ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(g_menu, ID_M_AGC, S.agc ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(g_menu, ID_M_DEEP, S.deep_on ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(g_menu, ID_M_DEEPLOW, S.deep_mode ? MF_CHECKED : MF_UNCHECKED);
@@ -1436,11 +1445,14 @@ static double ctl_num(HWND h) {
 static void ui_apply(void) {
   if (g_ui_busy) return;
   const double mark = ctl_num(h_mark), shift = ctl_num(h_shift), baud = ctl_num(h_baud);
-  if (mark > 100 && mark < 3000) {
-    const double sh = (shift != 0 && fabs(shift) < 1000) ? shift : S.space - S.mark;
-    S.mark = mark;
-    S.space = mark + sh;
+  /* the mark field is the preset: a new value there tunes to it; else the
+   * tuning (a click in the spectrum, the host) stays */
+  const double sh = (shift != 0 && fabs(shift) < 1000) ? shift : S.space - S.mark;
+  if (mark > 100 && mark < 3000 && (int)(mark + 0.5) != S.mark_preset) {
+    S.mark_preset = (int)(mark + 0.5);
+    S.mark = S.mark_preset;
   }
+  S.space = S.mark + sh;
   if (baud > 10 && baud < 1200) S.baud = baud;
   S.afc = SendMessageW(h_afc, BM_GETCHECK, 0, 0) == BST_CHECKED;
   S.rev = SendMessageW(h_rev, BM_GETCHECK, 0, 0) == BST_CHECKED;
@@ -2133,7 +2145,8 @@ static void layout(void) {
     SetRect(&g_xy_rc, 0, 0, 0, 0);
   }
   {
-    const int lh = 18, bw = 46, bh = 22, fb = 24;
+    const int lh = 18, bw = 46, bh = 22, fb = 24, hb = 40;
+    ShowWindow(h_paneham, np ? SW_SHOW : SW_HIDE);
     /* the panes' sizes along the split: in proportion to their saved sizes
      * (dragged on the splitters between them), else equal */
     const int along = stack ? H - y - m : W - 2 * m;
@@ -2159,7 +2172,9 @@ static void layout(void) {
       g_pane_sz[k] = sz;
       const int x0 = stack ? m : m + pos, cw = stack ? W - 2 * m : sz;
       const int y0 = stack ? y + pos : y, ph = stack ? sz : H - y - m;
-      MoveWindow(h_lab[k], x0, y0 + 3, cw - bw - 2 * fb - 8 > 10 ? cw - bw - 2 * fb - 8 : 10, lh, TRUE);
+      const int hw = j == 0 ? hb + 4 : 0;          /* HAM on the first pane */
+      if (j == 0) MoveWindow(h_paneham, x0 + cw - bw - 2 * fb - 4 - hw, y0, hb, bh, TRUE);
+      MoveWindow(h_lab[k], x0, y0 + 3, cw - bw - 2 * fb - 8 - hw > 10 ? cw - bw - 2 * fb - 8 - hw : 10, lh, TRUE);
       MoveWindow(h_fm[k], x0 + cw - bw - 2 * fb - 4, y0, fb, bh, TRUE);   /* font size (0.6.1) */
       MoveWindow(h_fp[k], x0 + cw - bw - fb - 4, y0, fb, bh, TRUE);
       MoveWindow(h_clr[k], x0 + cw - bw, y0, bw, bh, TRUE);
@@ -2660,6 +2675,7 @@ static void menu_create(void) {
   AppendMenuW(v, MF_STRING, ID_M_TXBAR, L"&TX bar");
   AppendMenuW(v, MF_STRING, ID_M_CTLBAR, L"C&ontrols bar");
   AppendMenuW(v, MF_STRING, ID_M_RESETSZ, L"&Reset pane sizes");
+  AppendMenuW(v, MF_STRING, ID_M_CLICKTUNE, L"Click in spectrum t&unes");
   AppendMenuW(v, MF_SEPARATOR, 0, NULL);
   AppendMenuW(v, MF_STRING, ID_M_CLEAR, L"&Clear text");
   AppendMenuW(v, MF_SEPARATOR, 0, NULL);
@@ -2699,7 +2715,9 @@ static void ui_create(void) {
   SendMessageW(h_source, CB_ADDSTRING, 0, (LPARAM)L"Left");
   SendMessageW(h_source, CB_ADDSTRING, 0, (LPARAM)L"Right");
   set_label(236, L"Mark / shift / baud:");
-  h_mark = mk(L"EDIT", L"", ES_NUMBER | WS_TABSTOP, ID_MARK);
+  h_mark = mk(L"COMBOBOX", L"", CBS_DROPDOWN | WS_TABSTOP, ID_MARK);   /* presets or own */
+  const wchar_t *marks[] = { L"1275", L"1615", L"2125" };
+  for (int i = 0; i < 3; i++) SendMessageW(h_mark, CB_ADDSTRING, 0, (LPARAM)marks[i]);
   h_shift = mk(L"COMBOBOX", L"", CBS_DROPDOWN | WS_TABSTOP, ID_SHIFT);
   const wchar_t *shifts[] = { L"170", L"200", L"425", L"850", L"-170" };
   for (int i = 0; i < 5; i++) SendMessageW(h_shift, CB_ADDSTRING, 0, (LPARAM)shifts[i]);
@@ -2728,9 +2746,9 @@ static void ui_create(void) {
       MoveWindow(h_dxpp[k], 176 + j * 96, 299, 54, 22, TRUE);
     }
   }
-  MoveWindow(h_mark, 140, 232, 52, 22, TRUE);
-  MoveWindow(h_shift, 198, 232, 60, 200, TRUE);
-  MoveWindow(h_baud, 264, 232, 70, 200, TRUE);
+  MoveWindow(h_mark, 140, 232, 60, 200, TRUE);
+  MoveWindow(h_shift, 204, 232, 58, 200, TRUE);
+  MoveWindow(h_baud, 266, 232, 70, 200, TRUE);
   MoveWindow(h_ham, 340, 232, 48, 22, TRUE);
   set_label(SET_CTL_Y - 26, L"Decoding, SCP, logger:");
   h_ctlnote = mk(L"STATIC", L"(now in the main window: View \x2192 Controls bar)", SS_LEFT, 0);
@@ -2753,6 +2771,7 @@ static void ui_create(void) {
     h_fm[k] = mk(L"BUTTON", L"A\x2212", BS_PUSHBUTTON, ID_FMINUS + k);
     h_fp[k] = mk(L"BUTTON", L"A+", BS_PUSHBUTTON, ID_FPLUS + k);
   }
+  h_paneham = mk(L"BUTTON", L"HAM", BS_PUSHBUTTON, ID_PANEHAM);   /* back to the preset */
   for (int k = 0; k < NPANE; k++) {
     const int id = k == 2 ? ID_RXC : k ? ID_RXB : ID_RX;
     h_rx[k] = CreateWindowExW(WS_EX_CLIENTEDGE, MSFTEDIT_CLASS, L"",
@@ -2872,7 +2891,8 @@ static void update_status(void) {
 
 static void do_ham(void) {
   S.baud = 45.45;
-  S.mark = S.def_mark > 100 ? S.def_mark : 2125;
+  /* the preset from Settings (1275 / 1615 / 2125 or own) */
+  S.mark = S.mark_preset > 100 && S.mark_preset < 3000 ? S.mark_preset : 2125;
   S.space = S.mark + (S.def_shift ? S.def_shift : 170);
   S.rev = 0;
   dsp_rebuild();
@@ -3690,7 +3710,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       g_drag = si;
       return 0;
     }
-    if (PtInRect(&g_spec_rc, p)) {
+    if (S.click_tune && PtInRect(&g_spec_rc, p)) {
       /* click = the centre of the pair, like tuning on its middle */
       const double f = x2hz(p.x - g_spec_rc.left, g_spec_rc.right - g_spec_rc.left);
       const double sh = S.space - S.mark;
@@ -3711,15 +3731,13 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       audio_start();
     } else if (id == ID_SOURCE && code == CBN_SELCHANGE) {
       S.source = (int)SendMessageW(h_source, CB_GETCURSEL, 0, 0);
-    } else if ((id == ID_SHIFT || id == ID_BAUD) && code == CBN_SELCHANGE) {
+    } else if ((id == ID_MARK || id == ID_SHIFT || id == ID_BAUD) && code == CBN_SELCHANGE) {
       wchar_t b[32];
       HWND c = (HWND)l;
       SendMessageW(c, CB_GETLBTEXT, SendMessageW(c, CB_GETCURSEL, 0, 0), (LPARAM)b);
       SetWindowTextW(c, b);
       ui_apply();
-    } else if ((id == ID_SHIFT || id == ID_BAUD) && code == CBN_KILLFOCUS) {
-      ui_apply();
-    } else if (id == ID_MARK && code == EN_KILLFOCUS) {
+    } else if ((id == ID_MARK || id == ID_SHIFT || id == ID_BAUD) && code == CBN_KILLFOCUS) {
       ui_apply();
     } else if ((id == ID_AFC || id == ID_REV || id == ID_UOS || id == ID_SQ) && code == BN_CLICKED) {
       ui_apply();
@@ -3737,6 +3755,10 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       scp_download(0);
     } else if (id == ID_M_DB) {
       db_show();
+    } else if (id == ID_M_CLICKTUNE) {
+      S.click_tune = !S.click_tune;
+      ui_sync();
+      settings_save();
     } else if (id == ID_M_RESETSZ) {
       S.spec_h[0] = S.spec_h[1] = 0;
       for (int k = 0; k < NPANE; k++) S.pane_h[k] = S.pane_w[k] = 0;
@@ -3874,7 +3896,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       if (S.to_app < 0 || S.to_app > 4) S.to_app = 0;
     } else if (id == ID_SCPDL) {
       scp_download(0);
-    } else if (id == ID_HAM) {
+    } else if (id == ID_HAM || id == ID_PANEHAM) {
       do_ham();
     } else if (id == ID_CLEAR) {
       for (int k = 0; k < NPANE; k++) { SetWindowTextW(h_rx[k], L""); g_pane[k].run_n = 0; }

@@ -64,7 +64,8 @@ Von oben nach unten:
 
 - **Menü**: File, View, Decode, Settings, Help.
 - **Spektrum** mit markiertem Mark (M) und Space (S). **Ein Klick auf ein
-  Signal** setzt die Mitte des Paares. Rechts oben steht die Skala (z. B.
+  Signal** setzt die Mitte des Paares (abschaltbar mit View → Click in
+  spectrum tunes). Rechts oben steht die Skala (z. B.
   „AGC 2 dB/div“).
 - **XY-Anzeige** rechts neben dem Spektrum, wie in MMTTY. Ein abgestimmtes
   Signal zeichnet ein Kreuz „+“, Verstimmung verkürzt die Arme. Seit 0.11.0
@@ -74,7 +75,9 @@ Von oben nach unten:
 - **Wasserfall** unter dem Spektrum (View → Waterfall).
 - **Decoderfenster** in der Reihenfolge C, A, B. Über jedem stehen eine
   Beschriftung und die Tasten **A−** / **A+** (Schriftgröße) und **Clear**
-  (löscht dieses Fenster).
+  (löscht dieses Fenster). Das erste Fenster hat zusätzlich **HAM**: zurück
+  auf den Mark aus Settings (Preset), Shift 170 und 45,45 Bd, hebt also ein
+  Verstimmen per Klick ins Spektrum auf (seit 0.11.0).
 - **Fenstertitel** zeigt den Status: COPY, SNR, AFC usw.
 
 Das Fenster lässt sich bis auf 300 × 200 Pixel verkleinern. Im schmalen
@@ -116,6 +119,9 @@ es an das DXLog-Fenster (`CALL|…`, siehe Kapitel 8).
   Logger. Ist sie ausgeblendet, liegen diese Elemente im Fenster Settings.
 - **Reset pane sizes**: Höhe des Spektrums und Größen der Decoderfenster
   wieder automatisch (seit 0.11.0).
+- **Click in spectrum tunes**: ein Klick ins Spektrum ändert die Frequenz.
+  Ausgeschaltet zeigt das Spektrum nur an und lässt sich nicht versehentlich
+  verstimmen (seit 0.11.0).
 - **Clear text**: löscht alle Fenster.
 - **Always on top**: das IonoTTY-Fenster bleibt immer im Vordergrund
   (wie in Settings).
@@ -145,7 +151,7 @@ Ein ausgeschalteter Decoder verschwindet mitsamt seinem Fenster.
 | TCI server | Adresse und Port, Standard `localhost:40001` |
 | TCI log >> | öffnet das Diagnose-Log (TCI, DXLog UDP, Warnungen von Decoder C) mit den Tasten Reconnect, Copy und Clear |
 | AFSK lead / tail ms | Vor- und Nachlauf von AFSK beim Senden über TCI |
-| Mark / shift / baud, HAM | Abstimmung; HAM setzt 2125 / 170 / 45,45 |
+| Mark / shift / baud, HAM | Mark ist das Preset: 1275, 1615 oder 2125 wählen oder eigenen Wert eingeben. HAM (auch die Taste HAM am ersten Decoderfenster) setzt Preset / 170 / 45,45 |
 | DXLog UDP | Send text (ein/aus), IP-Adresse und Port des DXLog-Fensters |
 | Per decoder UDP | C, A, B: jeder Decoder sendet seinen eigenen Text an seinen eigenen Port (Standard 52061, 52062, 52063, aus) |
 | AFC, Rev, UOS, SQ, WF | liegen hier, wenn die Controls bar ausgeblendet ist |
