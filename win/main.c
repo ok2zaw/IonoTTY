@@ -1029,7 +1029,7 @@ static HMENU g_menu;
 static HWND h_device, h_source, h_mark, h_shift, h_baud, h_afc, h_rev, h_uos, h_sq,
             h_rx[NPANE], h_lab[NPANE], h_status, h_ham, h_clear, h_scp, h_scp2app, h_scpdl, h_toapp,
             h_rxin, h_txout, h_com, h_tciaddr, h_txtext, h_txsend, h_txstop, h_txstat, h_wf,
-            h_lead, h_tail, h_clr[NPANE], h_fm[NPANE], h_fp[NPANE], h_paneham, h_ctlnote,
+            h_lead, h_tail, h_clr[NPANE], h_fm[NPANE], h_fp[NPANE], h_paneham, h_ctlham, h_ctlnote,
             h_tcilog, h_tcilogbtn, h_tcilogcopy, h_tcilogclr, h_tcirecon,
             h_dxl, h_dxlhost, h_dxlport, h_dxp[3], h_dxpp[3], h_top, h_dark;
 static int      g_tcilog_open;          /* 0.7.1: Settings → TCI log expanded */
@@ -2188,8 +2188,11 @@ static void layout(void) {
     MoveWindow(h_txstat, x, y + 3, W - x - m > 0 ? W - x - m : 1, rowh - 4, TRUE);
     y += rowh + 2;
   }
+  ShowWindow(h_ctlham, S.show_ctl ? SW_SHOW : SW_HIDE);
   if (S.show_ctl) {
     x = m;
+    MoveWindow(h_ctlham, x, y, 46, rowh - 4, TRUE);    /* HAM: back to the preset */
+    x += 50;
     for (int i = 0; i < NCTL; i++) {
       MoveWindow(*g_ctl[i], x, i == 7 ? y - 1 : y, g_ctl_w[i], i == 8 ? 200 : (i == 7 ? rowh - 2 : rowh - 4), TRUE);
       x += g_ctl_w[i] + (i == 7 ? 6 : 4);
@@ -2236,7 +2239,7 @@ static void layout(void) {
   }
   {
     const int lh = 18, bw = 46, bh = 22, fb = 24, hb = 40;
-    ShowWindow(h_paneham, np ? SW_SHOW : SW_HIDE);
+    ShowWindow(h_paneham, np && !S.show_ctl ? SW_SHOW : SW_HIDE);   /* else in the bar */
     /* the panes' sizes along the split: in proportion to their saved sizes
      * (dragged on the splitters between them), else equal */
     const int along = stack ? H - y - m : W - 2 * m;
@@ -2262,7 +2265,7 @@ static void layout(void) {
       g_pane_sz[k] = sz;
       const int x0 = stack ? m : m + pos, cw = stack ? W - 2 * m : sz;
       const int y0 = stack ? y + pos : y, ph = stack ? sz : H - y - m;
-      const int hw = j == 0 ? hb + 4 : 0;          /* HAM on the first pane */
+      const int hw = j == 0 && !S.show_ctl ? hb + 4 : 0;   /* HAM on the first pane */
       if (j == 0) MoveWindow(h_paneham, x0 + cw - bw - 2 * fb - 4 - hw, y0, hb, bh, TRUE);
       MoveWindow(h_lab[k], x0, y0 + 3, cw - bw - 2 * fb - 8 - hw > 10 ? cw - bw - 2 * fb - 8 - hw : 10, lh, TRUE);
       MoveWindow(h_fm[k], x0 + cw - bw - 2 * fb - 4, y0, fb, bh, TRUE);   /* font size (0.6.1) */
@@ -2862,6 +2865,8 @@ static void ui_create(void) {
     h_fp[k] = mk(L"BUTTON", L"A+", BS_PUSHBUTTON, ID_FPLUS + k);
   }
   h_paneham = mk(L"BUTTON", L"HAM", BS_PUSHBUTTON, ID_PANEHAM);   /* back to the preset */
+  h_ctlham = mk(L"BUTTON", L"HAM", BS_PUSHBUTTON | WS_TABSTOP, ID_PANEHAM);   /* the same in the controls bar */
+  pill_make(h_ctlham, RGB(128, 128, 128));
   for (int k = 0; k < NPANE; k++) {
     const int id = k == 2 ? ID_RXC : k ? ID_RXB : ID_RX;
     h_rx[k] = CreateWindowExW(WS_EX_CLIENTEDGE, MSFTEDIT_CLASS, L"",
