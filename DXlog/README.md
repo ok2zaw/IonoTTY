@@ -1,6 +1,6 @@
 # DXLog.net decoder windows for IonoTTY and GRITTY
 
-Version **1.0.0**. See the [changelog](CHANGELOG.md).
+Version **0.12.0**. See the [changelog](CHANGELOG.md).
 
 Two Custom Forms (plug-in windows) for the [DXLog.net](https://dxlog.net) contest logger. They show decoded RTTY text from an external decoder. Click a callsign or a number to put it into the DXLog entry line.
 
