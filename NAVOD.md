@@ -260,6 +260,12 @@ z IonoTTY a kliknutím na značku ji přenese do logovacího řádku.
 4. Port musí být stejný jako v `%APPDATA%\DXLog.net\ExtDecoder.ini`
    (`port=52060`). Pro DXLog na jiném PC zadejte jeho IP adresu.
 
+Klik pravým tlačítkem na značku, která není v MASTER.SCP, nabídne nahoře
+v menu podobné značky z MASTER.SCP (našeptávání); vybraná se přenese do
+logovacího řádku.
+
+<img src="docs/dxlog-call.png" alt="Okno Ext RTTY decoder: našeptávání značek po kliknutí pravým tlačítkem na značku" width="460">
+
 Toto okno jde použít vedle hlavního dekodéru DXLogu, nebo i bez něj.
 
 Chcete-li v DXLogu vidět text všech dekodérů zvlášť, zapněte v IonoTTY

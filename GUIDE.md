@@ -275,6 +275,12 @@ entry line.
 4. The port must match the one in `%APPDATA%\DXLog.net\ExtDecoder.ini`
    (`port=52060`). For DXLog on another PC enter that PC’s IP address.
 
+Right-clicking a call that is not in MASTER.SCP offers similar calls from
+MASTER.SCP at the top of the menu; the chosen one goes into the log entry
+line.
+
+<img src="docs/dxlog-call.png" alt="Ext RTTY decoder window: callsign suggestions after right-clicking a call" width="460">
+
 This window can be used next to the DXLog main decoder, or without it.
 
 To see the text of every decoder separately in DXLog, turn on **Per decoder

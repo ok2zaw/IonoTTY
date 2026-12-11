@@ -127,6 +127,12 @@ matter.
 
 ![IonoTTY with DXLog, GRITTY and the Ext RTTY decoder windows](docs/dxlog.png)
 
+Right-clicking a callsign that is not in MASTER.SCP in the Ext RTTY decoder
+window offers similar calls from MASTER.SCP at the top of the menu; choosing
+one puts it into the DXLog entry line.
+
+![Ext RTTY decoder window: callsign suggestions after right-clicking a call](docs/dxlog-call.png)
+
 > [!NOTE]
 > Exact menu names differ between logger versions.
 

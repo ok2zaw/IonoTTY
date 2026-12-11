@@ -288,6 +288,12 @@ in die Eingabezeile des Logs.
    übereinstimmen (`port=52060`). Für DXLog auf einem anderen PC dessen
    IP-Adresse eintragen.
 
+Ein Rechtsklick auf ein Rufzeichen, das nicht in MASTER.SCP steht, bietet
+oben im Menü ähnliche Rufzeichen aus MASTER.SCP an; das gewählte wird in die
+Eingabezeile des Logs übernommen.
+
+<img src="docs/dxlog-call.png" alt="Fenster Ext RTTY decoder: Rufzeichen-Vorschläge nach Rechtsklick auf ein Rufzeichen" width="460">
+
 Dieses Fenster lässt sich neben dem DXLog-Hauptdecoder oder auch ohne ihn
 verwenden.
 
