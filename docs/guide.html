@@ -86,6 +86,14 @@ so on.</li>
 </ul>
 <p>The window can be shrunk down to 300 × 200 pixels. In a narrow window
 the decoders are stacked.</p>
+<p><strong>Pane sizes</strong> (since 0.11.0): between the spectrum and
+the decoders, and between the decoder panes, there is a splitter (two
+short lines). Grab it with the mouse and drag: under the spectrum it
+sets the spectrum's height (kept separately with and without the
+waterfall), between the decoders the height (stacked) or width (side by
+side) of the two panes. The sizes are saved in <code>ionotty.ini</code>.
+A double click on a splitter returns it to the automatic size; View →
+Reset pane sizes resets them all.</p>
 <p>The colour of a character shows how sure the decoder is: black is a
 sure character, grey an unsure one. <strong>A blue call in
 brackets</strong> (e.g. <code>(OK2ZAW)</code>) is a suggestion from the
@@ -119,6 +127,8 @@ remain).</li>
 <li><strong>Controls bar</strong>: row with AFC, Rev, UOS, SQ, WF, SCP
 and the Logger choice. When it is hidden, these controls are in the
 Settings window.</li>
+<li><strong>Reset pane sizes</strong>: the spectrum's height and the
+decoder panes' sizes back to automatic (since 0.11.0).</li>
 <li><strong>Clear text</strong>: clears all panes.</li>
 <li><strong>Always on top</strong>: the IonoTTY window stays on top of
 all other windows (same as in Settings).</li>
