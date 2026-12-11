@@ -1,0 +1,3 @@
+// IonoTTY resources: the application icon (Explorer, taskbar, title bar, Alt+Tab).
+// ionotty.ico holds 16, 20, 24, 32, 40, 48, 64 and 256 px images; tools/make_icon.py draws it.
+1 ICON "ionotty.ico"
