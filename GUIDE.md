@@ -7,6 +7,20 @@ like.
 
 Other languages: [Čeština](NAVOD.md) · [Deutsch](ANLEITUNG.md)
 
+**New in 0.11.0** (details in chapters 3 and 4):
+
+- **Dark mode** and **Always on top**, in Settings and in the View menu.
+- The **XY scope** is drawn like an oscilloscope screen.
+- **Pane sizes**: splitters under the spectrum and between the decoder
+  panes, View → Reset pane sizes.
+- **Mark presets** 1275 / 1615 / 2125 or your own value in Settings.
+- **HAM** button returns the tuning to the preset (in the Controls bar, or
+  on the first decoder pane).
+- **View → Click in spectrum tunes** turns tuning by a click off.
+- The **Controls bar** has coloured buttons instead of check boxes.
+- **Pause** on each decoder pane: the text stops and is written out on
+  Play.
+
 ## 1. What IonoTTY is
 
 IonoTTY is an RTTY decoder and terminal for Windows. To the outside it

@@ -6,6 +6,20 @@ DXLogu a s krabičkou EasyFSK/TinyFSK.
 
 Další jazyky: [English](GUIDE.md) · [Deutsch](ANLEITUNG.md)
 
+**Novinky ve verzi 0.11.0** (podrobně v kapitolách 3 a 4):
+
+- **Dark mode** (tmavý režim) a **Always on top** (okno vždy nahoře),
+  v Settings i v menu View.
+- **XY okénko** se kreslí jako stínítko osciloskopu.
+- **Velikost panelů**: táhla pod spektrem a mezi okny dekodérů, View →
+  Reset pane sizes.
+- **Presety mark** 1275 / 1615 / 2125 nebo vlastní hodnota v Settings.
+- Tlačítko **HAM** vrátí ladění na preset (v Controls bar, nebo u prvního
+  okna dekodéru).
+- **View → Click in spectrum tunes** vypne ladění kliknutím do spektra.
+- **Controls bar** má barevná tlačítka místo zaškrtávátek.
+- **Pauza** v každém okně dekodéru: text se zastaví a po Play se doplní.
+
 ## 1. Co je IonoTTY
 
 IonoTTY je RTTY dekodér a terminál pro Windows. Navenek se chová jako

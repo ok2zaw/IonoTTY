@@ -63,6 +63,13 @@ troubleshooting and examples of the protocol traffic.
   the panes stack. Drag the splitters to size the spectrum and each decoder
   pane (saved in `ionotty.ini`; double click or View → Reset pane sizes
   for automatic).
+- **Dark mode** and **Always on top**; the controls bar's toggles are
+  coloured buttons (on = filled, off = grey).
+- **Mark presets** 1275 / 1615 / 2125 or your own, with a **HAM** button to
+  return to the preset after a click in the spectrum; click-to-tune can be
+  turned off (View → Click in spectrum tunes).
+- **Pause / play** on each decoder pane: stop the text to look something
+  up while decoding goes on; Play writes the held text out.
 - No installation: one EXE, settings in `ionotty.ini` next to it.
 
 <img src="docs/okno-uzke.png" alt="IonoTTY, narrow window" width="300">

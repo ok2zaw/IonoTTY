@@ -7,6 +7,21 @@ aussieht.
 
 Andere Sprachen: [Čeština](NAVOD.md) · [English](GUIDE.md)
 
+**Neu in 0.11.0** (Einzelheiten in Kapitel 3 und 4):
+
+- **Dark mode** (dunkle Farben) und **Always on top** (immer im
+  Vordergrund), in Settings und im Menü View.
+- Die **XY-Anzeige** wird wie ein Oszilloskop-Schirm gezeichnet.
+- **Größe der Bereiche**: Teiler unter dem Spektrum und zwischen den
+  Decoderfenstern, View → Reset pane sizes.
+- **Mark-Presets** 1275 / 1615 / 2125 oder eigener Wert in Settings.
+- Taste **HAM** stellt das Preset wieder her (in der Controls bar oder am
+  ersten Decoderfenster).
+- **View → Click in spectrum tunes** schaltet das Abstimmen per Klick ab.
+- Die **Controls bar** hat farbige Tasten statt Kontrollkästchen.
+- **Pause** in jedem Decoderfenster: der Text hält an und wird bei Play
+  nachgeschrieben.
+
 ## 1. Was ist IonoTTY
 
 IonoTTY ist ein RTTY-Decoder und -Terminal für Windows. Nach außen verhält
