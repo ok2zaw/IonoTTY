@@ -374,14 +374,13 @@ shipped with the EXE).
 
 ## Changelog
 
-- **Next release:** application icon (spectrum with mark/space peaks over
-  a waterfall) in Explorer, the taskbar, title bars and Alt+Tab.
 - **0.11.0:** Always on top and Dark mode (Settings and View menu); XY
   scope drawn like a phosphor screen (smooth antialiased trace that fades);
   draggable splitters for the spectrum's height and the decoder panes' sizes;
   mark presets 1275 / 1615 / 2125 or own, HAM button, View → Click in
   spectrum tunes; the controls bar's toggles as coloured buttons; pause /
-  play on each decoder pane (text held, then written out).
+  play on each decoder pane (text held, then written out); application
+  icon (spectrum with mark/space peaks over a waterfall).
 - **0.10.0:** callsign databases (Settings → Callsign databases…):
   MASTER.SCP, cty.dat prefix check, ARRL LoTW users and an N1MM call
   history file, merged for the call suggestions; download buttons and an
