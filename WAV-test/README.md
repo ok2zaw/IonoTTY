@@ -1,11 +1,11 @@
-# Testovací nahrávky RTTY
+# RTTY test recordings
 
-Dvě sady syntetických nahrávek s referenčním textem, na kterých se
-porovnávaly dekodéry IonoTTY (A, B, C) s MMTTY, GRITTY a 2Tone.
+Two sets of synthetic recordings with reference text, used to compare the
+IonoTTY decoders (A, B, C) with MMTTY, GRITTY and 2Tone.
 
-- `set1/`: 22 nahrávek, šum, únik CCIR, flutter, QRM, jiné rychlosti a shift.
-- `set2/`: těžší podmínky (slabší signály, kombinace úniku a QRM).
+- `set1/`: 22 recordings: noise, CCIR fading, flutter, QRM, other speeds and shifts.
+- `set2/`: harder conditions (weaker signals, fading combined with QRM).
 
-Popis jednotlivých nahrávek je v `CTIMNE.md` v každé složce, parametry
-v `manifest.csv`. Vyhodnocení: `python3 tools/score.py`, generátor sady:
-`tools/gen_testset.py`.
+Each folder describes its recordings in `CTIMNE.md` (in Czech) and lists their
+parameters in `manifest.csv`. Scoring: `python3 tools/score.py`; test set
+generator: `tools/gen_testset.py`.
