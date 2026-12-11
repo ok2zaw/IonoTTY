@@ -75,6 +75,14 @@ From top to bottom:
 The window can be shrunk down to 300 × 200 pixels. In a narrow window the
 decoders are stacked.
 
+**Pane sizes** (since 0.11.0): between the spectrum and the decoders, and
+between the decoder panes, there is a splitter (two short lines). Grab it
+with the mouse and drag: under the spectrum it sets the spectrum's height
+(kept separately with and without the waterfall), between the decoders the
+height (stacked) or width (side by side) of the two panes. The sizes are
+saved in `ionotty.ini`. A double click on a splitter returns it to the
+automatic size; View → Reset pane sizes resets them all.
+
 The colour of a character shows how sure the decoder is: black is a sure
 character, grey an unsure one. **A blue call in brackets** (e.g.
 `(OK2ZAW)`) is a suggestion from the merged callsign databases (MASTER.SCP, LoTW, call history). Transmitted text is shown in
@@ -100,6 +108,8 @@ brown in pane A.
 - **TX bar**: row for manual transmit: text, **Send**, **Stop** and status.
 - **Controls bar**: row with AFC, Rev, UOS, SQ, WF, SCP and the Logger
   choice. When it is hidden, these controls are in the Settings window.
+- **Reset pane sizes**: the spectrum's height and the decoder panes' sizes
+  back to automatic (since 0.11.0).
 - **Clear text**: clears all panes.
 - **Always on top**: the IonoTTY window stays on top of all other windows
   (same as in Settings).

@@ -111,6 +111,9 @@ typedef struct {
   /* 0.11.0 */
   int     topmost;               /* the main window always on top          */
   int     dark;                  /* dark colours                           */
+  /* splitters: the spectrum's height (without / with the waterfall) and the
+   * panes' sizes, one under another (h) or side by side (w); 0 = automatic */
+  int     spec_h[2], pane_h[3], pane_w[3];
 } Settings;
 
 static Settings S = {
@@ -242,6 +245,17 @@ static void settings_load(void) {
   S.topmost = ini_get_i(L"always_on_top", 0) != 0;
   S.dark = ini_get_i(L"dark_mode", 0) != 0;
   if (S.db_ask_days < 1 || S.db_ask_days > 365) S.db_ask_days = 7;
+  S.spec_h[0] = ini_get_i(L"spectrum_h", 0);
+  S.spec_h[1] = ini_get_i(L"spectrum_wf_h", 0);
+  {
+    static const wchar_t *hk[3] = { L"pane_a_h", L"pane_b_h", L"pane_c_h" }, *wk[3] = { L"pane_a_w", L"pane_b_w", L"pane_c_w" };
+    for (int k = 0; k < 3; k++) { S.pane_h[k] = ini_get_i(hk[k], 0); S.pane_w[k] = ini_get_i(wk[k], 0); }
+  }
+  for (int i = 0; i < 2; i++) if (S.spec_h[i] < 0 || S.spec_h[i] > 4000) S.spec_h[i] = 0;
+  for (int k = 0; k < 3; k++) {
+    if (S.pane_h[k] < 0 || S.pane_h[k] > 10000) S.pane_h[k] = 0;
+    if (S.pane_w[k] < 0 || S.pane_w[k] > 10000) S.pane_w[k] = 0;
+  }
 }
 
 static void settings_save(void) {
@@ -301,6 +315,12 @@ static void settings_save(void) {
   ini_set_i(L"db_ask_days", S.db_ask_days);
   ini_set_i(L"always_on_top", S.topmost);
   ini_set_i(L"dark_mode", S.dark);
+  ini_set_i(L"spectrum_h", S.spec_h[0]);
+  ini_set_i(L"spectrum_wf_h", S.spec_h[1]);
+  {
+    static const wchar_t *hk[3] = { L"pane_a_h", L"pane_b_h", L"pane_c_h" }, *wk[3] = { L"pane_a_w", L"pane_b_w", L"pane_c_w" };
+    for (int k = 0; k < 3; k++) { ini_set_i(hk[k], S.pane_h[k]); ini_set_i(wk[k], S.pane_w[k]); }
+  }
 }
 
 /* ---- DSP (audio thread) ---------------------------------------------------- */
@@ -989,7 +1009,7 @@ enum {
   ID_DXP0 = 940, ID_DXPP0 = 950,      /* + pane: per-decoder UDP on / port */
   ID_FMINUS = 260, ID_FPLUS = 270,   /* + pane */
   /* menu (0.5.2) */
-  ID_M_EXIT = 300, ID_M_WF, ID_M_SETTINGS, ID_M_SCPDL, ID_M_ABOUT, ID_M_CLEAR, ID_M_AGC, ID_M_DEEP, ID_M_DEEPLOW, ID_M_DECA, ID_M_DECB, ID_M_TXBAR, ID_M_CTLBAR, ID_M_SPEC, ID_M_DB, ID_M_TOP, ID_M_DARK,
+  ID_M_EXIT = 300, ID_M_WF, ID_M_SETTINGS, ID_M_SCPDL, ID_M_ABOUT, ID_M_CLEAR, ID_M_AGC, ID_M_DEEP, ID_M_DEEPLOW, ID_M_DECA, ID_M_DECB, ID_M_TXBAR, ID_M_CTLBAR, ID_M_SPEC, ID_M_DB, ID_M_TOP, ID_M_DARK, ID_M_RESETSZ,
   ID_M_SPAN0 = 320,                   /* + index into g_spans */
 };
 static const int g_spans[] = { 0, 250, 350, 400, 500, 600, 700, 1000 };
@@ -2011,6 +2031,42 @@ static void ctl_place(void) {
   if (!S.show_ctl) SetRect(&g_level_rc, 0, 0, 0, 0);
 }
 
+/* splitters (0.11.0): drag the spectrum's lower edge, and the edges between
+ * the panes; a double click on one returns to the automatic sizes */
+#define SPL 6                 /* the splitter's thickness, px            */
+#define PANE_MIN_H 60         /* a pane's least height when dragging     */
+#define PANE_MIN_W 140        /* ... and width (side by side)            */
+typedef struct { RECT rc; int kind, a, b, vert; } Splitter;   /* kind: 0 spectrum, 1 panes a|b */
+static Splitter g_spl[NPANE];
+static int g_spl_n, g_pane_stack, g_pane_sz[NPANE], g_spec_sz, g_spec_max;
+static int g_drag = -1, g_drag_p0, g_drag_a0, g_drag_b0;
+
+static int spl_hit(POINT p) {
+  for (int i = 0; i < g_spl_n; i++) if (PtInRect(&g_spl[i].rc, p)) return i;
+  return -1;
+}
+
+/* a short double line across the splitter's middle */
+static void paint_splitters(HDC dc) {
+  HPEN pen = CreatePen(PS_SOLID, 1, S.dark ? RGB(88, 93, 103) : GetSysColor(COLOR_BTNSHADOW));
+  HGDIOBJ op = SelectObject(dc, pen);
+  for (int i = 0; i < g_spl_n; i++) {
+    const RECT *r = &g_spl[i].rc;
+    const int cx = (r->left + r->right) / 2, cy = (r->top + r->bottom) / 2;
+    if (g_spl[i].vert) {
+      for (int d = -1; d <= 1; d += 2) {
+        MoveToEx(dc, cx + d, cy - 16, NULL); LineTo(dc, cx + d, cy + 16);
+      }
+    } else {
+      for (int d = -1; d <= 1; d += 2) {
+        MoveToEx(dc, cx - 20, cy + d, NULL); LineTo(dc, cx + 20, cy + d);
+      }
+    }
+  }
+  SelectObject(dc, op);
+  DeleteObject(pen);
+}
+
 static void layout(void) {
   RECT rc;
   GetClientRect(g_hwnd, &rc);
@@ -2042,48 +2098,80 @@ static void layout(void) {
     MoveWindow(h_status, x, y + 2, W - x - m > 0 ? W - x - m : 1, rowh - 4, TRUE);
     y += rowh + 2;
   }
-  /* spectrum + XY: smaller in a small window; View → Spectrum hides it */
+  /* the panes shown, in the order C, A, B; side by side, or one under
+   * another when the window is narrow */
+  const int order[NPANE] = { 2, 0, 1 };
+  const int on[NPANE] = { S.dec_a, S.dec_b, S.deep_on };
+  int vis[NPANE], np = 0;
+  for (int i = 0; i < NPANE; i++) if (on[order[i]]) vis[np++] = order[i];
+  const int stack = np > 1 && (W - (np + 1) * m) / np < 260;
+  g_spl_n = 0;
+  g_pane_stack = stack;
+  /* spectrum + XY: smaller in a small window; View → Spectrum hides it.
+   * Its height can be dragged (the splitter under it). */
   if (S.show_spec) {
-    int sh = S.wf ? 210 : 120;
-    const int room = (H - y) / 2;
+    const int pmin = np ? (stack ? np * PANE_MIN_H + (np - 1) * SPL : PANE_MIN_H) + SPL + m : m;
+    int sh = S.spec_h[S.wf ? 1 : 0];
+    int room;
+    if (sh <= 0) { sh = S.wf ? 210 : 120; room = (H - y) / 2; }
+    else room = H - y - pmin;
     if (sh > room) sh = room < 50 ? 50 : room;
+    g_spec_max = H - y - pmin > 50 ? H - y - pmin : 50;
+    g_spec_sz = sh;
     const int xw = sh < 120 ? sh : 120;
     g_xy_rc.right = W - m; g_xy_rc.left = W - m - xw; g_xy_rc.top = y; g_xy_rc.bottom = y + sh;
     g_spec_rc.left = m; g_spec_rc.top = y; g_spec_rc.right = g_xy_rc.left - 4; g_spec_rc.bottom = y + sh;
-    y += sh + 4;
+    y += sh;
+    if (np) {
+      Splitter *sp = &g_spl[g_spl_n++];
+      SetRect(&sp->rc, m, y, W - m, y + SPL);
+      sp->kind = 0; sp->a = sp->b = -1; sp->vert = 0;
+      y += SPL;
+    } else y += 4;
   } else {
     SetRect(&g_spec_rc, 0, 0, 0, 0);
     SetRect(&g_xy_rc, 0, 0, 0, 0);
   }
   {
-    /* the panes in the order C, A, B; side by side, or one under another
-     * when the window is narrow */
-    const int order[NPANE] = { 2, 0, 1 };
-    const int on[NPANE] = { S.dec_a, S.dec_b, S.deep_on };
-    int np = 0;
-    for (int i = 0; i < NPANE; i++) np += on[order[i]] != 0;
     const int lh = 18, bw = 46, bh = 22, fb = 24;
-    const int stack = np > 1 && (W - (np + 1) * m) / np < 260;
-    const int colw = stack ? W - 2 * m : (W - (np + 1) * m) / (np ? np : 1);
-    const int rowhp = stack ? (H - y - m) / np : H - y - m;
-    int slot = 0;
+    /* the panes' sizes along the split: in proportion to their saved sizes
+     * (dragged on the splitters between them), else equal */
+    const int along = stack ? H - y - m : W - 2 * m;
+    const int net = along - (np > 1 ? (np - 1) * SPL : 0);
+    const int *wt = stack ? S.pane_h : S.pane_w;
+    int sum = 0, eq = 0;
+    for (int j = 0; j < np; j++) { if (wt[vis[j]] <= 0) eq = 1; sum += wt[vis[j]]; }
+    if (eq || sum <= 0) sum = np;
+    int pos = 0, used = 0;
     for (int i = 0; i < NPANE; i++) {
-      const int k = order[i], vis = on[k] != 0;
-      ShowWindow(h_lab[k], vis ? SW_SHOW : SW_HIDE);
-      ShowWindow(h_clr[k], vis ? SW_SHOW : SW_HIDE);
-      ShowWindow(h_rx[k], vis ? SW_SHOW : SW_HIDE);
-      ShowWindow(h_fm[k], vis ? SW_SHOW : SW_HIDE);
-      ShowWindow(h_fp[k], vis ? SW_SHOW : SW_HIDE);
-      if (!vis) continue;
-      const int x0 = stack ? m : m + slot * (colw + m);
-      const int cw = stack || slot == np - 1 ? W - m - x0 : colw;
-      const int y0 = stack ? y + slot * rowhp : y, ph = stack ? rowhp - 2 : rowhp;
-      slot++;
+      const int k = order[i], v = on[k] != 0;
+      ShowWindow(h_lab[k], v ? SW_SHOW : SW_HIDE);
+      ShowWindow(h_clr[k], v ? SW_SHOW : SW_HIDE);
+      ShowWindow(h_rx[k], v ? SW_SHOW : SW_HIDE);
+      ShowWindow(h_fm[k], v ? SW_SHOW : SW_HIDE);
+      ShowWindow(h_fp[k], v ? SW_SHOW : SW_HIDE);
+    }
+    for (int j = 0; j < np; j++) {
+      const int k = vis[j];
+      int sz = j == np - 1 ? net - used : (int)((long long)net * (eq ? 1 : wt[k]) / sum);
+      if (sz < 1) sz = 1;
+      used += sz;
+      g_pane_sz[k] = sz;
+      const int x0 = stack ? m : m + pos, cw = stack ? W - 2 * m : sz;
+      const int y0 = stack ? y + pos : y, ph = stack ? sz : H - y - m;
       MoveWindow(h_lab[k], x0, y0 + 3, cw - bw - 2 * fb - 8 > 10 ? cw - bw - 2 * fb - 8 : 10, lh, TRUE);
       MoveWindow(h_fm[k], x0 + cw - bw - 2 * fb - 4, y0, fb, bh, TRUE);   /* font size (0.6.1) */
       MoveWindow(h_fp[k], x0 + cw - bw - fb - 4, y0, fb, bh, TRUE);
       MoveWindow(h_clr[k], x0 + cw - bw, y0, bw, bh, TRUE);
       MoveWindow(h_rx[k], x0, y0 + bh + 2, cw, ph - bh - 2 > 20 ? ph - bh - 2 : 20, TRUE);
+      pos += sz;
+      if (j < np - 1) {
+        Splitter *sp = &g_spl[g_spl_n++];
+        if (stack) SetRect(&sp->rc, m, y + pos, W - m, y + pos + SPL);
+        else SetRect(&sp->rc, m + pos, y, m + pos + SPL, H - m);
+        sp->kind = 1; sp->a = k; sp->b = vis[j + 1]; sp->vert = !stack;
+        pos += SPL;
+      }
     }
   }
   InvalidateRect(g_hwnd, NULL, TRUE);
@@ -2571,6 +2659,7 @@ static void menu_create(void) {
   AppendMenuW(v, MF_STRING, ID_M_SPEC, L"S&pectrum");
   AppendMenuW(v, MF_STRING, ID_M_TXBAR, L"&TX bar");
   AppendMenuW(v, MF_STRING, ID_M_CTLBAR, L"C&ontrols bar");
+  AppendMenuW(v, MF_STRING, ID_M_RESETSZ, L"&Reset pane sizes");
   AppendMenuW(v, MF_SEPARATOR, 0, NULL);
   AppendMenuW(v, MF_STRING, ID_M_CLEAR, L"&Clear text");
   AppendMenuW(v, MF_SEPARATOR, 0, NULL);
@@ -3526,11 +3615,81 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     paint_spectrum(dc);
     paint_xy(dc);
     paint_level(dc);
+    paint_splitters(dc);
     EndPaint(h, &ps);
     return 0;
   }
+  case WM_SETCURSOR:
+    if ((HWND)w == h && LOWORD(l) == HTCLIENT) {
+      POINT p;
+      GetCursorPos(&p);
+      ScreenToClient(h, &p);
+      const int i = g_drag >= 0 ? g_drag : spl_hit(p);
+      if (i >= 0) { SetCursor(LoadCursor(NULL, g_spl[i].vert ? IDC_SIZEWE : IDC_SIZENS)); return TRUE; }
+    }
+    break;
+  case WM_MOUSEMOVE:
+    if (g_drag >= 0) {
+      const Splitter *sp = &g_spl[g_drag];
+      const int d = (sp->vert ? (short)LOWORD(l) : (short)HIWORD(l)) - g_drag_p0;
+      if (sp->kind == 0) {
+        int v = g_drag_a0 + d;
+        if (v > g_spec_max) v = g_spec_max;
+        if (v < (S.wf ? SPEC_TOP_H + 30 : 50)) v = S.wf ? SPEC_TOP_H + 30 : 50;
+        S.spec_h[S.wf ? 1 : 0] = v;
+      } else {
+        int *wt = g_pane_stack ? S.pane_h : S.pane_w;
+        const int mn = g_pane_stack ? PANE_MIN_H : PANE_MIN_W, tot = g_drag_a0 + g_drag_b0;
+        int v = g_drag_a0 + d;
+        if (v > tot - mn) v = tot - mn;
+        if (v < mn) v = mn;
+        if (tot < 2 * mn) v = tot / 2;
+        wt[sp->a] = v;
+        wt[sp->b] = tot - v;
+      }
+      layout();
+      UpdateWindow(h);
+    }
+    return 0;
+  case WM_LBUTTONUP:
+    if (g_drag >= 0) { ReleaseCapture(); settings_save(); }
+    return 0;
+  case WM_CAPTURECHANGED:
+    g_drag = -1;
+    return 0;
+  case WM_LBUTTONDBLCLK: {
+    POINT p = { (short)LOWORD(l), (short)HIWORD(l) };
+    const int i = spl_hit(p);
+    if (i >= 0) {                          /* back to the automatic size */
+      if (g_spl[i].kind == 0) S.spec_h[S.wf ? 1 : 0] = 0;
+      else {
+        int *wt = g_pane_stack ? S.pane_h : S.pane_w;
+        for (int k = 0; k < NPANE; k++) wt[k] = 0;
+      }
+      layout();
+      settings_save();
+      return 0;
+    }
+  }
+    /* fall through: a quick second click on the spectrum tunes too */
   case WM_LBUTTONDOWN: {
     POINT p = { (short)LOWORD(l), (short)HIWORD(l) };
+    const int si = msg == WM_LBUTTONDOWN ? spl_hit(p) : -1;
+    if (si >= 0) {
+      const Splitter *sp = &g_spl[si];
+      g_drag_p0 = sp->vert ? p.x : p.y;
+      if (sp->kind == 0) g_drag_a0 = g_spec_sz;
+      else {
+        /* the panes keep their present sizes; the drag moves one edge */
+        int *wt = g_pane_stack ? S.pane_h : S.pane_w;
+        for (int k = 0; k < NPANE; k++) wt[k] = g_pane_sz[k] > 0 ? g_pane_sz[k] : 1;
+        g_drag_a0 = g_pane_sz[sp->a];
+        g_drag_b0 = g_pane_sz[sp->b];
+      }
+      SetCapture(h);
+      g_drag = si;
+      return 0;
+    }
     if (PtInRect(&g_spec_rc, p)) {
       /* click = the centre of the pair, like tuning on its middle */
       const double f = x2hz(p.x - g_spec_rc.left, g_spec_rc.right - g_spec_rc.left);
@@ -3578,6 +3737,11 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       scp_download(0);
     } else if (id == ID_M_DB) {
       db_show();
+    } else if (id == ID_M_RESETSZ) {
+      S.spec_h[0] = S.spec_h[1] = 0;
+      for (int k = 0; k < NPANE; k++) S.pane_h[k] = S.pane_w[k] = 0;
+      layout();
+      settings_save();
     } else if (id == ID_M_DECA || id == ID_M_DECB || id == ID_M_TXBAR || id == ID_M_CTLBAR || id == ID_M_SPEC) {
       int *f = id == ID_M_DECA ? &S.dec_a : id == ID_M_DECB ? &S.dec_b : id == ID_M_TXBAR ? &S.show_tx
              : id == ID_M_CTLBAR ? &S.show_ctl : &S.show_spec;
@@ -3817,6 +3981,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
   MSG_MMTTY = RegisterWindowMessageW(L"MMTTY");
 
   WNDCLASSEXW wc = { sizeof wc };
+  wc.style = CS_DBLCLKS;                 /* a double click resets a splitter */
   wc.lpfnWndProc = wndproc;
   wc.hInstance = inst;
   wc.hCursor = LoadCursor(NULL, IDC_ARROW);

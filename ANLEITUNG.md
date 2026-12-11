@@ -80,6 +80,14 @@ Von oben nach unten:
 Das Fenster lässt sich bis auf 300 × 200 Pixel verkleinern. Im schmalen
 Fenster liegen die Decoder untereinander.
 
+**Größe der Bereiche** (seit 0.11.0): Zwischen Spektrum und Decodern sowie
+zwischen den Decoderfenstern liegt ein Teiler (zwei kurze Striche). Mit der
+Maus greifen und ziehen: unter dem Spektrum ändert er die Höhe des Spektrums
+(mit und ohne Wasserfall getrennt), zwischen den Decodern die Höhe
+(untereinander) bzw. Breite (nebeneinander) der beiden Fenster. Die Größen
+werden in `ionotty.ini` gespeichert. Ein Doppelklick auf den Teiler stellt
+die automatische Größe wieder her, View → Reset pane sizes alle auf einmal.
+
 Die Farbe eines Zeichens zeigt, wie sicher der Decoder ist: Schwarz ist ein
 sicheres Zeichen, Grau ein unsicheres. **Ein blaues Rufzeichen in Klammern**
 (z. B. `(OK2ZAW)`) ist ein Vorschlag aus den zusammengeführten Rufzeichendatenbanken (MASTER.SCP, LoTW, Call history). Gesendeter Text
@@ -106,6 +114,8 @@ es an das DXLog-Fenster (`CALL|…`, siehe Kapitel 8).
   Status.
 - **Controls bar**: Zeile mit AFC, Rev, UOS, SQ, WF, SCP und der Auswahl
   Logger. Ist sie ausgeblendet, liegen diese Elemente im Fenster Settings.
+- **Reset pane sizes**: Höhe des Spektrums und Größen der Decoderfenster
+  wieder automatisch (seit 0.11.0).
 - **Clear text**: löscht alle Fenster.
 - **Always on top**: das IonoTTY-Fenster bleibt immer im Vordergrund
   (wie in Settings).

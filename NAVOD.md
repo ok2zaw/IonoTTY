@@ -69,6 +69,13 @@ Odshora dolů:
 
 Okno jde zmenšit až na 300 × 200 bodů. V úzkém okně jsou dekodéry pod sebou.
 
+**Velikost panelů** (od 0.11.0): mezi spektrem a dekodéry a mezi okny
+dekodérů je táhlo (dvě krátké čárky). Chyťte ho myší a táhněte: pod spektrem
+měníte výšku spektra (s vodopádem a bez něj zvlášť), mezi dekodéry výšku
+(pod sebou) nebo šířku (vedle sebe) sousedních oken. Velikosti se uloží do
+`ionotty.ini`. Dvojklik na táhlo vrátí automatickou velikost, všechno naráz
+vrátí View → Reset pane sizes.
+
 Barva znaku v okně ukazuje jistotu dekodéru: černá je jistý znak, šedá
 nejistý. **Modrá značka v závorce** (např. `(OK2ZAW)`) je návrh ze sloučených databází značek (MASTER.SCP, LoTW, call history).
 Hnědě se v okně A ukazuje odvysílaný text.
@@ -93,6 +100,8 @@ viz kapitola 8).
 - **TX bar**: řádek pro ruční vysílání: text, **Send**, **Stop** a stav.
 - **Controls bar**: řádek s AFC, Rev, UOS, SQ, WF, SCP a volbou Logger. Když je
   skrytý, jsou tyto prvky v okně Settings.
+- **Reset pane sizes**: vrátí výšku spektra a velikosti oken dekodérů na
+  automatické (od 0.11.0).
 - **Clear text**: smaže všechna okna.
 - **Always on top**: okno IonoTTY zůstane vždy nahoře, nepřekryje ho jiné
   okno (stejné jako v Settings).

@@ -60,7 +60,9 @@ troubleshooting and examples of the protocol traffic.
   users, an N1MM call history file, with a **cty.dat** prefix check. Updates
   are offered at start-up (see below).
 - Compact window that can be shrunk to 300 × 200 pixels; in a narrow window
-  the panes stack.
+  the panes stack. Drag the splitters to size the spectrum and each decoder
+  pane (saved in `ionotty.ini`; double click or View → Reset pane sizes
+  for automatic).
 - No installation: one EXE, settings in `ionotty.ini` next to it.
 
 <img src="docs/okno-uzke.png" alt="IonoTTY, narrow window" width="300">
@@ -363,7 +365,8 @@ shipped with the EXE).
 ## Changelog
 
 - **0.11.0:** Always on top and Dark mode (Settings and View menu); XY
-  scope drawn like a phosphor screen (smooth antialiased trace that fades).
+  scope drawn like a phosphor screen (smooth antialiased trace that fades);
+  draggable splitters for the spectrum's height and the decoder panes' sizes.
 - **0.10.0:** callsign databases (Settings → Callsign databases…):
   MASTER.SCP, cty.dat prefix check, ARRL LoTW users and an N1MM call
   history file, merged for the call suggestions; download buttons and an
