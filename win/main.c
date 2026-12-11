@@ -1150,6 +1150,96 @@ static int dk_drawitem(const DRAWITEMSTRUCT *d) {
   return 1;
 }
 
+/* Controls bar toggles as rounded "pill" buttons (0.11.0): the check boxes
+ * stay check boxes (BM_GETCHECK etc. as before), only their painting is ours.
+ * On: filled in the toggle's own colour; off: grey. */
+static COLORREF mixc(COLORREF a, COLORREF b, int pa) {   /* pa % of a */
+  return RGB((GetRValue(a) * pa + GetRValue(b) * (100 - pa)) / 100,
+             (GetGValue(a) * pa + GetGValue(b) * (100 - pa)) / 100,
+             (GetBValue(a) * pa + GetBValue(b) * (100 - pa)) / 100);
+}
+static HFONT g_font_b;
+static void pill_draw(HWND h, HDC dc) {
+  RECT r;
+  GetClientRect(h, &r);
+  const int w = r.right, ht = r.bottom;
+  HDC mem = CreateCompatibleDC(dc);
+  HBITMAP bmp = CreateCompatibleBitmap(dc, w, ht);
+  HGDIOBJ ob = SelectObject(mem, bmp);
+  const int dark = S.dark != 0;
+  const COLORREF face = dark ? DK_BG : GetSysColor(COLOR_BTNFACE);
+  HBRUSH fb = CreateSolidBrush(face);
+  FillRect(mem, &r, fb);
+  DeleteObject(fb);
+  const LONG_PTR type = GetWindowLongPtrW(h, GWL_STYLE) & BS_TYPEMASK;
+  const int toggle = type == BS_AUTOCHECKBOX || type == BS_CHECKBOX;
+  const int on = toggle && SendMessageW(h, BM_GETCHECK, 0, 0) == BST_CHECKED;
+  const int down = (SendMessageW(h, BM_GETSTATE, 0, 0) & BST_PUSHED) != 0;
+  const int en = IsWindowEnabled(h), foc = GetFocus() == h;
+  const COLORREF c = (COLORREF)(UINT_PTR)GetPropW(h, L"IonoPill") & 0xFFFFFF;
+  COLORREF fill, edge, txt;
+  if (on) {
+    fill = dark ? mixc(c, DK_BG, 38) : mixc(c, RGB(255, 255, 255), 30);
+    edge = dark ? mixc(c, DK_BG, 85) : mixc(c, RGB(0, 0, 0), 80);
+    txt  = dark ? mixc(c, RGB(255, 255, 255), 45) : mixc(c, RGB(0, 0, 0), 45);
+  } else {
+    fill = dark ? RGB(48, 51, 58) : RGB(232, 232, 234);
+    edge = dark ? RGB(78, 83, 94) : RGB(182, 184, 190);
+    txt  = toggle ? (dark ? RGB(140, 145, 155) : RGB(110, 112, 118)) : (dark ? DK_TXT : RGB(30, 30, 30));
+  }
+  if (down) fill = mixc(fill, dark ? RGB(255, 255, 255) : RGB(0, 0, 0), 85);
+  if (!en) txt = mixc(txt, fill, 45);
+  if (foc) edge = dark ? RGB(110, 150, 215) : RGB(0, 102, 204);
+  HBRUSH b = CreateSolidBrush(fill);
+  HPEN pen = CreatePen(PS_SOLID, 1, edge);
+  HGDIOBJ op = SelectObject(mem, pen), obr = SelectObject(mem, b);
+  RoundRect(mem, 0, 0, w, ht, 9, 9);
+  SelectObject(mem, op); SelectObject(mem, obr);
+  DeleteObject(pen); DeleteObject(b);
+  wchar_t t[64];
+  GetWindowTextW(h, t, 64);
+  HGDIOBJ of = SelectObject(mem, on && g_font_b ? g_font_b : (HFONT)SendMessageW(h, WM_GETFONT, 0, 0));
+  SetBkMode(mem, TRANSPARENT);
+  SetTextColor(mem, txt);
+  if (down) OffsetRect(&r, 0, 1);
+  DrawTextW(mem, t, -1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+  SelectObject(mem, of);
+  BitBlt(dc, 0, 0, w, ht, mem, 0, 0, SRCCOPY);
+  SelectObject(mem, ob);
+  DeleteObject(bmp);
+  DeleteDC(mem);
+}
+static LRESULT CALLBACK pill_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
+  WNDPROC old = (WNDPROC)GetPropW(h, L"IonoPillOld");
+  if (m == WM_PAINT) {
+    PAINTSTRUCT ps;
+    HDC dc = BeginPaint(h, &ps);
+    pill_draw(h, dc);
+    EndPaint(h, &ps);
+    return 0;
+  }
+  if (m == WM_ERASEBKGND) return 1;
+  if (m == WM_NCDESTROY) { RemovePropW(h, L"IonoPill"); RemovePropW(h, L"IonoPillOld"); }
+  /* the button control paints itself outside WM_PAINT on these: paint over */
+  const LRESULT r = CallWindowProcW(old, h, m, w, l);
+  switch (m) {
+  case BM_SETCHECK: case BM_SETSTATE: case BM_CLICK: case WM_LBUTTONDOWN: case WM_LBUTTONUP:
+  case WM_LBUTTONDBLCLK: case WM_MOUSEMOVE: case WM_KEYDOWN: case WM_KEYUP: case WM_SETFOCUS:
+  case WM_KILLFOCUS: case WM_ENABLE: case WM_SETTEXT: case WM_CAPTURECHANGED: case WM_UPDATEUISTATE: {
+    HDC dc = GetDC(h);
+    pill_draw(h, dc);
+    ReleaseDC(h, dc);
+    break;
+  }
+  }
+  return r;
+}
+static void pill_make(HWND h, COLORREF c) {
+  SetPropW(h, L"IonoPill", (HANDLE)(UINT_PTR)(c | 0x1000000));
+  SetPropW(h, L"IonoPillOld", (HANDLE)SetWindowLongPtrW(h, GWLP_WNDPROC, (LONG_PTR)pill_proc));
+  InvalidateRect(h, NULL, TRUE);
+}
+
 /* uxtheme / dwmapi, loaded by hand: missing on old Windows and in Wine */
 typedef HRESULT (WINAPI *SetWindowThemeFn)(HWND, LPCWSTR, LPCWSTR);
 typedef int     (WINAPI *SetPreferredAppModeFn)(int);      /* uxtheme #135 */
@@ -2787,6 +2877,18 @@ static void ui_create(void) {
   h_scp = mk(L"BUTTON", L"SCP", BS_AUTOCHECKBOX | WS_TABSTOP, ID_SCP);
   h_scp2app = mk(L"BUTTON", L"-> logger", BS_AUTOCHECKBOX | WS_TABSTOP, ID_SCP2APP);
   h_scpdl = mk(L"BUTTON", L"Get DB", BS_PUSHBUTTON | WS_TABSTOP, ID_SCPDL);
+  {
+    LOGFONTW lf;
+    if (GetObjectW(g_font, sizeof lf, &lf)) { lf.lfWeight = FW_BOLD; g_font_b = CreateFontIndirectW(&lf); }
+    pill_make(h_afc, RGB(76, 175, 80));      /* green  */
+    pill_make(h_rev, RGB(232, 140, 60));     /* orange */
+    pill_make(h_uos, RGB(96, 140, 220));     /* blue   */
+    pill_make(h_sq, RGB(220, 90, 90));       /* red    */
+    pill_make(h_wf, RGB(156, 120, 220));     /* violet */
+    pill_make(h_scp, RGB(196, 186, 70));     /* olive  */
+    pill_make(h_scp2app, RGB(64, 184, 176)); /* teal   */
+    pill_make(h_scpdl, RGB(128, 128, 128));  /* a plain button */
+  }
   h_toapp = mk(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP, ID_TOAPP);
   g_parent = g_set;
   set_label(76, L"Receive from:");
