@@ -75,11 +75,17 @@ dosvítí. Tvary, kudy stopa vede stále, svítí jasně, šum je jen slabý
 opar.</li>
 <li><strong>Vodopád</strong> pod spektrem (View → Waterfall).</li>
 <li><strong>Okna dekodérů</strong> v pořadí C, A, B. Nad každým je popis
-a tlačítka <strong>A−</strong> / <strong>A+</strong> (velikost písma) a
-<strong>Clear</strong> (smaže to okno). U prvního okna je navíc
-<strong>HAM</strong>: vrátí ladění na mark z Settings (preset), shift
-170 a 45,45 Bd, tedy zruší odladění kliknutím do spektra (od
-0.11.0).</li>
+a tlačítka <strong>pauza</strong> (dvě svislé čárky),
+<strong>A−</strong> / <strong>A+</strong> (velikost písma) a
+<strong>Clear</strong> (smaže to okno). <strong>Pauza</strong> (od
+0.11.0): text v okně se zastaví, abyste si mohli něco v klidu najít, a
+tlačítko zoranžoví se symbolem ▶. Dekódování běží dál do zásobníku a do
+loggeru i přes UDP jde text normálně. Po kliknutí na ▶ se zachycený text
+dopíše a okno běží dál.</li>
+<li><strong>HAM</strong> vrátí ladění na mark z Settings (preset), shift
+170 a 45,45 Bd, tedy zruší odladění kliknutím do spektra (od 0.11.0). Je
+první v Controls bar; když je lišta skrytá, je u prvního okna
+dekodéru.</li>
 <li><strong>Titulek okna</strong> ukazuje stav: COPY, SNR, AFC a
 podobně.</li>
 </ul>
@@ -122,8 +128,10 @@ signály jsou tak vidět. Bez AGC je to pevně 10 dB na dílek.</li>
 textem).</li>
 <li><strong>TX bar</strong>: řádek pro ruční vysílání: text,
 <strong>Send</strong>, <strong>Stop</strong> a stav.</li>
-<li><strong>Controls bar</strong>: řádek s AFC, Rev, UOS, SQ, WF, SCP a
-volbou Logger. Když je skrytý, jsou tyto prvky v okně Settings.</li>
+<li><strong>Controls bar</strong>: řádek s HAM, AFC, Rev, UOS, SQ, WF,
+SCP a volbou Logger. Přepínače jsou barevná tlačítka: zapnuté je
+vybarvené, vypnuté šedé (od 0.11.0). Když je lišta skrytá, jsou tyto
+prvky v okně Settings.</li>
 <li><strong>Reset pane sizes</strong>: vrátí výšku spektra a velikosti
 oken dekodérů na automatické (od 0.11.0).</li>
 <li><strong>Click in spectrum tunes</strong>: kliknutí do spektra mění

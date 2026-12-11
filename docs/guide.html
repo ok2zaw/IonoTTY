@@ -79,11 +79,17 @@ bright, noise is only a faint haze.</li>
 <li><strong>Waterfall</strong> below the spectrum (View →
 Waterfall).</li>
 <li><strong>Decoder panes</strong> in the order C, A, B. Above each is a
-label and the buttons <strong>A−</strong> / <strong>A+</strong> (font
-size) and <strong>Clear</strong> (clears that pane). The first pane also
-has <strong>HAM</strong>: back to the mark set in Settings (the preset),
-shift 170 and 45.45 Bd, undoing a click in the spectrum (since
-0.11.0).</li>
+label and the buttons <strong>pause</strong> (two vertical bars),
+<strong>A−</strong> / <strong>A+</strong> (font size) and
+<strong>Clear</strong> (clears that pane). <strong>Pause</strong> (since
+0.11.0): the pane's text stops so you can look something up, and the
+button turns amber with ▶. Decoding goes on into a buffer, and the text
+still goes to the logger and over UDP. A click on ▶ writes the held text
+out and the pane runs again.</li>
+<li><strong>HAM</strong> returns to the mark set in Settings (the
+preset), shift 170 and 45.45 Bd, undoing a click in the spectrum (since
+0.11.0). It is the first button of the Controls bar; with the bar hidden
+it is on the first decoder pane.</li>
 <li><strong>Window title</strong> shows the status: COPY, SNR, AFC and
 so on.</li>
 </ul>
@@ -127,9 +133,10 @@ signals are visible. Without AGC it is a fixed 10 dB per division.</li>
 remain).</li>
 <li><strong>TX bar</strong>: row for manual transmit: text,
 <strong>Send</strong>, <strong>Stop</strong> and status.</li>
-<li><strong>Controls bar</strong>: row with AFC, Rev, UOS, SQ, WF, SCP
-and the Logger choice. When it is hidden, these controls are in the
-Settings window.</li>
+<li><strong>Controls bar</strong>: row with HAM, AFC, Rev, UOS, SQ, WF,
+SCP and the Logger choice. The toggles are coloured buttons: filled when
+on, grey when off (since 0.11.0). When the bar is hidden, these controls
+are in the Settings window.</li>
 <li><strong>Reset pane sizes</strong>: the spectrum's height and the
 decoder panes' sizes back to automatic (since 0.11.0).</li>
 <li><strong>Click in spectrum tunes</strong>: a click in the spectrum

@@ -65,9 +65,14 @@ Odshora dolů:
   kudy stopa vede stále, svítí jasně, šum je jen slabý opar.
 - **Vodopád** pod spektrem (View → Waterfall).
 - **Okna dekodérů** v pořadí C, A, B. Nad každým je popis a tlačítka
-  **A−** / **A+** (velikost písma) a **Clear** (smaže to okno). U prvního
-  okna je navíc **HAM**: vrátí ladění na mark z Settings (preset), shift
-  170 a 45,45 Bd, tedy zruší odladění kliknutím do spektra (od 0.11.0).
+  **pauza** (dvě svislé čárky), **A−** / **A+** (velikost písma) a **Clear** (smaže to
+  okno). **Pauza** (od 0.11.0): text v okně se zastaví, abyste si mohli
+  něco v klidu najít, a tlačítko zoranžoví se symbolem ▶. Dekódování běží
+  dál do zásobníku a do loggeru i přes UDP jde text normálně. Po kliknutí
+  na ▶ se zachycený text dopíše a okno běží dál.
+- **HAM** vrátí ladění na mark z Settings (preset), shift 170 a 45,45 Bd,
+  tedy zruší odladění kliknutím do spektra (od 0.11.0). Je první v
+  Controls bar; když je lišta skrytá, je u prvního okna dekodéru.
 - **Titulek okna** ukazuje stav: COPY, SNR, AFC a podobně.
 
 Okno jde zmenšit až na 300 × 200 bodů. V úzkém okně jsou dekodéry pod sebou.
@@ -101,8 +106,9 @@ viz kapitola 8).
   pevně 10 dB na dílek.
 - **Spectrum**: skryje spektrum (zbydou jen okna s textem).
 - **TX bar**: řádek pro ruční vysílání: text, **Send**, **Stop** a stav.
-- **Controls bar**: řádek s AFC, Rev, UOS, SQ, WF, SCP a volbou Logger. Když je
-  skrytý, jsou tyto prvky v okně Settings.
+- **Controls bar**: řádek s HAM, AFC, Rev, UOS, SQ, WF, SCP a volbou Logger.
+  Přepínače jsou barevná tlačítka: zapnuté je vybarvené, vypnuté šedé (od
+  0.11.0). Když je lišta skrytá, jsou tyto prvky v okně Settings.
 - **Reset pane sizes**: vrátí výšku spektra a velikosti oken dekodérů na
   automatické (od 0.11.0).
 - **Click in spectrum tunes**: kliknutí do spektra mění kmitočet. Vypnutím

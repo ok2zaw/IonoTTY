@@ -74,10 +74,16 @@ Von oben nach unten:
   leuchten hell, Rauschen bleibt ein schwacher Schleier.
 - **Wasserfall** unter dem Spektrum (View → Waterfall).
 - **Decoderfenster** in der Reihenfolge C, A, B. Über jedem stehen eine
-  Beschriftung und die Tasten **A−** / **A+** (Schriftgröße) und **Clear**
-  (löscht dieses Fenster). Das erste Fenster hat zusätzlich **HAM**: zurück
-  auf den Mark aus Settings (Preset), Shift 170 und 45,45 Bd, hebt also ein
-  Verstimmen per Klick ins Spektrum auf (seit 0.11.0).
+  Beschriftung und die Tasten **Pause** (zwei senkrechte Striche), **A−** / **A+** (Schriftgröße)
+  und **Clear** (löscht dieses Fenster). **Pause** (seit 0.11.0): der Text
+  im Fenster hält an, damit Sie in Ruhe etwas suchen können, und die Taste
+  wird orange mit ▶. Die Dekodierung läuft in einen Puffer weiter, zum
+  Logger und per UDP geht der Text normal. Ein Klick auf ▶ schreibt den
+  gehaltenen Text aus, und das Fenster läuft weiter.
+- **HAM** stellt den Mark aus Settings (Preset), Shift 170 und 45,45 Bd
+  wieder her und hebt ein Verstimmen per Klick ins Spektrum auf (seit
+  0.11.0). Es ist die erste Taste der Controls bar; ist die Leiste
+  ausgeblendet, sitzt es am ersten Decoderfenster.
 - **Fenstertitel** zeigt den Status: COPY, SNR, AFC usw.
 
 Das Fenster lässt sich bis auf 300 × 200 Pixel verkleinern. Im schmalen
@@ -115,8 +121,10 @@ es an das DXLog-Fenster (`CALL|…`, siehe Kapitel 8).
 - **Spectrum**: blendet das Spektrum aus (nur die Textfenster bleiben).
 - **TX bar**: Zeile für manuelles Senden: Text, **Send**, **Stop** und
   Status.
-- **Controls bar**: Zeile mit AFC, Rev, UOS, SQ, WF, SCP und der Auswahl
-  Logger. Ist sie ausgeblendet, liegen diese Elemente im Fenster Settings.
+- **Controls bar**: Zeile mit HAM, AFC, Rev, UOS, SQ, WF, SCP und der
+  Auswahl Logger. Die Schalter sind farbige Tasten: eingeschaltet gefüllt,
+  ausgeschaltet grau (seit 0.11.0). Ist die Leiste ausgeblendet, liegen
+  diese Elemente im Fenster Settings.
 - **Reset pane sizes**: Höhe des Spektrums und Größen der Decoderfenster
   wieder automatisch (seit 0.11.0).
 - **Click in spectrum tunes**: ein Klick ins Spektrum ändert die Frequenz.

@@ -69,10 +69,15 @@ From top to bottom:
   faint haze.
 - **Waterfall** below the spectrum (View → Waterfall).
 - **Decoder panes** in the order C, A, B. Above each is a label and the
-  buttons **A−** / **A+** (font size) and **Clear** (clears that pane). The
-  first pane also has **HAM**: back to the mark set in Settings (the
-  preset), shift 170 and 45.45 Bd, undoing a click in the spectrum (since
-  0.11.0).
+  buttons **pause** (two vertical bars), **A−** / **A+** (font size) and **Clear** (clears
+  that pane). **Pause** (since 0.11.0): the pane's text stops so you can
+  look something up, and the button turns amber with ▶. Decoding goes on
+  into a buffer, and the text still goes to the logger and over UDP. A
+  click on ▶ writes the held text out and the pane runs again.
+- **HAM** returns to the mark set in Settings (the preset), shift 170 and
+  45.45 Bd, undoing a click in the spectrum (since 0.11.0). It is the first
+  button of the Controls bar; with the bar hidden it is on the first
+  decoder pane.
 - **Window title** shows the status: COPY, SNR, AFC and so on.
 
 The window can be shrunk down to 300 × 200 pixels. In a narrow window the
@@ -109,8 +114,10 @@ brown in pane A.
   Without AGC it is a fixed 10 dB per division.
 - **Spectrum**: hides the spectrum (only the text panes remain).
 - **TX bar**: row for manual transmit: text, **Send**, **Stop** and status.
-- **Controls bar**: row with AFC, Rev, UOS, SQ, WF, SCP and the Logger
-  choice. When it is hidden, these controls are in the Settings window.
+- **Controls bar**: row with HAM, AFC, Rev, UOS, SQ, WF, SCP and the Logger
+  choice. The toggles are coloured buttons: filled when on, grey when off
+  (since 0.11.0). When the bar is hidden, these controls are in the
+  Settings window.
 - **Reset pane sizes**: the spectrum's height and the decoder panes' sizes
   back to automatic (since 0.11.0).
 - **Click in spectrum tunes**: a click in the spectrum changes the

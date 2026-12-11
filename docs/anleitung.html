@@ -83,11 +83,18 @@ Schleier.</li>
 <li><strong>Wasserfall</strong> unter dem Spektrum (View →
 Waterfall).</li>
 <li><strong>Decoderfenster</strong> in der Reihenfolge C, A, B. Über
-jedem stehen eine Beschriftung und die Tasten <strong>A−</strong> /
-<strong>A+</strong> (Schriftgröße) und <strong>Clear</strong> (löscht
-dieses Fenster). Das erste Fenster hat zusätzlich <strong>HAM</strong>:
-zurück auf den Mark aus Settings (Preset), Shift 170 und 45,45 Bd, hebt
-also ein Verstimmen per Klick ins Spektrum auf (seit 0.11.0).</li>
+jedem stehen eine Beschriftung und die Tasten <strong>Pause</strong>
+(zwei senkrechte Striche), <strong>A−</strong> / <strong>A+</strong>
+(Schriftgröße) und <strong>Clear</strong> (löscht dieses Fenster).
+<strong>Pause</strong> (seit 0.11.0): der Text im Fenster hält an, damit
+Sie in Ruhe etwas suchen können, und die Taste wird orange mit ▶. Die
+Dekodierung läuft in einen Puffer weiter, zum Logger und per UDP geht
+der Text normal. Ein Klick auf ▶ schreibt den gehaltenen Text aus, und
+das Fenster läuft weiter.</li>
+<li><strong>HAM</strong> stellt den Mark aus Settings (Preset), Shift
+170 und 45,45 Bd wieder her und hebt ein Verstimmen per Klick ins
+Spektrum auf (seit 0.11.0). Es ist die erste Taste der Controls bar; ist
+die Leiste ausgeblendet, sitzt es am ersten Decoderfenster.</li>
 <li><strong>Fenstertitel</strong> zeigt den Status: COPY, SNR, AFC
 usw.</li>
 </ul>
@@ -135,9 +142,10 @@ Signale sichtbar sind. Ohne AGC fest 10 dB pro Teilung.</li>
 Textfenster bleiben).</li>
 <li><strong>TX bar</strong>: Zeile für manuelles Senden: Text,
 <strong>Send</strong>, <strong>Stop</strong> und Status.</li>
-<li><strong>Controls bar</strong>: Zeile mit AFC, Rev, UOS, SQ, WF, SCP
-und der Auswahl Logger. Ist sie ausgeblendet, liegen diese Elemente im
-Fenster Settings.</li>
+<li><strong>Controls bar</strong>: Zeile mit HAM, AFC, Rev, UOS, SQ, WF,
+SCP und der Auswahl Logger. Die Schalter sind farbige Tasten:
+eingeschaltet gefüllt, ausgeschaltet grau (seit 0.11.0). Ist die Leiste
+ausgeblendet, liegen diese Elemente im Fenster Settings.</li>
 <li><strong>Reset pane sizes</strong>: Höhe des Spektrums und Größen der
 Decoderfenster wieder automatisch (seit 0.11.0).</li>
 <li><strong>Click in spectrum tunes</strong>: ein Klick ins Spektrum
