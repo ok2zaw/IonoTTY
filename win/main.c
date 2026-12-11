@@ -2385,6 +2385,16 @@ static LRESULT CALLBACK set_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
   return DefWindowProcW(h, msg, w, l);
 }
 
+/* The application icon (resource 1, win/ionotty.rc): small for title bars, large for Alt+Tab. */
+static HICON app_icon(int small) {
+  static HICON ic[2];
+  if (!ic[small])
+    ic[small] = (HICON)LoadImageW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(1), IMAGE_ICON,
+                                  GetSystemMetrics(small ? SM_CXSMICON : SM_CXICON),
+                                  GetSystemMetrics(small ? SM_CYSMICON : SM_CYICON), LR_DEFAULTCOLOR);
+  return ic[small];
+}
+
 static void settings_create(void) {
   WNDCLASSEXW wc = { sizeof wc };
   wc.lpfnWndProc = set_proc;
@@ -2392,6 +2402,8 @@ static void settings_create(void) {
   wc.hCursor = LoadCursor(NULL, IDC_ARROW);
   wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
   wc.lpszClassName = L"IonoTTYSettings";
+  wc.hIcon = app_icon(0);
+  wc.hIconSm = app_icon(1);
   RegisterClassExW(&wc);
   RECT r = { 0, 0, 432, SET_CTL_Y + 110 };
   const DWORD st = WS_POPUP | WS_CAPTION | WS_SYSMENU, ex = WS_EX_DLGMODALFRAME | WS_EX_CONTROLPARENT;
@@ -2551,7 +2563,8 @@ static void about_show(void) {
     wc.hCursor = LoadCursor(NULL, IDC_ARROW);
     wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
     wc.lpszClassName = L"IonoTTYAbout";
-    wc.hIcon = LoadIcon(NULL, IDI_INFORMATION);
+    wc.hIcon = app_icon(0);
+    wc.hIconSm = app_icon(1);
     RegisterClassExW(&wc);
     reg = 1;
   }
@@ -4196,7 +4209,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
   wc.lpfnWndProc = wndproc;
   wc.hInstance = inst;
   wc.hCursor = LoadCursor(NULL, IDC_ARROW);
-  wc.hIcon = LoadIcon(inst, MAKEINTRESOURCE(1));
+  wc.hIcon = app_icon(0);
+  wc.hIconSm = app_icon(1);
   wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
   wc.lpszClassName = L"IonoTTY";
   RegisterClassExW(&wc);

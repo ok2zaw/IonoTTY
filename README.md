@@ -374,6 +374,8 @@ shipped with the EXE).
 
 ## Changelog
 
+- **Next release:** application icon (spectrum with mark/space peaks over
+  a waterfall) in Explorer, the taskbar, title bars and Alt+Tab.
 - **0.11.0:** Always on top and Dark mode (Settings and View menu); XY
   scope drawn like a phosphor screen (smooth antialiased trace that fades);
   draggable splitters for the spectrum's height and the decoder panes' sizes;
