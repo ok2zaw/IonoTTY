@@ -1192,7 +1192,9 @@ static void pill_draw(HWND h, HDC dc) {
   }
   if (down) fill = mixc(fill, dark ? RGB(255, 255, 255) : RGB(0, 0, 0), 85);
   if (!en) txt = mixc(txt, fill, 45);
-  if (foc) edge = dark ? RGB(110, 150, 215) : RGB(0, 102, 204);
+  /* the focus edge only with keyboard cues (Tab), not after a mouse click */
+  if (foc && !(SendMessageW(h, WM_QUERYUISTATE, 0, 0) & UISF_HIDEFOCUS))
+    edge = dark ? RGB(110, 150, 215) : RGB(0, 102, 204);
   HBRUSH b = CreateSolidBrush(fill);
   HPEN pen = CreatePen(PS_SOLID, 1, edge);
   HGDIOBJ op = SelectObject(mem, pen), obr = SelectObject(mem, b);
@@ -1555,13 +1557,16 @@ static double ctl_num(HWND h) {
 }
 
 /* Parameters changed from the window: apply, tell the host. */
+static int g_mark_pick;   /* the mark field itself changed: tune to it */
 static void ui_apply(void) {
+  const int pick = g_mark_pick;
+  g_mark_pick = 0;
   if (g_ui_busy) return;
   const double mark = ctl_num(h_mark), shift = ctl_num(h_shift), baud = ctl_num(h_baud);
   /* the mark field is the preset: a new value there tunes to it; else the
    * tuning (a click in the spectrum, the host) stays */
   const double sh = (shift != 0 && fabs(shift) < 1000) ? shift : S.space - S.mark;
-  if (mark > 100 && mark < 3000 && (int)(mark + 0.5) != S.mark_preset) {
+  if (mark > 100 && mark < 3000 && (pick || (int)(mark + 0.5) != S.mark_preset)) {
     S.mark_preset = (int)(mark + 0.5);
     S.mark = S.mark_preset;
   }
@@ -3911,6 +3916,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       HWND c = (HWND)l;
       SendMessageW(c, CB_GETLBTEXT, SendMessageW(c, CB_GETCURSEL, 0, 0), (LPARAM)b);
       SetWindowTextW(c, b);
+      g_mark_pick = id == ID_MARK;      /* picking the preset again re-tunes to it */
       ui_apply();
     } else if ((id == ID_MARK || id == ID_SHIFT || id == ID_BAUD) && code == CBN_KILLFOCUS) {
       ui_apply();
