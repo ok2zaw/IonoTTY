@@ -1,6 +1,6 @@
 # Changelog: DXLog decoder windows
 
-## 0.12.0 (2026-12-11)
+## 1.0.0 (2026-12-11)
 
 First release of the DXLog.net Custom Forms for IonoTTY and GRITTY.
 
