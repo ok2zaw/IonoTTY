@@ -1,7 +1,10 @@
 # STEREO RX — two antennas, one clock (branch `stereo-rx`)
 
-Status 2026-12-12: steps 1–4 of the plan (combiner core, gate, synthetic
-stereo recordings, CER per mode). Not yet in ionotty.exe. Design and plan:
+Status 2026-12-12: steps 1–9 of the plan done on the branch: the combiner,
+its gate, synthetic stereo recordings with CER per mode, ionotty.exe
+(Settings → Channel "Stereo RX", the Stereo RX window, right-click null in
+the spectrum), "null the stronger station on the pair", the IQ-pair
+converter, the guides. Not merged to main; not yet tried on a real radio. Design and plan:
 the STEREO RX design document; the method is IonoSpotter's two-antenna
 phasing (OK1HRA, `docs/PHASING.md` there), `third_party/ionospotter/phase2x2.h`.
 
@@ -25,6 +28,7 @@ other tone sits in a null). Weights: max SINR, `w ∝ R_n⁻¹·v`.
 | MRC | `diag(R_n)⁻¹·v`, never a null |
 | AUTO | MRC; R_n's correlation used (a null) once its coherence held 0.4 for 2 s, until under 0.3 |
 | NULL:f | `R_q⁻¹·v`, R_q the band around f (a carrier, a station beside the pair) |
+| OTHER | the minor eigenvector of R_s: the stronger station ON the pair is nulled, the weaker one stays (Linrad's "O") |
 
 In MRC and AUTO the adaptive weight competes with A alone and B alone on the
 same estimates (0.5 dB hysteresis), and loses to them when the station's own
@@ -119,8 +123,53 @@ TOTAL (mean CER, calls, nrs)             25.3% 228/320 109/128    41.0% 165/320 
   by AUTO; decoder C alone already copes with the latter.
 - One antenna much weaker or deaf, phase turning 10°/s, receivers without a
   common LO: AUTO stays at the better antenna's copy (never below it).
-- Not solved: a co-channel station STRONGER than ours (case 11). The power
-  decision then steers onto the interferer. That is step 7 of the plan
-  (layer 2: the decoder's own mark/space decisions steer the weights).
+- A co-channel station STRONGER than ours (case 11): every adaptive mode
+  steers onto it; mode OTHER (below) is the answer.
 - Decoder A's CER is noisy between runs (one realisation a case); the
   decoder C table is the steadier picture.
+
+## A stronger station on our frequency (mode OTHER)
+
+The tone decision is by power, so a stronger station on the pair from another
+direction becomes "the station" (case 11: 0/20 calls in every other mode).
+OTHER takes the weight orthogonal to that station's signature:
+
+| case | AUTO | OTHER |
+| --- | --- | --- |
+| 10: second station +40 Hz, same level — decoder A | 11.5 % / 20 calls | 114 % / 0 |
+| 10: decoder C | 3.8 % / 20 | 111 % / 0 |
+| 11: second station +40 Hz, 6 dB stronger — decoder A | 116 % / 0 | 31.8 % / 18 |
+| 11: decoder C | 111 % / 0 | 45.7 % / 20 |
+
+So OTHER is the operator's choice when the wrong station is copied; it is in
+the Stereo RX window and in the spectrum's right-click menu. (Decoder-driven
+weights, IonoSpotter's "layer 2", would not help here: the decoder itself
+copies the stronger station. For a station as loud as ours, AUTO's
+tone-by-tone estimates already work as layer 2 does.)
+
+## In ionotty.exe
+
+- Settings → Channel: "Stereo RX: L = ant. A, R = ant. B" (`source=3`).
+  Sound card or TCI, whatever brings the two antennas on L and R. An MMTTY
+  host's sound-source command leaves Stereo RX alone.
+- Settings → Stereo RX (two antennas)…: mode, manual phase / ratio sliders,
+  null frequency / width, averaging; SNR on A, B and the output, gain over
+  the better antenna, what is in use, noise coherence, the weight as a
+  phasor; Hold weight (the weight in use → Manual).
+- Right-click in the spectrum: null the signal there, null the stronger
+  station on the pair, Auto. The nulled band is drawn red.
+- The tones follow decoder A's AFC. The status line shows the gain.
+- ini: `div_mode` (0 Auto, 1 MRC, 2 Null, 3 Manual, 4 A+B, 5 A, 6 B,
+  7 Other), `div_phase`, `div_ratio`, `div_null_hz`, `div_null_bw`, `div_tc`.
+- Built with GCC/MinGW only (C99 complex); an MSVC build has no Stereo RX.
+
+![The Stereo RX window](stereo-rx.png)
+
+## Real recordings: IonoSpotter's IQ pairs
+
+`tools/cf32_to_wav.py A.cf32 [B.cf32] --dial HZ OUT.wav` (or `--rtty MARK_HZ`)
+turns a recorded pair (IonoSpotter `[record]` of a phased band: `A.cf32` and
+`A-b.cf32`, rate / centre / pair from the `.meta`) into the stereo WAV a USB
+receiver at the dial would give, one common scale for both. Then
+`IONOTTY_DIV=AUTO decode_wav OUT.wav`, `tools/run_div.sh`, or
+`ionotty.exe --wav OUT.wav` with the channel on Stereo RX.
