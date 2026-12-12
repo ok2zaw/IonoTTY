@@ -1,0 +1,87 @@
+# Konfigurace nahravace rtty_rec.py
+# Kmitocty v kHz. Kazdy prijimac pokryva stredni kmitocet +- sample_rate/2
+# (pri 48 kS/s tedy +-24 kHz, pouzitelne cca +-21 kHz).
+
+[radio]
+host = ""             # IP adresa Red Pitaye, napr. "192.168.1.100"; prazdne = automaticke hledani
+bind = ""             # IP sitovky v PC (jen kdyz jich je vic), jinak prazdne
+sample_rate = 48000   # 48000 | 96000 | 192000  (pro vsechny prijimace stejne)
+dither = false
+random = false
+
+[output]
+dir = "./nahravky"    # kam ukladat (relativne ke slozce s timto souborem), napr. "D:/nahravky"
+chunk_minutes = 60    # delka useku, soubory zarovnane na celou hodinu UTC
+compress = "none"     # "none" nebo "flac" (bezztratove, po uzavreni kazdeho useku)
+min_free_gb = 20      # pri mene volneho mista se nahravani zastavi
+
+[preview]
+# Webovy nahled spektra a vodopadu: http://127.0.0.1:8073/
+port = 8073           # 0 = vypnuto
+bind = "127.0.0.1"    # "0.0.0.0" = nahled pujde otevrit i z jineho PC nebo mobilu v siti
+
+[schedule]
+# Poloha stanice pro vypocet vychodu a zapadu slunce (stupne, vychodni delka kladna).
+# Vychozi je stred CR, rozdil v ramci republiky je jen par minut.
+lat = 49.8
+lon = 15.5
+# "day"   = od vychodu + start_offset do zapadu + end_offset
+# "night" = od zapadu + start_offset do vychodu + end_offset
+# Posuny v minutach (zaporne = drive). Kdyz je pasmo nezada, plati
+# start = -twilight_margin_minutes, end = +twilight_margin_minutes.
+twilight_margin_minutes = 60
+
+# Maximalne 8 prijimacu. Zadej bud center_khz, nebo range_khz = [od, do].
+# Vychozi rozsahy dle IARU R1 band planu (RTTY/digi useky).
+# active = "always" (vychozi) | "day" | "night" | ["HH:MM-HH:MM", ...] v UTC
+# start_offset_minutes / end_offset_minutes = posuny jen pro toto pasmo (viz [schedule])
+#   napr. active = ["16:00-08:00"] (pres pulnoc) nebo ["06:00-09:00", "15:00-20:00"]
+# Rozvrh si overis prikazem:  py rtty_rec.py --plan 2   (Linux: python3 rtty_rec.py --plan 2)
+
+[[rx]]
+name = "80m"
+center_khz = 3585         # 3561 - 3609 kHz
+active = "night"          # od zapadu do vychodu slunce
+start_offset_minutes = 0
+end_offset_minutes = 0
+
+[[rx]]
+name = "40m"
+center_khz = 7045         # 7021 - 7069 kHz
+active = "night"          # od zapadu do 2 h po vychodu slunce
+start_offset_minutes = 0
+end_offset_minutes = 120
+
+[[rx]]
+name = "30m"
+center_khz = 10135        # 10111 - 10159 kHz
+enabled = false           # 30 m se nenahrava
+
+[[rx]]
+name = "20m"
+center_khz = 14085        # 14061 - 14109 kHz
+
+[[rx]]
+name = "15m"
+center_khz = 21090        # 21066 - 21114 kHz
+active = "day"            # od vychodu do hodiny po zapadu slunce
+start_offset_minutes = 0
+end_offset_minutes = 60
+
+[[rx]]
+name = "10m"
+center_khz = 28090        # 28066 - 28114 kHz
+active = "day"
+enabled = false           # 10 m se zatim nenahrava
+
+[[rx]]
+name = "17m"
+center_khz = 18100        # 18076 - 18124 kHz
+active = "day"
+enabled = false           # zapni zmenou na true (pak 7 prijimacu)
+
+[[rx]]
+name = "12m"
+center_khz = 24920        # 24896 - 24944 kHz
+active = "day"
+enabled = false

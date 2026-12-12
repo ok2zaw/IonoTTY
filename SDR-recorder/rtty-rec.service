@@ -1,0 +1,15 @@
+[Unit]
+Description=Nahravani RTTY pasem z Red Pitaya (HPSDR)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# uprav uzivatele a cesty
+User=pi
+WorkingDirectory=/home/pi/rtty-rec
+ExecStart=/usr/bin/python3 /home/pi/rtty-rec/rtty_rec.py -c /home/pi/rtty-rec/config.toml
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
