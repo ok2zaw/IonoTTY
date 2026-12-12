@@ -139,6 +139,24 @@ int main(int argc, char **argv) {
       pm->flagFFT = 0;
     }
     const DWORD el = GetTickCount() - t0;
+    /* TESTHOST_TX_PACED=1: as DXLog does it, one character whenever txBuffCount
+     * reads 0 (polled every 100 ms), RXM_PTT 1 after the last */
+    static const char *paced;
+    static DWORD last_poll;
+    if (tx && !tx_sent && g_handshake && el > tx_at * 1000 && getenv("TESTHOST_TX_PACED")) {
+      tx_sent = 1;
+      printf("host: %.2f s RXM_PTT 2, then %d chars paced by txBuffCount\n", el / 1000.0, (int)strlen(tx));
+      send_engine(RXM_PTT, 2);
+      paced = tx;
+      last_poll = el;
+    }
+    if (paced && el - last_poll >= 100) {
+      last_poll = el;
+      if (pm->txBuffCount == 0) {
+        if (*paced) send_engine(RXM_CHAR, (unsigned char)*paced++);
+        else { printf("host: %.2f s RXM_PTT 1\n", el / 1000.0); send_engine(RXM_PTT, 1); paced = NULL; }
+      }
+    }
     if (tx && !tx_sent && g_handshake && el > tx_at * 1000) {
       tx_sent = 1;
       printf("host: %.2f s RXM_PTT 2, %d chars, RXM_PTT 1\n", el / 1000.0, (int)strlen(tx));

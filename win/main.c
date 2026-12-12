@@ -3192,6 +3192,19 @@ static DWORD  g_txt_ptt, g_txt_first, g_txt_char1, g_txt_charN;
 static unsigned g_txt_chrono, g_txt_frames, g_txt_chars, g_txt_len, g_txt_rate;
 static wchar_t g_txmsg[160];
 
+/* txBuffCount in the MMTTY shared memory. DXLog hands over its text one
+ * character at a time, each when it reads 0 there (polled ~every 100 ms).
+ * It must therefore count only characters that have not started to go out,
+ * less one that may wait: the next character then arrives while the one
+ * before is still being keyed, and no idle (diddle) slips in between.
+ * (Counting until the stop bit had gone out, refreshed on the 100 ms
+ * tick, made DXLog's text ~2x slower than MMTTY's over TCI.) */
+static void tx_bufcount(void) {
+  if (!g_pmap || S.tx_out != 1) return;
+  const int q = g_rtx ? rtx_count(g_rtx) : 0;
+  InterlockedExchange(&g_pmap->txBuffCount, q > 1 ? q - 1 : 0);
+}
+
 static const COLORREF TX_COLOR = RGB(150, 60, 0);
 
 static void tx_status(void) {
@@ -3267,6 +3280,7 @@ static void tci_txfill(void *user, float *lr, int n, int rate) {
     const int on = afsk_render(g_afsk, g_rtx, g_tx_end, mono, n, echo, &ne, (int)sizeof echo);
     for (int i = 0; i < n; i++) lr[2 * i] = lr[2 * i + 1] = mono[i];
     g_txt_chrono++; g_txt_frames += (unsigned)n;
+    tx_bufcount();
     if (ne) { if (!g_txt_char1) g_txt_char1 = GetTickCount(); g_txt_charN = GetTickCount(); g_txt_chars += (unsigned)ne; }
     if (!on && !g_tx_done_posted) {
       g_tx_done_posted = 1; g_tci_tx = 0;
@@ -3355,6 +3369,7 @@ static void tx_char(int c) {
     EnterCriticalSection(&g_txlock);
     if (!g_rtx) g_rtx = rtx_new(TX_USOS_MMTTY);
     if (rtx_put(g_rtx, c)) g_tx_pending++;
+    tx_bufcount();
     LeaveCriticalSection(&g_txlock);
   }
 }
@@ -3668,7 +3683,10 @@ static void on_tick(void) {
   /* the host died: nobody will send RXM_EXIT */
   if (g_remote && g_app != HWND_BROADCAST && !IsWindow(g_app)) { DestroyWindow(g_hwnd); return; }
   if (g_remote && !g_pmap) shm_open();
-  if (g_pmap) g_pmap->txBuffCount = g_tx_pending;
+  if (g_pmap) {
+    if (S.tx_out == 1) { EnterCriticalSection(&g_txlock); tx_bufcount(); LeaveCriticalSection(&g_txlock); }
+    else g_pmap->txBuffCount = g_tx_pending;
+  }
   fsk_sync();
   {
     static int k;
