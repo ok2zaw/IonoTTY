@@ -102,6 +102,9 @@ int main(int argc, char **argv) {
     short sb[4096 * 2];
     float xb[4096];
     RttyChar oc[4096];
+    static float xiq[8192 * 2];
+    static RttyChar xrc[2048];
+    long ndone = 0;
     size_t m;
     int tail = (int)(hop + 1.0) * rate;          /* silence after the file: the last window */
     for (;;) {
@@ -110,6 +113,16 @@ int main(int argc, char **argv) {
       else if (tail > 0) { m = 4096; memset(xb, 0, sizeof xb); tail -= 4096; }
       else break;
       deep_push(dd, xb, (int)m);
+      if (afc && !getenv("IONOTTY_DEEP_NOAFC")) {
+        /* as ionotty.exe: C's mixer follows decoder A's AFC centre */
+        int k = front_process(fr, xb, (int)m, xiq, 8192);
+        rtty_process_ex(d, xiq, k, xrc, 2048);
+        RttyStatus rs;
+        rtty_status(d, &rs);
+        deep_set_offset(dd, rs.centre_hz * (mark > space ? 1.0 : -1.0));
+        if (getenv("IONOTTY_AFC_LOG")) fprintf(stderr, "%.3f %.2f\n", (double)ndone / rate, rs.centre_hz);
+      }
+      ndone += (long)m;
       int64_t st; uint32_t ix;
       while (deep_take(dd, win, &st, &ix)) {
         DeepTokens *t = deep_infer(win, deep_window_len(dd), st, ix);
@@ -133,10 +146,14 @@ int main(int argc, char **argv) {
   static char text[1 << 20];
   int tlen = 0, wstart = 0;
   size_t n;
-  while ((n = fread(in, 2 * ch, 4096, f)) > 0) {
+  const int blk = getenv("IONOTTY_AFC_LOG") ? 256 : 4096;
+  long nin = 0;
+  while ((n = fread(in, 2 * ch, blk, f)) > 0) {
+    nin += (long)n;
     for (size_t i = 0; i < n; i++) x[i] = in[i * ch] / 32768.0f;
     int k = front_process(fr, x, (int)n, iq, 4096);
     int nc = rtty_process_ex(d, iq, k, rc, 2048);
+    if (getenv("IONOTTY_AFC_LOG")) { RttyStatus rs; rtty_status(d, &rs); fprintf(stderr, "%.3f %.2f\n", (double)nin / rate, rs.centre_hz); }
     for (int i = 0; i < nc && tlen < (int)sizeof text - 64; i++) {
       char sg[32], why;
       int has = words_feed(w, &rc[i], sg, sizeof sg, &why);

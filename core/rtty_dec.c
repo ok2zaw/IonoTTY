@@ -34,6 +34,11 @@
 #define RT_PEND     24
 
 #define RT_ACQ_RATIO 8.0
+/* tuned-mode AFC (0.11.1): its own PSD averaged over RT_AFC_TAU s, and the
+ * centre moved RT_AFC_GAIN of the way each hop (~64 ms): a 40 Hz jump is
+ * within 5 Hz in ~1 s (0.11.0: 0.8 s / 0.1, ~2 s, and ~4 Hz off) */
+#define RT_AFC_TAU   0.25
+#define RT_AFC_GAIN  0.2
 #define RT_REL_RATIO 3.0
 #define RT_REL_SECS  2.0
 
@@ -168,8 +173,9 @@ struct RttyDec {
   float wbuf[2 * RT_FFT];
   unsigned wpos, wfill, hop_fill;
   double psd[RT_FFT];
+  double psd_afc[RT_FFT]; /* faster PSD the AFC reads (tuned mode)          */
   int primed;
-  double alpha;
+  double alpha, alpha_afc;
 
   int acq;
   double center_hz, pair_q, lost_s;
@@ -228,6 +234,8 @@ RttyDec *rtty_new(const RttyParams *p) {
     st->tw_s[i] = sinf(2.0f * (float)M_PI * i / RT_FFT);
   }
   st->alpha  = (double)RT_HOP / (st->rate * 0.8);
+  st->alpha_afc = (double)RT_HOP / (st->rate * RT_AFC_TAU);
+  if (st->alpha_afc > 1.0) st->alpha_afc = 1.0;
   st->k_pk   = 1.0 - exp(-1.0 / (st->rate * 2.5));
   st->k_corr = 1.0 - exp(-1.0 / (st->rate * 1.0));
   st->k_pres = 1.0 - exp(-1.0 / (st->rate * 0.06));
@@ -275,6 +283,32 @@ static double tone_centroid(const RttyDec *st, double hz, double floor_p) {
   return psum > 0.0 ? wsum / psum : hz;
 }
 
+/* A tone's frequency for the AFC: the strongest bin within ±RT_TONE_WIN
+ * of hz, refined by a Gaussian fit through it and its neighbours. (A
+ * centroid over a window that is not centred on the tone leans toward the
+ * window's centre: the pair's search grid is not aligned with the tones,
+ * so both tones leaned the same way and the AFC sat ~4 Hz off.) */
+static double tone_peak(const RttyDec *st, const double *psd, double hz) {
+  const double bin_hz = st->rate / RT_FFT;
+  const unsigned c = bin_at(st, hz);
+  int best = 0;
+  double bp = -1.0;
+  for (int d = -RT_TONE_WIN; d <= RT_TONE_WIN; d++) {
+    const double p = psd[(c + (unsigned)(d + RT_FFT)) % RT_FFT];
+    if (p > bp) { bp = p; best = d; }
+  }
+  const unsigned k = (c + (unsigned)(best + RT_FFT)) % RT_FFT;
+  const double a = log(MAXD(psd[(k + RT_FFT - 1) % RT_FFT], 1e-30));
+  const double b = log(MAXD(psd[k], 1e-30));
+  const double g = log(MAXD(psd[(k + 1) % RT_FFT], 1e-30));
+  const double den = a - 2.0 * b + g;
+  double delta = den < -1e-12 ? 0.5 * (a - g) / den : 0.0;
+  if (delta > 0.5) delta = 0.5;
+  if (delta < -0.5) delta = -0.5;
+  const double kb = (k <= RT_FFT / 2) ? (double)k : (double)k - RT_FFT;
+  return (kb + delta) * bin_hz;
+}
+
 static double nth_smallest(double *v, unsigned n, unsigned k) {
   unsigned lo = 0, hi = n - 1;
   while (lo < hi) {
@@ -305,6 +339,24 @@ static void release(RttyDec *st) {
   uart_reset(&st->uart[1]);
 }
 
+/* the strongest pair (weaker tone over floor) with its centre in [lo, hi] */
+static double pair_best(const RttyDec *st, const double *psd, double floor_p,
+                        double lo, double hi, double *at) {
+  const double bin_hz = st->rate / RT_FFT;
+  double best_q = 0.0, best_c = lo;
+  for (double c = lo; c <= hi + 1e-9; c += bin_hz) {
+    double pm = 0.0, ps = 0.0;
+    for (int d = -RT_TONE_WIN; d <= RT_TONE_WIN; d++) {
+      pm = MAXD(pm, psd[(bin_at(st, c + st->half) + (unsigned)(d + RT_FFT)) % RT_FFT]);
+      ps = MAXD(ps, psd[(bin_at(st, c - st->half) + (unsigned)(d + RT_FFT)) % RT_FFT]);
+    }
+    const double q = MIND(pm, ps) / floor_p;
+    if (q > best_q) { best_q = q; best_c = c; }
+  }
+  if (at) *at = best_c;
+  return best_q;
+}
+
 static void pair_scan(RttyDec *st) {
   for (unsigned i = 0; i < RT_FFT; i++) {
     const unsigned idx = (st->wpos + i) % RT_FFT;
@@ -315,6 +367,7 @@ static void pair_scan(RttyDec *st) {
   for (unsigned i = 0; i < RT_FFT; i++) {
     const double p = (double)st->fre[i] * st->fre[i] + (double)st->fim[i] * st->fim[i];
     st->psd[i] = st->primed ? st->psd[i] + st->alpha * (p - st->psd[i]) : p;
+    st->psd_afc[i] = st->primed ? st->psd_afc[i] + st->alpha_afc * (p - st->psd_afc[i]) : p;
   }
   st->primed = 1;
 
@@ -324,25 +377,20 @@ static void pair_scan(RttyDec *st) {
     double sorted[RT_FFT];
     memcpy(sorted, st->psd, sizeof sorted);
     const double floor_p = MAXD(nth_smallest(sorted, RT_FFT, RT_FFT / 2), 1e-30);
-    const double bin_hz = st->rate / RT_FFT;
-    double best_q = 0.0, best_c = st->center_hz;
-    const double lo = st->prm.afc ? -st->capture : st->center_hz;
-    const double hi = st->prm.afc ? st->capture : st->center_hz;
-    for (double c = lo; c <= hi + 1e-9; c += bin_hz) {
-      double pm = 0.0, ps = 0.0;
-      for (int d = -RT_TONE_WIN; d <= RT_TONE_WIN; d++) {
-        pm = MAXD(pm, st->psd[(bin_at(st, c + st->half) + (unsigned)(d + RT_FFT)) % RT_FFT]);
-        ps = MAXD(ps, st->psd[(bin_at(st, c - st->half) + (unsigned)(d + RT_FFT)) % RT_FFT]);
+    st->pair_q = st->prm.afc ? pair_best(st, st->psd, floor_p, -st->capture, st->capture, NULL)
+                             : pair_best(st, st->psd, floor_p, st->center_hz, st->center_hz, NULL);
+    st->q_ema += (RT_HOP / (st->rate * 0.4)) * (st->pair_q - st->q_ema);
+    if (st->prm.afc) {
+      memcpy(sorted, st->psd_afc, sizeof sorted);
+      const double fl = MAXD(nth_smallest(sorted, RT_FFT, RT_FFT / 2), 1e-30);
+      double best_c;
+      const double q = pair_best(st, st->psd_afc, fl, -st->capture, st->capture, &best_c);
+      if (q >= RT_ACQ_RATIO) {
+        const double c_ref = 0.5 * (tone_peak(st, st->psd_afc, best_c + st->half) +
+                                    tone_peak(st, st->psd_afc, best_c - st->half));
+        st->center_hz += RT_AFC_GAIN * (c_ref - st->center_hz);
+        st->center_hz = MAXD(-st->capture, MIND(st->capture, st->center_hz));
       }
-      const double q = MIND(pm, ps) / floor_p;
-      if (q > best_q) { best_q = q; best_c = c; }
-    }
-    st->pair_q = best_q;
-    st->q_ema += (RT_HOP / (st->rate * 0.4)) * (best_q - st->q_ema);
-    if (st->prm.afc && best_q >= RT_ACQ_RATIO) {
-      const double c_ref = 0.5 * (tone_centroid(st, best_c + st->half, floor_p) +
-                                  tone_centroid(st, best_c - st->half, floor_p));
-      st->center_hz += 0.1 * (c_ref - st->center_hz);
     }
     return;
   }

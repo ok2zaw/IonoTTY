@@ -30,6 +30,9 @@ void     deep_set_window(DeepDec *d, double win_s, double guard_s);
 int      deep_window_len(const DeepDec *d);       /* samples               */
 /* mean seconds from a character's middle to its window's end, so far */
 double   deep_mean_lag(const DeepDec *d);
+/* AFC (0.11.1): the pair's centre is hz above the tuned one (audio Hz,
+ * + = higher); the mixer follows it from the next sample on */
+void     deep_set_offset(DeepDec *d, double hz);
 void     deep_free(DeepDec *d);
 void     deep_push(DeepDec *d, const float *x, int n);
 /* A window due? Copies it (deep_window_len floats) and its start sample. */

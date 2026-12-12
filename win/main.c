@@ -557,6 +557,15 @@ static void on_audio(ma_device *dev, void *out, const void *in, ma_uint32 n) {
           int nc = rtty_process_ex(g_dec[d], iq, k, text, 512);
           for (int i = 0; i < nc; i++) ring_put(d, &text[i]);
         }
+#ifdef IONOTTY_DEEP
+        /* AFC for C: its mixer follows the centre decoder A tracks (A's
+         * centre is + toward the mark; audio + = higher) */
+        if (g_deep && S.afc) {
+          RttyStatus as;
+          rtty_status(g_dec[0], &as);
+          deep_set_offset(g_deep, as.centre_hz * (S.mark > S.space ? 1.0 : -1.0));
+        }
+#endif
       }
     }
     for (ma_uint32 i = 0; i < m; i++) {
@@ -3058,7 +3067,7 @@ static void update_status(void) {
     swprintf(b, 256, L"TX (receive paused)");
   } else if (g_st.acquired) {
     swprintf(b, 256, L"%ls  %+.0f Hz  SNR %.0f dB  %ls%ls%ls", g_st.sq_open ? L"COPY" : L"pair",
-             g_st.centre_hz * (shift < 0 ? -1 : 1), g_st.snr_db, g_st.reversed ? L"rev " : L"",
+             g_st.centre_hz * (shift < 0 ? 1 : -1), g_st.snr_db, g_st.reversed ? L"rev " : L"",
              g_st.fig ? L"FIG " : L"", g_app != HWND_BROADCAST ? L"· host linked" : L"");
   } else {
     swprintf(b, 256, L"listening%ls", g_app != HWND_BROADCAST ? L"  · host linked" :

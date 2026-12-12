@@ -20,6 +20,7 @@
 struct DeepDec {
   double  fs, fsd;        /* input, after the decimation by 3            */
   double  ph, dph;        /* mixer: the pair's centre to 0 Hz            */
+  double  dph0, dph_hz;   /* the tuned centre's step; step per Hz off   */
   float   tap[NTAP];
   float   zr[NTAP], zi[NTAP];
   int     zpos, dcount;
@@ -51,7 +52,8 @@ DeepDec *deep_new(double fs, double mark, double space, int rev, double hop_s) {
   if (!d) return NULL;
   d->fs = fs;
   d->fsd = fs / D3;
-  d->dph = 2.0 * M_PI * 0.5 * (mark + space) / fs;
+  d->dph = d->dph0 = 2.0 * M_PI * 0.5 * (mark + space) / fs;
+  d->dph_hz = 2.0 * M_PI / fs;
   /* the model wants the mark low: a mark above the space is a reversal */
   d->rev = (rev != 0) ^ (mark > space);
   const double fc = 430.0 / fs;              /* the model sees ±150 Hz      */
@@ -88,6 +90,8 @@ void deep_set_window(DeepDec *d, double win_s, double guard_s) {
 
 int deep_window_len(const DeepDec *d) { return d->win; }
 double deep_mean_lag(const DeepDec *d) { return d->lag_n ? d->lag_sum / d->lag_n : 0.0; }
+
+void deep_set_offset(DeepDec *d, double hz) { d->dph = d->dph0 + hz * d->dph_hz; }
 
 void deep_free(DeepDec *d) {
   if (!d) return;
