@@ -41,6 +41,8 @@
 #define COH_ON_S  2.0      /*       … held this long                          */
 #define COH_OFF   0.3      /*       and off under this                        */
 #define HYST_DB   0.5      /* the contest: a challenger must win by this      */
+#define COH_SIG   0.5      /* the station's own coherence under this: the two
+                            receivers do not share a clock/LO — no combining */
 #define REF_HYST  1.0      /* reference antenna: other side past ±1 dB        */
 #define TURN_MAX  (10.0 * M_PI / 180.0)
 #define LOAD      1e-3     /* diagonal loading, of each antenna's own noise   */
@@ -281,7 +283,9 @@ static void update_weights(Div *d) {
   int pick = 0;
   if (d->steered && d->mode != DIV_NULL) {
     const p2_cplx ea[2] = { 1, 0 }, eb[2] = { 0, 1 };
-    const double sw = db(snr_of(&s, &rn, w)), sa = db(snr_of(&s, &rn, ea)), sb = db(snr_of(&s, &rn, eb));
+    double sw = db(snr_of(&s, &rn, w));
+    const double sa = db(snr_of(&s, &rn, ea)), sb = db(snr_of(&s, &rn, eb));
+    if (p2_coherence(&s) < COH_SIG) sw = -1e9;     /* not coherent: no sum */
     double best = sw;
     const double cur = d->pick == 1 ? sa : d->pick == 2 ? sb : sw;
     if (sa > best) { best = sa; pick = 1; }
@@ -444,7 +448,7 @@ void div_stats(const Div *d, DivStats *s) {
   s->gain_db = s->snr_out_db - (s->snr_l_db > s->snr_r_db ? s->snr_l_db : s->snr_r_db);
   s->coh_noise = p2_coherence(&d->rn);
   s->coh_sig = p2_coherence(&d->rs);
-  if (cabs(d->c[0]) > 0) {
+  if (cabs(d->c[0]) > 1e-6) {
     const cplx q = d->c[1] / d->c[0];
     s->phase_deg = carg(q) * 180.0 / M_PI;
     s->ratio_db = 20.0 * log10(cabs(q) > 1e-9 ? cabs(q) : 1e-9);

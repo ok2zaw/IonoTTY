@@ -1,6 +1,9 @@
 /* decode_wav.c — run the IonoTTY decoder over a WAV file (offline, as fast
  * as the CPU allows). usage: decode_wav file.wav [mark] [space] [baud] [afc]
  * Text goes to stdout. 16-bit PCM, mono or stereo (left used).
+ * STEREO RX: IONOTTY_DIV=L|R|SUM|MRC|AUTO|NULL:<Hz>[:<bw>]|MAN:<deg>:<dB>
+ * combines a stereo file's two antennas first (core/diversity.c);
+ * IONOTTY_DIV_TC=<s>, IONOTTY_DIV_STATS=1 (stats to stderr).
  * GPL-3.0-or-later. */
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,6 +17,59 @@
 #endif
 
 #include <math.h>
+
+#ifdef IONOTTY_DIV
+#include "../core/diversity.h"
+static Div *g_div;
+#endif
+
+/* n frames of 16-bit PCM → mono floats: the left channel, or STEREO RX */
+static void to_mono(const short *in, size_t n, int ch, float *x) {
+#ifdef IONOTTY_DIV
+  if (g_div && ch == 2) {
+    static float l[4096], r[4096];
+    for (size_t i = 0; i < n; i++) { l[i] = in[2 * i] / 32768.0f; r[i] = in[2 * i + 1] / 32768.0f; }
+    div_process(g_div, l, r, x, (int)n);
+    return;
+  }
+#endif
+  for (size_t i = 0; i < n; i++) x[i] = in[i * ch] / 32768.0f;
+}
+
+#ifdef IONOTTY_DIV
+static void div_from_env(double rate, double mark, double space, double baud) {
+  const char *m = getenv("IONOTTY_DIV");
+  if (!m || !*m) return;
+  g_div = div_new(rate);
+  div_set_tones(g_div, mark, space, baud);
+  if (getenv("IONOTTY_DIV_TC")) div_set_tc(g_div, atof(getenv("IONOTTY_DIV_TC")));
+  DivMode md = DIV_AUTO;
+  if (!strcmp(m, "L")) md = DIV_L;
+  else if (!strcmp(m, "R")) md = DIV_R;
+  else if (!strcmp(m, "SUM")) md = DIV_SUM;
+  else if (!strcmp(m, "MRC")) md = DIV_MRC;
+  else if (!strcmp(m, "AUTO")) md = DIV_AUTO;
+  else if (!strncmp(m, "NULL:", 5)) {
+    md = DIV_NULL;
+    const char *b = strchr(m + 5, ':');
+    div_set_null(g_div, atof(m + 5), b ? atof(b + 1) : 100.0);
+  } else if (!strncmp(m, "MAN:", 4)) {
+    md = DIV_MANUAL;
+    const char *b = strchr(m + 4, ':');
+    div_set_manual(g_div, atof(m + 4), b ? atof(b + 1) : 0.0);
+  } else { fprintf(stderr, "IONOTTY_DIV: unknown mode %s\n", m); exit(2); }
+  div_set_mode(g_div, md);
+}
+
+static void div_report(void) {
+  if (!g_div || !getenv("IONOTTY_DIV_STATS")) return;
+  DivStats st;
+  div_stats(g_div, &st);
+  fprintf(stderr, "div: L %.1f R %.1f out %.1f dB (gain %+.1f), coh %.2f, null %d, pick %d, ref %d, w %.0f deg %+.1f dB\n",
+          st.snr_l_db, st.snr_r_db, st.snr_out_db, st.gain_db, st.coh_noise, st.null_on, st.pick, st.ref,
+          st.phase_deg, st.ratio_db);
+}
+#endif
 
 int main(int argc, char **argv) {
   if (argc < 2) { fprintf(stderr, "usage: decode_wav file.wav [mark] [space] [baud] [afc 0/1]\n"); return 2; }
@@ -40,6 +96,9 @@ int main(int argc, char **argv) {
     else fseek(f, len + (len & 1), SEEK_CUR);
   }
   if (bits != 16) { fprintf(stderr, "16-bit PCM only\n"); return 1; }
+#ifdef IONOTTY_DIV
+  div_from_env(rate, mark, space, baud);
+#endif
   const double cap = afc ? 60.0 : 20.0;
   Front *fr = front_new(rate, mark, space, front_min_rate(fabs(space - mark), cap));
   RttyParams p = { front_out_rate(fr), baud, fabs(space - mark), cap, 1, 1, 0, 0, 0, 0, 0.0, 0 };
@@ -109,7 +168,7 @@ int main(int argc, char **argv) {
     int tail = (int)(hop + 1.0) * rate;          /* silence after the file: the last window */
     for (;;) {
       m = fread(sb, 2 * ch, 4096, f);
-      if (m > 0) for (size_t i = 0; i < m; i++) xb[i] = sb[i * ch] / 32768.0f;
+      if (m > 0) to_mono(sb, m, ch, xb);
       else if (tail > 0) { m = 4096; memset(xb, 0, sizeof xb); tail -= 4096; }
       else break;
       deep_push(dd, xb, (int)m);
@@ -136,6 +195,9 @@ int main(int argc, char **argv) {
     }
     putchar('\n');
     if (getenv("IONOTTY_DEEP_LAG")) fprintf(stderr, "lag %.2f\n", deep_mean_lag(dd));
+#ifdef IONOTTY_DIV
+    div_report();
+#endif
     deep_free(dd);
     return 0;
   }
@@ -150,7 +212,7 @@ int main(int argc, char **argv) {
   long nin = 0;
   while ((n = fread(in, 2 * ch, blk, f)) > 0) {
     nin += (long)n;
-    for (size_t i = 0; i < n; i++) x[i] = in[i * ch] / 32768.0f;
+    to_mono(in, n, ch, x);
     int k = front_process(fr, x, (int)n, iq, 4096);
     int nc = rtty_process_ex(d, iq, k, rc, 2048);
     if (getenv("IONOTTY_AFC_LOG")) { RttyStatus rs; rtty_status(d, &rs); fprintf(stderr, "%.3f %.2f\n", (double)nin / rate, rs.centre_hz); }
@@ -169,5 +231,8 @@ int main(int argc, char **argv) {
   }
   fwrite(text, 1, tlen, stdout);
   putchar('\n');
+#ifdef IONOTTY_DIV
+  div_report();
+#endif
   return 0;
 }
