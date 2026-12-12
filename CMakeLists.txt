@@ -49,6 +49,17 @@ add_executable(test_db tests/test_db.c)
 target_link_libraries(test_db rttycore)
 add_test(NAME callsign_databases COMMAND test_db)
 
+# STEREO RX: two coherent receivers combined (core/diversity.c, with
+# IonoSpotter's phase2x2.h). C99 complex: GCC/Clang only, like decoder C.
+if(NOT MSVC)
+  add_library(divcore STATIC core/diversity.c)
+  target_include_directories(divcore PUBLIC core)
+  target_link_libraries(divcore PUBLIC m)
+  add_executable(test_div tests/test_div.c)
+  target_link_libraries(test_div divcore)
+  add_test(NAME stereo_rx COMMAND test_div)
+endif()
+
 add_executable(mkwav tools/mkwav.c)
 target_link_libraries(mkwav rttycore)
 
