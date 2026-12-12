@@ -369,7 +369,7 @@ The user guides are built with `python3 tools/build_navod.py --pdf`
 - `DXlog/`: DXLog.net windows for IonoTTY and GRITTY (C#, see above)
 - `docs/`: user guide HTML/PDF and screenshots
 - `SDR-recorder/`: Red Pitaya (HPSDR) multi-band IQ recorder for collecting
-  real RTTY traffic to test the decoder (Python, README in Czech)
+  real RTTY traffic to test the decoder (Python, README in English and Czech)
 
 ## Licence
 
