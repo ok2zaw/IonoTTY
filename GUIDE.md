@@ -158,7 +158,7 @@ A decoder that is switched off disappears together with its pane.
 | Item | Meaning |
 |---|---|
 | Audio input | sound card for receive |
-| Channel | L+R, Left or Right (SO2R) |
+| Channel | L+R, Left, Right (SO2R) or Stereo RX (two antennas, see below) |
 | Receive from | Sound card or TCI |
 | Transmit via | Off (receive only), TCI (AFSK), or EasyFSK / TinyFSK |
 | EasyFSK port | COM port of the box |
@@ -207,6 +207,45 @@ switched on separately; the enabled lists are merged into one.
 - **Settings → Download callsign databases** and the **Get DB** button
   download all enabled sources.
 - Defaults: MASTER.SCP and cty.dat on, LoTW and call history off.
+
+### Settings → Stereo RX (two antennas)… (branch stereo-rx, experimental)
+
+Two antennas into two receivers **on one clock** (one oscillator, e.g. a
+TRX‑DUO / Red Pitaya with two ADCs): antenna A on the left channel, B on the
+right. IonoTTY combines them with one complex weight per antenna before the
+decoders, so decoders A, B and C and the spectrum get one better signal. The
+method is IonoSpotter's two-antenna phasing (OK1HRA).
+
+<img src="docs/stereo-rx.png" alt="The Stereo RX window" width="680">
+
+- Switch it on in **Settings → Channel: Stereo RX** (or the tick box in the
+  window). Works with the sound card and with TCI, as long as the left and
+  right channels carry the two antennas.
+- **Mode**:
+  - **Auto** (recommended): adds the antennas for the best SNR (MRC) and,
+    when the noise on both is one coherent source (local QRN), puts a null
+    on it. Never worse than the better antenna alone.
+  - **MRC**: adding only, never a null.
+  - **Null a signal**: takes out the signal at the given frequency (width in
+    Hz); easiest by **right-clicking it in the spectrum** → *null the signal
+    at …*. The nulled signal is marked red in the spectrum.
+  - **Manual**: sliders for B's phase against A and the B / A ratio, like an
+    analogue phasing unit. Moving a slider switches to Manual.
+  - **A + B**, **Antenna A only**, **Antenna B only**: for comparison.
+  - **Null the stronger station on the pair**: when a stronger station from
+    another direction sits on our frequency, this nulls it and leaves the
+    weaker one (also in the spectrum's right-click menu).
+- Meters: SNR on A, on B and at the output, the gain over the better
+  antenna, what is in use (both / A / B), the noise coherence and B's weight
+  against A, also as an arrow (phasor). The status line shows the gain too.
+- **Hold weight** copies the weight in use into Manual.
+- **Averaging**: the estimates' time constant (default 1 s).
+- Two separate sound cards each have their own clock and the phase between
+  them turns; Auto notices and stays on the better antenna. One stereo input
+  is best.
+- Settings live in `ionotty.ini` (`div_mode`, `div_phase`, `div_ratio`,
+  `div_null_hz`, `div_null_bw`, `div_tc`). Details and measurements:
+  `docs/STEREO-RX.md`.
 
 ### Help
 - **About**: version, (clickable) links and contact.

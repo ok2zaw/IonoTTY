@@ -195,7 +195,7 @@ PC nestíhá, objeví se varování v logu v Settings.</li>
 </tr>
 <tr class="even">
 <td>Channel</td>
-<td>L+R, Left, nebo Right (SO2R)</td>
+<td>L+R, Left, Right (SO2R), nebo Stereo RX (dvě antény, viz níže)</td>
 </tr>
 <tr class="odd">
 <td>Receive from</td>
@@ -331,6 +331,57 @@ celkový počet po sloučení.</li>
 <strong>Get DB</strong> stáhnou všechny zapnuté zdroje.</li>
 <li>Výchozí nastavení: MASTER.SCP a cty.dat zapnuté, LoTW a call history
 vypnuté.</li>
+</ul>
+</section>
+<section id="settings--stereo-rx-two-antennas-větev-stereo-rx-zkušební"
+class="level3">
+<h3>Settings → Stereo RX (two antennas)… (větev stereo-rx,
+zkušební)</h3>
+<p>Dvě antény do dvou přijímačů <strong>se společným taktem</strong>
+(jeden oscilátor, např. TRX‑DUO / Red Pitaya se dvěma ADC): anténa A do
+levého kanálu, B do pravého. IonoTTY je před dekodéry sloučí jednou
+komplexní váhou na každou anténu, takže dekodéry A, B a C i spektrum
+dostanou jeden lepší signál. Postup je převzatý z fázování dvou antén v
+IonoSpotteru (OK1HRA).</p>
+<img src="stereo-rx.png" alt="Okno Stereo RX" width="680">
+
+<ul>
+<li>Zapíná se v <strong>Settings → Channel: Stereo RX</strong> (nebo
+zaškrtnutím v okně). Funguje se zvukovou kartou i s TCI, pokud levý a
+pravý kanál nesou dvě antény.</li>
+<li><strong>Mode</strong>:
+<ul>
+<li><strong>Auto</strong> (doporučeno): sečte obě antény pro nejvyšší
+SNR (MRC) a když je šum na obou anténách jeden koherentní zdroj (místní
+rušení), dá na něj null. Nikdy není horší než lepší anténa samotná.</li>
+<li><strong>MRC</strong>: jen sčítání, nikdy null.</li>
+<li><strong>Null a signal</strong>: potlačí signál na zadaném kmitočtu
+(šířka v Hz); nejsnáze <strong>pravým klikem ve spektru</strong> →
+<em>null the signal at …</em>. Potlačený signál je ve spektru označený
+červeně.</li>
+<li><strong>Manual</strong>: posuvníky fáze B proti A a poměru B / A,
+jako analogový fázovač. Pohnutím posuvníku se přepne na Manual.</li>
+<li><strong>A + B</strong>, <strong>Antenna A only</strong>,
+<strong>Antenna B only</strong>: pro srovnání.</li>
+<li><strong>Null the stronger station on the pair</strong>: když na
+našem kmitočtu sedí silnější stanice z jiného směru, tahle volba ji
+vynuluje a zbude ta slabší (i z pravého kliku ve spektru).</li>
+</ul></li>
+<li>Ukazatele: SNR na A, na B a na výstupu, zisk proti lepší anténě, co
+se právě používá (obě / A / B), koherence šumu a váha B proti A, i jako
+šipka (fázor). Zisk ukazuje i stavový řádek.</li>
+<li><strong>Hold weight</strong> převezme právě použitou váhu do ručního
+režimu.</li>
+<li><strong>Averaging</strong>: časová konstanta odhadů (výchozí 1
+s).</li>
+<li>Dvě samostatné zvukové karty mají každá svůj takt a fáze mezi nimi
+se točí; Auto to pozná a zůstane na lepší anténě. Nejlepší je jeden
+stereo vstup.</li>
+<li>Nastavení je v <code>ionotty.ini</code> (<code>div_mode</code>,
+<code>div_phase</code>, <code>div_ratio</code>,
+<code>div_null_hz</code>, <code>div_null_bw</code>,
+<code>div_tc</code>). Podrobnosti a měření:
+<code>docs/STEREO-RX.md</code>.</li>
 </ul>
 </section>
 <section id="help" class="level3">
