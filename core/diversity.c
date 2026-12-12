@@ -278,10 +278,15 @@ static void update_weights(Div *d) {
   if (d->mode == DIV_MRC || (d->mode == DIV_AUTO && !d->null_on)) rw.r12 = 0;
   if (d->mode == DIV_NULL) rw = loaded(&d->rq, &d->rq);
   p2_cplx w[2];
-  if (!p2_solve(&rw, v, w)) { w[0] = v[0]; w[1] = v[1]; }
+  if (d->mode == DIV_OTHER) {
+    /* the station R_s learnt is the stronger one: take it out; the weight
+     * orthogonal to its signature keeps everything else on the pair */
+    if (d->steered) p2_minor(&s, w);
+    else { w[0] = d->have_w ? d->w[0] : 1; w[1] = d->have_w ? d->w[1] : 0; }
+  } else if (!p2_solve(&rw, v, w)) { w[0] = v[0]; w[1] = v[1]; }
   /* never below the better antenna (adaptive modes, with a station held) */
   int pick = 0;
-  if (d->steered && d->mode != DIV_NULL) {
+  if (d->steered && d->mode != DIV_NULL && d->mode != DIV_OTHER) {
     const p2_cplx ea[2] = { 1, 0 }, eb[2] = { 0, 1 };
     double sw = db(snr_of(&s, &rn, w));
     const double sa = db(snr_of(&s, &rn, ea)), sb = db(snr_of(&s, &rn, eb));

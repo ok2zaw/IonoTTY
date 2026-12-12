@@ -120,7 +120,7 @@ typedef struct {
   int     mark_preset;           /* HAM returns the mark here (1275, 1615, 2125 or own) */
   int     click_tune;            /* a click in the spectrum tunes          */
   /* STEREO RX: two antennas on L and R of one clock (core/diversity.c) */
-  int     div_mode;              /* 0 Auto, 1 MRC, 2 Null, 3 Manual, 4 L+R, 5 A, 6 B */
+  int     div_mode;              /* 0 Auto, 1 MRC, 2 Null, 3 Manual, 4 L+R, 5 A, 6 B, 7 Other */
   double  div_phase, div_ratio;  /* Manual: B against A, degrees and dB    */
   double  div_null_hz, div_null_bw;
   double  div_tc;                /* averaging, seconds                     */
@@ -259,7 +259,7 @@ static void settings_load(void) {
   if (S.mark_preset <= 100 || S.mark_preset >= 3000) S.mark_preset = 2125;
   S.click_tune = ini_get_i(L"click_tune", 1) != 0;
   S.div_mode = ini_get_i(L"div_mode", 0);
-  if (S.div_mode < 0 || S.div_mode > 6) S.div_mode = 0;
+  if (S.div_mode < 0 || S.div_mode > 7) S.div_mode = 0;
   S.div_phase = ini_get_d(L"div_phase", 0.0);
   S.div_ratio = ini_get_d(L"div_ratio", 0.0);
   S.div_null_hz = ini_get_d(L"div_null_hz", 1500.0);
@@ -414,7 +414,7 @@ static double capture_hz(void) { return S.afc ? 60.0 : 20.0; }
 /* STEREO RX: the combiner, built with the chain, fed in on_audio (g_lock) */
 #ifdef IONOTTY_DIV
 static Div *g_div;
-static const DivMode g_div_modes[7] = { DIV_AUTO, DIV_MRC, DIV_NULL, DIV_MANUAL, DIV_SUM, DIV_L, DIV_R };
+static const DivMode g_div_modes[8] = { DIV_AUTO, DIV_MRC, DIV_NULL, DIV_MANUAL, DIV_SUM, DIV_L, DIV_R, DIV_OTHER };
 static void div_apply_locked(void) {
   if (!g_div) g_div = div_new(AUDIO_FS);
   if (!g_div) return;
@@ -1084,7 +1084,7 @@ enum {
   ID_PANEHAM = 280,
   ID_PAUSE = 290,                     /* + pane: pause / play the text */
   /* menu (0.5.2) */
-  ID_M_EXIT = 300, ID_M_WF, ID_M_SETTINGS, ID_M_SCPDL, ID_M_ABOUT, ID_M_CLEAR, ID_M_AGC, ID_M_DEEP, ID_M_DEEPLOW, ID_M_DECA, ID_M_DECB, ID_M_TXBAR, ID_M_CTLBAR, ID_M_SPEC, ID_M_DB, ID_M_TOP, ID_M_DARK, ID_M_RESETSZ, ID_M_CLICKTUNE, ID_M_DIV, ID_M_DIVNULL, ID_M_DIVAUTO,
+  ID_M_EXIT = 300, ID_M_WF, ID_M_SETTINGS, ID_M_SCPDL, ID_M_ABOUT, ID_M_CLEAR, ID_M_AGC, ID_M_DEEP, ID_M_DEEPLOW, ID_M_DECA, ID_M_DECB, ID_M_TXBAR, ID_M_CTLBAR, ID_M_SPEC, ID_M_DB, ID_M_TOP, ID_M_DARK, ID_M_RESETSZ, ID_M_CLICKTUNE, ID_M_DIV, ID_M_DIVNULL, ID_M_DIVAUTO, ID_M_DIVOTHER,
   ID_M_SPAN0 = 320,                   /* + index into g_spans */
 };
 static const int g_spans[] = { 0, 250, 350, 400, 500, 600, 700, 1000 };
@@ -3157,9 +3157,10 @@ static void div_show(void) {
   y += 30;
   div_ctl(L"STATIC", L"Mode:", SS_LEFT, 0, LX, y + 3, 100, 20);
   HWND cb = div_ctl(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL, ID_DIV_MODE, CX, y, 200, 200);
-  static const wchar_t *mn[7] = { L"Auto (recommended)", L"MRC (never a null)", L"Null a signal", L"Manual",
-                                  L"A + B (sum)", L"Antenna A only", L"Antenna B only" };
-  for (int i = 0; i < 7; i++) SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)mn[i]);
+  static const wchar_t *mn[8] = { L"Auto (recommended)", L"MRC (never a null)", L"Null a signal", L"Manual",
+                                  L"A + B (sum)", L"Antenna A only", L"Antenna B only",
+                                  L"Null the stronger station on the pair" };
+  for (int i = 0; i < 8; i++) SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)mn[i]);
   y += 32;
   div_ctl(L"STATIC", L"Manual phase:", SS_LEFT, 0, LX, y + 3, 100, 20);
   HWND tp = div_ctl(TRACKBAR_CLASSW, L"", TBS_HORZ | TBS_NOTICKS | WS_TABSTOP, ID_DIV_PH, CX - 4, y, 150, 26);
@@ -4240,6 +4241,8 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     wchar_t b[96];
     swprintf(b, 96, L"Stereo RX: null the signal at %.0f Hz", f);
     AppendMenuW(pm, MF_STRING, ID_M_DIVNULL, b);
+    AppendMenuW(pm, MF_STRING | (S.div_mode == 7 && S.source == 3 ? MF_CHECKED : 0), ID_M_DIVOTHER,
+                L"Stereo RX: null the stronger station on the pair");
     AppendMenuW(pm, MF_STRING | (S.div_mode == 0 && S.source == 3 ? MF_CHECKED : 0), ID_M_DIVAUTO, L"Stereo RX: Auto");
     AppendMenuW(pm, MF_SEPARATOR, 0, NULL);
     AppendMenuW(pm, MF_STRING, ID_M_DIV, L"Stereo RX window\x2026");
@@ -4247,9 +4250,9 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     ClientToScreen(h, &sp);
     const int cmd = TrackPopupMenu(pm, TPM_RETURNCMD | TPM_RIGHTBUTTON, sp.x, sp.y, 0, h, NULL);
     DestroyMenu(pm);
-    if (cmd == ID_M_DIVNULL || cmd == ID_M_DIVAUTO) {
+    if (cmd == ID_M_DIVNULL || cmd == ID_M_DIVAUTO || cmd == ID_M_DIVOTHER) {
       if (cmd == ID_M_DIVNULL) { S.div_null_hz = floor(f + 0.5); S.div_mode = 2; }
-      else S.div_mode = 0;
+      else S.div_mode = cmd == ID_M_DIVOTHER ? 7 : 0;
       S.source = 3;
       div_apply();
       ui_sync();

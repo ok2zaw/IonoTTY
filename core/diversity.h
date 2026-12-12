@@ -24,7 +24,10 @@ typedef enum {
   DIV_MANUAL,    /* R turned by phase and scaled by ratio against L        */
   DIV_MRC,       /* maximal-ratio combining, never a null                  */
   DIV_AUTO,      /* MRC; a null once the noise is one coherent source      */
-  DIV_NULL       /* null the signal at div_set_null()'s frequency          */
+  DIV_NULL,      /* null the signal at div_set_null()'s frequency          */
+  DIV_OTHER      /* null the strongest station ON the pair (a stronger one
+                    on our frequency from another direction): what is left
+                    is the weaker one — Linrad's "O", the orthogonal weight */
 } DivMode;
 
 typedef struct {

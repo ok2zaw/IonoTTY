@@ -1,7 +1,7 @@
 /* decode_wav.c — run the IonoTTY decoder over a WAV file (offline, as fast
  * as the CPU allows). usage: decode_wav file.wav [mark] [space] [baud] [afc]
  * Text goes to stdout. 16-bit PCM, mono or stereo (left used).
- * STEREO RX: IONOTTY_DIV=L|R|SUM|MRC|AUTO|NULL:<Hz>[:<bw>]|MAN:<deg>:<dB>
+ * STEREO RX: IONOTTY_DIV=L|R|SUM|MRC|AUTO|OTHER|NULL:<Hz>[:<bw>]|MAN:<deg>:<dB>
  * combines a stereo file's two antennas first (core/diversity.c);
  * IONOTTY_DIV_TC=<s>, IONOTTY_DIV_STATS=1 (stats to stderr).
  * GPL-3.0-or-later. */
@@ -49,6 +49,7 @@ static void div_from_env(double rate, double mark, double space, double baud) {
   else if (!strcmp(m, "SUM")) md = DIV_SUM;
   else if (!strcmp(m, "MRC")) md = DIV_MRC;
   else if (!strcmp(m, "AUTO")) md = DIV_AUTO;
+  else if (!strcmp(m, "OTHER")) md = DIV_OTHER;
   else if (!strncmp(m, "NULL:", 5)) {
     md = DIV_NULL;
     const char *b = strchr(m + 5, ':');
