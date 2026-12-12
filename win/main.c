@@ -3187,6 +3187,9 @@ static RttyTx *g_rtx;
 static Afsk  *g_afsk;
 static int    g_afsk_rate, g_afsk_started, g_tx_end, g_tx_done_posted;
 static volatile LONG g_tci_tx;      /* TCI thread may render               */
+/* TX timing log (TCI): where the time of a transmission goes */
+static DWORD  g_txt_ptt, g_txt_first, g_txt_char1, g_txt_charN;
+static unsigned g_txt_chrono, g_txt_frames, g_txt_chars, g_txt_len, g_txt_rate;
 static wchar_t g_txmsg[160];
 
 static const COLORREF TX_COLOR = RGB(150, 60, 0);
@@ -3256,10 +3259,25 @@ static void tci_txfill(void *user, float *lr, int n, int rate) {
       g_afsk_rate = rate;
       g_afsk_started = 0;
     }
-    if (!g_afsk_started) { afsk_start(g_afsk); g_afsk_started = 1; }
+    if (!g_afsk_started) {
+      afsk_start(g_afsk); g_afsk_started = 1;
+      g_txt_first = GetTickCount(); g_txt_chrono = g_txt_frames = 0; g_txt_len = (unsigned)n; g_txt_rate = (unsigned)rate;
+      tci_log("TX: 1. TX chrono %u ms po PTT (%d Hz, %d vzorku/kanal)", (unsigned)(g_txt_first - g_txt_ptt), rate, n);
+    }
     const int on = afsk_render(g_afsk, g_rtx, g_tx_end, mono, n, echo, &ne, (int)sizeof echo);
     for (int i = 0; i < n; i++) lr[2 * i] = lr[2 * i + 1] = mono[i];
-    if (!on && !g_tx_done_posted) { g_tx_done_posted = 1; g_tci_tx = 0; PostMessageW(g_hwnd, WM_TXUP, 1, 0); }
+    g_txt_chrono++; g_txt_frames += (unsigned)n;
+    if (ne) { if (!g_txt_char1) g_txt_char1 = GetTickCount(); g_txt_charN = GetTickCount(); g_txt_chars += (unsigned)ne; }
+    if (!on && !g_tx_done_posted) {
+      g_tx_done_posted = 1; g_tci_tx = 0;
+      const DWORD now = GetTickCount();
+      const double wall = (now - g_txt_first) / 1000.0, aud = rate > 0 ? (double)g_txt_frames / rate : 0;
+      tci_log("TX: konec AFSK %.2f s po PTT; %u chrono za %.2f s = %.2f s zvuku (pomer %.2f), %u znaku textu "
+              "(1. za %.2f s, posledni za %.2f s po PTT)",
+              (now - g_txt_ptt) / 1000.0, g_txt_chrono, wall, aud, aud > 0 ? wall / aud : 0, g_txt_chars,
+              g_txt_char1 ? (g_txt_char1 - g_txt_ptt) / 1000.0 : -1.0, g_txt_charN ? (g_txt_charN - g_txt_ptt) / 1000.0 : -1.0);
+      PostMessageW(g_hwnd, WM_TXUP, 1, 0);
+    }
   }
   LeaveCriticalSection(&g_txlock);
   for (int i = 0; i < ne; i++) PostMessageW(g_hwnd, WM_TXUP, 2, (unsigned char)echo[i]);
@@ -3318,6 +3336,7 @@ static void tx_begin(void) {
     g_tx_end = 0;
     g_tx_done_posted = 0;
     g_afsk_started = 0;
+    g_txt_ptt = GetTickCount(); g_txt_char1 = g_txt_charN = 0; g_txt_chars = 0;
     if (g_afsk) { afsk_free(g_afsk); g_afsk = NULL; }  /* tones and speed as now */
     g_tci_tx = 1;
     LeaveCriticalSection(&g_txlock);
@@ -3404,6 +3423,8 @@ static void tx_send_text(void) {      /* the Send button */
   tx_end();
 }
 
+static int   g_hc_n;                  /* host chars since its last RXM_PTT */
+static DWORD g_hc_first, g_hc_last;
 static void handle_remote(WPARAM w, LPARAM l) {
   int di;
   switch (w) {
@@ -3424,7 +3445,15 @@ static void handle_remote(WPARAM w, LPARAM l) {
     shm_close();
     DestroyWindow(g_hwnd);
     break;
-  case RXM_PTT:
+  case RXM_PTT: {
+    /* TX timing log: what the host sent since its last PTT command */
+    static DWORD last;
+    const DWORD now = GetTickCount();
+    if (g_hc_n) tci_log("host: %d znaku textu (1. za %u ms, posledni za %u ms po predchozim PTT)",
+                        g_hc_n, (unsigned)(g_hc_first - last), (unsigned)(g_hc_last - last));
+    tci_log("host: RXM_PTT %ld (%u ms od predchoziho PTT)", (long)l, last ? (unsigned)(now - last) : 0u);
+    last = now; g_hc_n = 0;
+  }
     if (S.tx_out == 0) {       /* receive only: pause, acknowledge */
       switch (l) {
       case 0: case 1: case 5:
@@ -3444,6 +3473,8 @@ static void handle_remote(WPARAM w, LPARAM l) {
     }
     break;
   case RXM_CHAR:
+    if (!g_hc_n++) g_hc_first = GetTickCount();
+    g_hc_last = GetTickCount();
     if (S.tx_out != 0 && l != '#') tx_char((int)(l & 0xFF));   /* MMTTY skips '#' too */
     break;
   case RXM_WINPOS:

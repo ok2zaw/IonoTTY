@@ -39,6 +39,7 @@ void tci_log(const char *fmt, ...) {
   va_start(ap, fmt);
   vsnprintf(b + n, sizeof b - n, fmt, ap);
   va_end(ap);
+  OutputDebugStringA(b);
   EnterCriticalSection(&g_lk);
   const int i = (g_lhead + g_lcount) % LOG_LINES;
   if (g_lcount == LOG_LINES) { free(g_log[g_lhead]); g_lhead = (g_lhead + 1) % LOG_LINES; }
@@ -177,6 +178,7 @@ static int ws_send(Tci *t, int op, const void *data, size_t n) {
 
 int tci_cmd(Tci *t, const char *cmd) {
   if (!t || !t->up) return 0;
+  tci_log("> %s", cmd);
   return ws_send(t, 1, cmd, strlen(cmd));
 }
 int tci_up(const Tci *t) { return t && t->up; }
