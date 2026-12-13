@@ -13,6 +13,8 @@ Další jazyky: [English](GUIDE.md) · [Deutsch](ANLEITUNG.md)
 - **RF kmitočty** pod zvukovou stupnicí (View → RF frequencies under the
   audio scale), VFO a mód čte z TCI.
 - Číslo verze je v horní liště okna.
+- Barvení písmen podle jistoty jde vypnout (View → Colour letters by
+  confidence).
 
 **Novinky ve verzi 0.11.0** (podrobně v kapitolách 3 a 4):
 
@@ -144,6 +146,9 @@ viz kapitola 8).
 - **RF frequencies under the audio scale (TCI)**: pod zvukové Hz přidá
   zelený řádek se skutečným kmitočtem v kHz (VFO − tón v LSB/DIGL, VFO + tón
   v USB/DIGU). VFO a mód čte z TCI; bez TCI se řádek neukáže.
+- **Colour letters by confidence**: barvení přijatých písmen podle jistoty
+  (černá jisté, oranžová, červená, šedá odhad). Vypnuto je všechno černé
+  (v tmavém režimu světlé); platí pro nově přijatý text.
 - **Clear text**: smaže všechna okna.
 - **Always on top**: okno IonoTTY zůstane vždy nahoře, nepřekryje ho jiné
   okno (stejné jako v Settings).

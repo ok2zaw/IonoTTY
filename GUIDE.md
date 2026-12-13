@@ -14,6 +14,8 @@ Other languages: [Čeština](NAVOD.md) · [Deutsch](ANLEITUNG.md)
 - **RF frequencies** under the audio scale (View → RF frequencies under the
   audio scale), VFO and mode read over TCI.
 - The version number is in the window's title bar.
+- Colouring letters by confidence can be turned off (View → Colour
+  letters by confidence).
 
 **New in 0.11.0** (details in chapters 3 and 4):
 
@@ -155,6 +157,9 @@ brown in pane A.
   the real frequency in kHz under the audio Hz (VFO − tone in LSB/DIGL,
   VFO + tone in USB/DIGU). VFO and mode come from TCI; without TCI the row
   is not shown.
+- **Colour letters by confidence**: received letters coloured by how sure
+  the decoder is (black sure, amber, red, grey a guess). Off, all text is
+  black (light in dark mode); applies to newly received text.
 - **Clear text**: clears all panes.
 - **Always on top**: the IonoTTY window stays on top of all other windows
   (same as in Settings).

@@ -126,6 +126,7 @@ typedef struct {
   double  div_tc;                /* averaging, seconds                     */
   int     spec_dir;              /* spectrum direction: 0 auto (TCI mode), 1 normal, 2 mirrored (LSB) */
   int     rf_scale;              /* RF kHz under the audio Hz (VFO from TCI) */
+  int     conf_col;              /* received letters coloured by confidence */
 } Settings;
 
 static Settings S = {
@@ -271,6 +272,7 @@ static void settings_load(void) {
   if (S.source < 0 || S.source > 3) S.source = 0;
   S.spec_dir = ini_get_i(L"spectrum_dir", 0);
   S.rf_scale = ini_get_i(L"rf_scale", 0) != 0;
+  S.conf_col = ini_get_i(L"confidence_colours", 1) != 0;
   if (S.spec_dir < 0 || S.spec_dir > 2) S.spec_dir = 0;
   S.spec_h[0] = ini_get_i(L"spectrum_h", 0);
   S.spec_h[1] = ini_get_i(L"spectrum_wf_h", 0);
@@ -352,6 +354,7 @@ static void settings_save(void) {
   ini_set_d(L"div_tc", S.div_tc);
   ini_set_i(L"spectrum_dir", S.spec_dir);
   ini_set_i(L"rf_scale", S.rf_scale);
+  ini_set_i(L"confidence_colours", S.conf_col);
   ini_set_i(L"spectrum_h", S.spec_h[0]);
   ini_set_i(L"spectrum_wf_h", S.spec_h[1]);
   {
@@ -1092,7 +1095,7 @@ enum {
   ID_PAUSE = 290,                     /* + pane: pause / play the text */
   /* menu (0.5.2) */
   ID_M_EXIT = 300, ID_M_WF, ID_M_SETTINGS, ID_M_SCPDL, ID_M_ABOUT, ID_M_CLEAR, ID_M_AGC, ID_M_DEEP, ID_M_DEEPLOW, ID_M_DECA, ID_M_DECB, ID_M_TXBAR, ID_M_CTLBAR, ID_M_SPEC, ID_M_DB, ID_M_TOP, ID_M_DARK, ID_M_RESETSZ, ID_M_CLICKTUNE,
-  ID_M_RFSCALE = 335,
+  ID_M_RFSCALE = 335, ID_M_CONFCOL = 336,
   ID_M_DIR0 = 330,                    /* + 0 auto, 1 normal, 2 mirrored */
   ID_M_DIV = 340, ID_M_DIVNULL, ID_M_DIVAUTO, ID_M_DIVOTHER,   /* STEREO RX (clear of ID_M_SPAN0..) */
   ID_M_SPAN0 = 320,                   /* + index into g_spans */
@@ -1610,6 +1613,7 @@ static void ui_sync(void) {
     CheckMenuItem(g_menu, ID_M_WF, S.wf ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(g_menu, ID_M_CLICKTUNE, S.click_tune ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(g_menu, ID_M_RFSCALE, S.rf_scale ? MF_CHECKED : MF_UNCHECKED);
+    CheckMenuItem(g_menu, ID_M_CONFCOL, S.conf_col ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuRadioItem(g_menu, ID_M_DIR0, ID_M_DIR0 + 2, ID_M_DIR0 + S.spec_dir, MF_BYCOMMAND);
     CheckMenuItem(g_menu, ID_M_AGC, S.agc ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(g_menu, ID_M_DEEP, S.deep_on ? MF_CHECKED : MF_UNCHECKED);
@@ -1672,6 +1676,7 @@ typedef struct {
 static Pane g_pane[NPANE];
 
 static COLORREF conf_color(int conf) {
+  if (!S.conf_col) return RGB(0, 0, 0);           /* View: colours off  */
   if (conf >= 150) return RGB(0, 0, 0);          /* sure            */
   if (conf >= 70)  return RGB(190, 120, 0);      /* fair: amber     */
   if (conf >= 25)  return RGB(210, 40, 30);      /* weak: red       */
@@ -3279,6 +3284,7 @@ static void menu_create(void) {
   AppendMenuW(v, MF_STRING, ID_M_CLICKTUNE, L"Click in spectrum t&unes");
   AppendMenuW(v, MF_STRING, ID_M_RFSCALE, L"RF &frequencies under the audio scale (TCI)");
   AppendMenuW(v, MF_SEPARATOR, 0, NULL);
+  AppendMenuW(v, MF_STRING, ID_M_CONFCOL, L"C&olour letters by confidence");
   AppendMenuW(v, MF_STRING, ID_M_CLEAR, L"&Clear text");
   AppendMenuW(v, MF_SEPARATOR, 0, NULL);
   AppendMenuW(v, MF_STRING, ID_M_TOP, L"Always on to&p");
@@ -4502,6 +4508,10 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       const int was = spec_mirrored();
       S.spec_dir = id - ID_M_DIR0;
       if (spec_mirrored() != was) spec_dir_changed();
+      ui_sync();
+      settings_save();
+    } else if (id == ID_M_CONFCOL) {
+      S.conf_col = !S.conf_col;
       ui_sync();
       settings_save();
     } else if (id == ID_M_RFSCALE) {
