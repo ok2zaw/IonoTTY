@@ -25,7 +25,11 @@ if(IONOTTY_DEEP)
   set(DR third_party/drtty)
   add_library(drtty_avx2 STATIC ${DR}/drtty_enc_avx2.c)
   target_include_directories(drtty_avx2 PRIVATE ${DR}/compat ${DR})
-  target_compile_options(drtty_avx2 PRIVATE -O2 -mavx2 -mfma -ffp-contract=off)
+  if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|amd64|i.86")
+    target_compile_options(drtty_avx2 PRIVATE -O2 -mavx2 -mfma -ffp-contract=off)
+  else()
+    target_compile_options(drtty_avx2 PRIVATE -O2 -ffp-contract=off)  # a stub off x86
+  endif()
   add_library(drtty STATIC ${DR}/drtty_front.c ${DR}/drtty_kernel.c ${DR}/drtty_merge.c
               ${DR}/drtty_enc_generic.c ${DR}/drtty_enc_sse.c ${DR}/glue.c core/deep.c)
   target_include_directories(drtty PUBLIC ${DR}/compat ${DR} core)

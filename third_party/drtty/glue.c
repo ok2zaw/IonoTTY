@@ -147,18 +147,25 @@ gchar *g_compute_checksum_for_data(GChecksumType t, const guint8 *data, gsize le
 /* ---- the weights, built in (the blob beside this file) ---- */
 #define STR2(x) #x
 #define STR(x) STR2(x)
-__asm__(
-#ifdef _WIN32
-  ".section .rdata,\"dr\"\n"
+#ifdef __APPLE__
+/* Mach-O: its own section syntax, and C symbols carry a leading '_' */
+#define DRTTY_SYM(x) "_" #x
+#define DRTTY_RODATA ".const_data\n"
+#elif defined(_WIN32)
+#define DRTTY_SYM(x) #x
+#define DRTTY_RODATA ".section .rdata,\"dr\"\n"
 #else
-  ".section .rodata\n"
+#define DRTTY_SYM(x) #x
+#define DRTTY_RODATA ".section .rodata\n"
 #endif
+__asm__(
+  DRTTY_RODATA
   ".balign 64\n"
-  ".globl drtty_blob\n"
-  "drtty_blob:\n"
+  ".globl " DRTTY_SYM(drtty_blob) "\n"
+  DRTTY_SYM(drtty_blob) ":\n"
   ".incbin \"" STR(DRTTY_BLOB_PATH) "\"\n"
-  ".globl drtty_blob_end\n"
-  "drtty_blob_end:\n"
+  ".globl " DRTTY_SYM(drtty_blob_end) "\n"
+  DRTTY_SYM(drtty_blob_end) ":\n"
   ".byte 0\n"
   ".text\n");
 extern const guint8 drtty_blob[], drtty_blob_end[];
@@ -191,9 +198,12 @@ gboolean skim_dcw4_isa_from_name(const char *name, SkimDcw4Isa *isa) {
 }
 guint skim_dcw4_isas_available(SkimDcw4Isa out[3]) {
   guint n = 0;
+#if defined(__x86_64__) || defined(__i386__)
   __builtin_cpu_init();
   if (__builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma")) out[n++] = SKIM_DCW4_ISA_AVX2;
   out[n++] = SKIM_DCW4_ISA_SSE;
+#endif
+  /* elsewhere (arm64: Apple M, Raspberry Pi) the portable encoder only */
   out[n++] = SKIM_DCW4_ISA_GENERIC;
   return n;
 }
