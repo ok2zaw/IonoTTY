@@ -1,11 +1,19 @@
 # IonoTTY by OK2ZAW: Anleitung
 
-Programmversion 0.11.0. Die Anleitung beschreibt, was IonoTTY kann und wie
+Programmversion 0.12.0. Die Anleitung beschreibt, was IonoTTY kann und wie
 man es mit Logger und Funkgerät verbindet. Am Ende zeigt sie, wie die
 Kommunikation mit den DXLog-Fenstern und mit der EasyFSK/TinyFSK-Box
 aussieht.
 
 Andere Sprachen: [Čeština](NAVOD.md) · [English](GUIDE.md)
+
+**Neu in 0.12.0** (Einzelheiten im Kapitel zum Menü View):
+
+- **Spektrum in LSB / DIGL** wird wie das Panorama des Funkgeräts gedreht
+  (View → Spectrum direction; Auto nach dem TCI-Modus oder von Hand).
+- **HF-Frequenzen** unter der Audioskala (View → RF frequencies under the
+  audio scale), VFO und Modus über TCI.
+- Die Versionsnummer steht in der Titelleiste des Fensters.
 
 **Neu in 0.11.0** (Einzelheiten in Kapitel 3 und 4):
 
@@ -145,6 +153,17 @@ es an das DXLog-Fenster (`CALL|…`, siehe Kapitel 8).
 - **Click in spectrum tunes**: ein Klick ins Spektrum ändert die Frequenz.
   Ausgeschaltet zeigt das Spektrum nur an und lässt sich nicht versehentlich
   verstimmen (seit 0.11.0).
+- **Spectrum direction**: in LSB / DIGL ist der Ton des Funkgeräts
+  gegenüber HF gespiegelt (höher im Band = tieferer Ton). **Auto**
+  (Standard) dreht Spektrum und Wasserfall, wenn TCI LSB oder DIGL meldet,
+  so dass sie wie das Panorama des Funkgeräts aussehen; oben rechts steht
+  dann „LSB mirrored“. Mit Soundkarte ohne TCI **Mirrored** von Hand wählen;
+  **Normal** ist 0–3 kHz von links nach rechts. Die Skala bleibt in Audio-Hz;
+  das Dekodieren ändert sich nicht.
+- **RF frequencies under the audio scale (TCI)**: fügt unter den Audio-Hz
+  eine grüne Zeile mit der echten Frequenz in kHz hinzu (VFO − Ton in
+  LSB/DIGL, VFO + Ton in USB/DIGU). VFO und Modus kommen über TCI; ohne TCI
+  bleibt die Zeile weg.
 - **Clear text**: löscht alle Fenster.
 - **Always on top**: das IonoTTY-Fenster bleibt immer im Vordergrund
   (wie in Settings).

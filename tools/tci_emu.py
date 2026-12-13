@@ -26,7 +26,9 @@ def send(op, data):
 import os
 FMT = 0 if os.environ.get("TCI_EMU_FMT") == "int16" else 3        # TCI: 0 int16 … 3 float32
 def hdr(rate, length, typ, fmt=3): return struct.pack("<16I", 0, rate, fmt, 0, 0, length, typ, 2, *([0] * 8))
-send(1, b"protocol:ExpertSDR3,1.9;device:SunSDR2PRO;trx_count:2;modulation:0,digu;ready;")
+MOD = os.environ.get("TCI_EMU_MOD", "digu").encode()   # e.g. digl to test the mirrored spectrum
+VFO = os.environ.get("TCI_EMU_VFO", "14085000").encode()
+send(1, b"protocol:ExpertSDR3,1.9;device:SunSDR2PRO;trx_count:2;vfo:0,0," + VFO + b";modulation:0," + MOD + b";ready;")
 state = {"audio": False, "tx": False, "stop": False}
 tx = []
 def streamer():

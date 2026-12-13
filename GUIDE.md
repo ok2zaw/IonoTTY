@@ -1,11 +1,19 @@
 # IonoTTY by OK2ZAW: user guide
 
-Program version 0.11.0. This guide describes what IonoTTY can do and how to
+Program version 0.12.0. This guide describes what IonoTTY can do and how to
 connect it to a logger and a radio. At the end it shows what the
 communication with the DXLog windows and with the EasyFSK/TinyFSK box looks
 like.
 
 Other languages: [Čeština](NAVOD.md) · [Deutsch](ANLEITUNG.md)
+
+**New in 0.12.0** (details in the View menu chapter):
+
+- **Spectrum in LSB / DIGL** turns round like the radio's panorama (View →
+  Spectrum direction; Auto from the TCI mode, or by hand).
+- **RF frequencies** under the audio scale (View → RF frequencies under the
+  audio scale), VFO and mode read over TCI.
+- The version number is in the window's title bar.
 
 **New in 0.11.0** (details in chapters 3 and 4):
 
@@ -137,6 +145,16 @@ brown in pane A.
 - **Click in spectrum tunes**: a click in the spectrum changes the
   frequency. Off, the spectrum only shows and cannot be retuned by mistake
   (since 0.11.0).
+- **Spectrum direction**: in LSB / DIGL the radio's audio is mirrored
+  against RF (higher on the band = lower tone). **Auto** (default) flips
+  the spectrum and waterfall when TCI reports LSB or DIGL, so they look like
+  the radio's panorama; "LSB mirrored" then shows top right. With a sound
+  card and no TCI pick **Mirrored** by hand; **Normal** is plain 0–3 kHz
+  left to right. The scale stays in audio Hz; decoding is not affected.
+- **RF frequencies under the audio scale (TCI)**: adds a green row with
+  the real frequency in kHz under the audio Hz (VFO − tone in LSB/DIGL,
+  VFO + tone in USB/DIGU). VFO and mode come from TCI; without TCI the row
+  is not shown.
 - **Clear text**: clears all panes.
 - **Always on top**: the IonoTTY window stays on top of all other windows
   (same as in Settings).

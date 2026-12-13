@@ -60,8 +60,8 @@
 #include "mmtty_proto.h"
 
 #define APP_NAME    L"IonoTTY by OK2ZAW"
-#define APP_VERSION "0.11.0"
-#define APP_VERSION_W L"0.11.0"
+#define APP_VERSION "0.12.0"
+#define APP_VERSION_W L"0.12.0"
 #define VERID       "Ver1.70"        /* what hosts read from verMMTTY      */
 #define AUDIO_FS    11025.0
 #define TICK_MS     100
@@ -124,6 +124,8 @@ typedef struct {
   double  div_phase, div_ratio;  /* Manual: B against A, degrees and dB    */
   double  div_null_hz, div_null_bw;
   double  div_tc;                /* averaging, seconds                     */
+  int     spec_dir;              /* spectrum direction: 0 auto (TCI mode), 1 normal, 2 mirrored (LSB) */
+  int     rf_scale;              /* RF kHz under the audio Hz (VFO from TCI) */
 } Settings;
 
 static Settings S = {
@@ -267,6 +269,9 @@ static void settings_load(void) {
   S.div_tc = ini_get_d(L"div_tc", 1.0);
   if (S.div_tc < 0.2 || S.div_tc > 10) S.div_tc = 1.0;
   if (S.source < 0 || S.source > 3) S.source = 0;
+  S.spec_dir = ini_get_i(L"spectrum_dir", 0);
+  S.rf_scale = ini_get_i(L"rf_scale", 0) != 0;
+  if (S.spec_dir < 0 || S.spec_dir > 2) S.spec_dir = 0;
   S.spec_h[0] = ini_get_i(L"spectrum_h", 0);
   S.spec_h[1] = ini_get_i(L"spectrum_wf_h", 0);
   {
@@ -345,6 +350,8 @@ static void settings_save(void) {
   ini_set_d(L"div_null_hz", S.div_null_hz);
   ini_set_d(L"div_null_bw", S.div_null_bw);
   ini_set_d(L"div_tc", S.div_tc);
+  ini_set_i(L"spectrum_dir", S.spec_dir);
+  ini_set_i(L"rf_scale", S.rf_scale);
   ini_set_i(L"spectrum_h", S.spec_h[0]);
   ini_set_i(L"spectrum_wf_h", S.spec_h[1]);
   {
@@ -1084,7 +1091,10 @@ enum {
   ID_PANEHAM = 280,
   ID_PAUSE = 290,                     /* + pane: pause / play the text */
   /* menu (0.5.2) */
-  ID_M_EXIT = 300, ID_M_WF, ID_M_SETTINGS, ID_M_SCPDL, ID_M_ABOUT, ID_M_CLEAR, ID_M_AGC, ID_M_DEEP, ID_M_DEEPLOW, ID_M_DECA, ID_M_DECB, ID_M_TXBAR, ID_M_CTLBAR, ID_M_SPEC, ID_M_DB, ID_M_TOP, ID_M_DARK, ID_M_RESETSZ, ID_M_CLICKTUNE, ID_M_DIV, ID_M_DIVNULL, ID_M_DIVAUTO, ID_M_DIVOTHER,
+  ID_M_EXIT = 300, ID_M_WF, ID_M_SETTINGS, ID_M_SCPDL, ID_M_ABOUT, ID_M_CLEAR, ID_M_AGC, ID_M_DEEP, ID_M_DEEPLOW, ID_M_DECA, ID_M_DECB, ID_M_TXBAR, ID_M_CTLBAR, ID_M_SPEC, ID_M_DB, ID_M_TOP, ID_M_DARK, ID_M_RESETSZ, ID_M_CLICKTUNE,
+  ID_M_RFSCALE = 335,
+  ID_M_DIR0 = 330,                    /* + 0 auto, 1 normal, 2 mirrored */
+  ID_M_DIV = 340, ID_M_DIVNULL, ID_M_DIVAUTO, ID_M_DIVOTHER,   /* STEREO RX (clear of ID_M_SPAN0..) */
   ID_M_SPAN0 = 320,                   /* + index into g_spans */
 };
 static const int g_spans[] = { 0, 250, 350, 400, 500, 600, 700, 1000 };
@@ -1599,6 +1609,8 @@ static void ui_sync(void) {
   if (g_menu) {
     CheckMenuItem(g_menu, ID_M_WF, S.wf ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(g_menu, ID_M_CLICKTUNE, S.click_tune ? MF_CHECKED : MF_UNCHECKED);
+    CheckMenuItem(g_menu, ID_M_RFSCALE, S.rf_scale ? MF_CHECKED : MF_UNCHECKED);
+    CheckMenuRadioItem(g_menu, ID_M_DIR0, ID_M_DIR0 + 2, ID_M_DIR0 + S.spec_dir, MF_BYCOMMAND);
     CheckMenuItem(g_menu, ID_M_AGC, S.agc ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(g_menu, ID_M_DEEP, S.deep_on ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(g_menu, ID_M_DEEPLOW, S.deep_mode ? MF_CHECKED : MF_UNCHECKED);
@@ -1774,8 +1786,25 @@ static double view_f0(void) {
   return f < 0 ? 0 : f;
 }
 static double view_bw(void) { return S.span ? (double)S.span : SPEC_MAXHZ; }
-static double x2hz(double x, int w) { return view_f0() + x / w * view_bw(); }
-static int hz2x(double f, int w) { return (int)((f - view_f0()) / view_bw() * w); }
+/* In LSB (and DIGL) the radio's audio is mirrored against RF: a signal
+ * higher on the band comes out as a lower audio tone. Mirrored, the
+ * spectrum and waterfall run like the radio's panorama, high audio on the
+ * left. Auto follows the mode TCI reports; with a sound card set it by hand. */
+static int g_tci_lsb;            /* TCI says TRX 0 is in LSB / DIGL */
+static long long g_tci_vfo;      /* TRX 0 VFO A from TCI, Hz; 0 = not known */
+/* the RF scale row: on, and the VFO known */
+static int rf_row(void) { return S.rf_scale && g_tci_vfo > 0; }
+/* the RF frequency of an audio tone: VFO − tone in LSB, VFO + tone in USB */
+static double rf_of(double hz) { return (double)g_tci_vfo + (g_tci_lsb ? -hz : hz); }
+static int spec_mirrored(void) { return S.spec_dir == 2 || (S.spec_dir == 0 && g_tci_lsb); }
+static double x2hz(double x, int w) {
+  const double u = spec_mirrored() ? 1.0 - x / w : x / w;
+  return view_f0() + u * view_bw();
+}
+static int hz2x(double f, int w) {
+  const int x = (int)((f - view_f0()) / view_bw() * w);
+  return spec_mirrored() ? w - x : x;
+}
 #define SPEC_DB    2.5        /* spectrum units per dB (spectrum.c)      */
 
 /* Noise floor (20th percentile of the band), tracked slowly so the
@@ -1933,7 +1962,13 @@ static void freq_labels(HDC mem, int w, int h, int boxed) {
     swprintf(b, 16, L"%d", f);
     if (boxed) { SetBkMode(mem, OPAQUE); SetBkColor(mem, RGB(0, 0, 0)); }
     else SetBkMode(mem, TRANSPARENT);
-    TextOutW(mem, x + 2, h - 15, b, (int)wcslen(b));
+    TextOutW(mem, x + 2, h - (rf_row() ? 29 : 15), b, (int)wcslen(b));
+    if (rf_row()) {
+      SetTextColor(mem, RGB(120, 200, 150));
+      swprintf(b, 16, L"%.3f", rf_of(f) / 1000.0);
+      TextOutW(mem, x + 2, h - 15, b, (int)wcslen(b));
+      SetTextColor(mem, RGB(150, 160, 180));
+    }
   }
   SetBkMode(mem, TRANSPARENT);
 }
@@ -1964,7 +1999,7 @@ static void draw_spec(HDC mem, int w, int h, int small) {
     DeleteObject(nb);
   }
 #endif
-  const int top = 4, bot = h - 18;
+  const int top = 4, bot = h - (rf_row() ? 32 : 18);
   const double lo = spec_lo();
   HPEN grid = CreatePen(PS_SOLID, 1, RGB(40, 48, 62));
   SelectObject(mem, grid);
@@ -1987,7 +2022,7 @@ static void draw_spec(HDC mem, int w, int h, int small) {
   }
   {
     wchar_t t[32];
-    swprintf(t, 32, S.agc ? L"AGC %g dB/div" : L"%g dB/div", g_sc_div);
+    swprintf(t, 32, S.agc ? L"%lsAGC %g dB/div" : L"%ls%g dB/div", spec_mirrored() ? L"LSB mirrored · " : L"", g_sc_div);
     SIZE sz;
     GetTextExtentPoint32W(mem, t, (int)wcslen(t), &sz);
     TextOutW(mem, w - sz.cx - 4, 1, t, (int)wcslen(t));
@@ -2043,6 +2078,12 @@ static void draw_wf(HDC mem, HDC dc, int y0, int w, int h) {
   FillRect(mem, &a, tb);
   FillRect(mem, &b, tb);
   DeleteObject(tb);
+}
+
+/* the direction flipped: the waterfall's history is the other way round */
+static void spec_dir_changed(void) {
+  if (g_wf_px) memset(g_wf_px, 0, (size_t)g_wf_w * g_wf_h * 4);
+  if (g_hwnd) InvalidateRect(g_hwnd, &g_spec_rc, FALSE);
 }
 
 static void paint_spectrum(HDC dc) {
@@ -3223,12 +3264,20 @@ static void menu_create(void) {
   }
   AppendMenuW(v, MF_SEPARATOR, 0, NULL);
   AppendMenuW(v, MF_STRING, ID_M_AGC, L"Auto &AGC (spectrum scale)");
+  {
+    HMENU d = CreatePopupMenu();
+    AppendMenuW(d, MF_STRING, ID_M_DIR0 + 0, L"&Auto (LSB/DIGL from TCI = mirrored)");
+    AppendMenuW(d, MF_STRING, ID_M_DIR0 + 1, L"&Normal (USB, low tones left)");
+    AppendMenuW(d, MF_STRING, ID_M_DIR0 + 2, L"&Mirrored (LSB, like the radio's panorama)");
+    AppendMenuW(v, MF_POPUP, (UINT_PTR)d, L"Spectrum &direction");
+  }
   AppendMenuW(v, MF_SEPARATOR, 0, NULL);
   AppendMenuW(v, MF_STRING, ID_M_SPEC, L"S&pectrum");
   AppendMenuW(v, MF_STRING, ID_M_TXBAR, L"&TX bar");
   AppendMenuW(v, MF_STRING, ID_M_CTLBAR, L"C&ontrols bar");
   AppendMenuW(v, MF_STRING, ID_M_RESETSZ, L"&Reset pane sizes");
   AppendMenuW(v, MF_STRING, ID_M_CLICKTUNE, L"Click in spectrum t&unes");
+  AppendMenuW(v, MF_STRING, ID_M_RFSCALE, L"RF &frequencies under the audio scale (TCI)");
   AppendMenuW(v, MF_SEPARATOR, 0, NULL);
   AppendMenuW(v, MF_STRING, ID_M_CLEAR, L"&Clear text");
   AppendMenuW(v, MF_SEPARATOR, 0, NULL);
@@ -3462,7 +3511,7 @@ static void update_status(void) {
   if (!S.show_ctl) {                  /* no controls bar: the state in the title */
     static wchar_t last[300];
     wchar_t t[300];
-    swprintf(t, 300, L"IonoTTY by OK2ZAW \x2014 %ls", b);
+    swprintf(t, 300, L"IonoTTY by OK2ZAW \x2014 RTTY " APP_VERSION_W L" \x2014 %ls", b);
     if (wcscmp(t, last)) { wcscpy(last, t); SetWindowTextW(g_hwnd, t); }
     return;
   }
@@ -3616,8 +3665,11 @@ static void tx_status(void) {
   } else if (S.tx_out == 1 || S.rx_in == 1) {
     wchar_t sv[64];
     MultiByteToWideChar(CP_UTF8, 0, tci_server(g_tci), -1, sv, 64);
-    swprintf(b, 200, L"%ls · TCI %ls:%d %ls %ls", S.tx_out ? st : L"", S.tci_host, S.tci_port,
-             tci_up(g_tci) ? L"connected" : L"not connected", sv);
+    wchar_t md[16];
+    MultiByteToWideChar(CP_UTF8, 0, tci_mode(g_tci), -1, md, 16);
+    CharUpperW(md);
+    swprintf(b, 200, L"%ls · TCI %ls:%d %ls %ls %ls", S.tx_out ? st : L"", S.tci_host, S.tci_port,
+             tci_up(g_tci) ? L"connected" : L"not connected", sv, md);
   } else {
     swprintf(b, 200, L"receive only");
   }
@@ -3695,6 +3747,8 @@ static void tci_txfill(void *user, float *lr, int n, int rate) {
 static void backends_close(void) {
   if (g_fsk) { fsk_close(g_fsk); g_fsk = NULL; }
   if (g_tci) { tci_stop(g_tci); g_tci = NULL; }
+  g_tci_vfo = 0;
+  if (g_tci_lsb) { g_tci_lsb = 0; spec_dir_changed(); }
 }
 
 /* (Re)open what the settings ask for. */
@@ -4281,6 +4335,18 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     return 0;
   }
   case WM_TCI:
+    if (w == TCI_EV_VFO) {
+      g_tci_vfo = (long long)l;
+      if (S.rf_scale) InvalidateRect(h, &g_spec_rc, FALSE);
+      return 0;
+    }
+    if (w == TCI_EV_MODE) {
+      const int was = spec_mirrored();
+      g_tci_lsb = l != 0;
+      if (spec_mirrored() != was) spec_dir_changed();
+      tx_status();
+      return 0;
+    }
     if (w == TCI_EV_TRX && !l && g_txs != TXS_RX && S.tx_out == 1) tx_finish();  /* dropped at the radio */
     if (w == TCI_EV_DOWN && g_txs != TXS_RX && S.tx_out == 1) tx_finish();
     tx_status();
@@ -4432,6 +4498,17 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     } else if (id == ID_M_DIV) {
       div_show();
 #endif
+    } else if (id >= ID_M_DIR0 && id <= ID_M_DIR0 + 2) {
+      const int was = spec_mirrored();
+      S.spec_dir = id - ID_M_DIR0;
+      if (spec_mirrored() != was) spec_dir_changed();
+      ui_sync();
+      settings_save();
+    } else if (id == ID_M_RFSCALE) {
+      S.rf_scale = !S.rf_scale;
+      ui_sync();
+      settings_save();
+      InvalidateRect(h, &g_spec_rc, FALSE);
     } else if (id == ID_M_CLICKTUNE) {
       S.click_tune = !S.click_tune;
       ui_sync();
@@ -4706,7 +4783,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
   /* the audio context first: the window lists its devices */
   if (ma_context_init(NULL, 0, NULL, &g_ctx) == MA_SUCCESS) g_ctx_ok = 1;
 
-  HWND h = CreateWindowExW(0, L"IonoTTY", g_remote ? L"IonoTTY by OK2ZAW — RTTY (MMTTY mode)" : L"IonoTTY by OK2ZAW — RTTY",
+  HWND h = CreateWindowExW(0, L"IonoTTY", g_remote ? L"IonoTTY by OK2ZAW — RTTY " APP_VERSION_W L" (MMTTY mode)" : L"IonoTTY by OK2ZAW — RTTY " APP_VERSION_W,
                            WS_OVERLAPPEDWINDOW, S.win_x, S.win_y, S.win_w, S.win_h,
                            NULL, NULL, inst, NULL);
   if (!h) return 1;

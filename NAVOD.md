@@ -1,10 +1,18 @@
 # IonoTTY by OK2ZAW: návod
 
-Verze programu 0.11.0. Návod popisuje, co IonoTTY umí, jak ho zapojit
+Verze programu 0.12.0. Návod popisuje, co IonoTTY umí, jak ho zapojit
 s loggerem a rádiem, a na konci ukazuje, jak vypadá komunikace s okny
 DXLogu a s krabičkou EasyFSK/TinyFSK.
 
 Další jazyky: [English](GUIDE.md) · [Deutsch](ANLEITUNG.md)
+
+**Novinky ve verzi 0.12.0** (podrobně v kapitole o menu View):
+
+- **Spektrum v LSB / DIGL** se otáčí jako panoráma rádia (View → Spectrum
+  direction; Auto podle módu z TCI, nebo ručně).
+- **RF kmitočty** pod zvukovou stupnicí (View → RF frequencies under the
+  audio scale), VFO a mód čte z TCI.
+- Číslo verze je v horní liště okna.
 
 **Novinky ve verzi 0.11.0** (podrobně v kapitolách 3 a 4):
 
@@ -127,6 +135,15 @@ viz kapitola 8).
   automatické (od 0.11.0).
 - **Click in spectrum tunes**: kliknutí do spektra mění kmitočet. Vypnutím
   se spektrum jen zobrazuje a omylem ho nepřeladíte (od 0.11.0).
+- **Spectrum direction**: v LSB / DIGL je zvuk z rádia vůči RF zrcadlově
+  obrácený (vyšší kmitočet na pásmu = nižší tón). **Auto** (výchozí) podle
+  módu, který hlásí TCI, spektrum i vodopád otočí, takže vypadají jako
+  panoráma rádia; vpravo nahoře je pak „LSB mirrored“. Při zvukovce bez TCI
+  zvolte **Mirrored** ručně, **Normal** je klasické 0–3 kHz zleva doprava.
+  Kmitočty na stupnici zůstávají zvukové (Hz); dekódování se nemění.
+- **RF frequencies under the audio scale (TCI)**: pod zvukové Hz přidá
+  zelený řádek se skutečným kmitočtem v kHz (VFO − tón v LSB/DIGL, VFO + tón
+  v USB/DIGU). VFO a mód čte z TCI; bez TCI se řádek neukáže.
 - **Clear text**: smaže všechna okna.
 - **Always on top**: okno IonoTTY zůstane vždy nahoře, nepřekryje ho jiné
   okno (stejné jako v Settings).

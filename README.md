@@ -1,4 +1,4 @@
-# IonoTTY by OK2ZAW (0.11.0): RTTY for Windows with an MMTTY interface
+# IonoTTY by OK2ZAW (0.12.0): RTTY for Windows with an MMTTY interface
 
 IonoTTY takes audio from a sound card or over TCI, decodes RTTY and passes
 the text to a logger exactly like **MMTTY in remote mode**. A logger
@@ -382,6 +382,10 @@ shipped with the EXE).
 
 ## Changelog
 
+- **0.12.0:** the spectrum and waterfall turn round in LSB / DIGL like the
+  radio's panorama (View → Spectrum direction: Auto from the TCI mode,
+  Normal, Mirrored); optional RF kHz row under the audio scale (VFO and
+  mode over TCI); version number in the title bar.
 - **0.11.0:** Always on top and Dark mode (Settings and View menu); XY
   scope drawn like a phosphor screen (smooth antialiased trace that fades);
   draggable splitters for the spectrum's height and the decoder panes' sizes;

@@ -20,7 +20,9 @@ typedef void (*TciAudioFn)(void *user, const float *lr, int n, int rate);
 typedef void (*TciTxFn)(void *user, float *lr, int n, int rate);
 
 /* Events posted to hwnd as msg, wParam = TCI_EV_*. */
-enum { TCI_EV_UP = 1, TCI_EV_DOWN = 2, TCI_EV_TRX = 3 /* lParam = 1 TX, 0 RX */ };
+enum { TCI_EV_UP = 1, TCI_EV_DOWN = 2, TCI_EV_TRX = 3 /* lParam = 1 TX, 0 RX */,
+       TCI_EV_MODE = 4 /* lParam = 1 LSB/DIGL (audio mirrored against RF), 0 other */,
+       TCI_EV_VFO = 5  /* lParam = TRX 0 VFO A, Hz */ };
 
 /* Starts the network thread; it connects, and reconnects every 3 s. */
 Tci  *tci_start(const char *host, int port, int rx_audio, HWND hwnd, UINT msg,
@@ -31,6 +33,8 @@ int   tci_cmd(Tci *t, const char *cmd);
 int   tci_up(const Tci *t);
 /* "ExpertSDR3 1.9" once the server has said so */
 const char *tci_server(const Tci *t);
+/* TRX 0 modulation as the server reported it, lower case: "digl", "usb"… */
+const char *tci_mode(const Tci *t);
 
 /* Diagnostic log (0.7.1), shared by all instances, thread-safe.
  * tci_log_text returns malloc'd CRLF text (free it). */
