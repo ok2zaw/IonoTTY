@@ -145,6 +145,13 @@ es an das DXLog-Fenster (`CALL|…`, siehe Kapitel 8).
 - **Click in spectrum tunes**: ein Klick ins Spektrum ändert die Frequenz.
   Ausgeschaltet zeigt das Spektrum nur an und lässt sich nicht versehentlich
   verstimmen (seit 0.11.0).
+- **Spectrum direction**: in LSB / DIGL ist der Ton des Funkgeräts
+  gegenüber HF gespiegelt (höher im Band = tieferer Ton). **Auto**
+  (Standard) dreht Spektrum und Wasserfall, wenn TCI LSB oder DIGL meldet,
+  so dass sie wie das Panorama des Funkgeräts aussehen; oben rechts steht
+  dann „LSB mirrored“. Mit Soundkarte ohne TCI **Mirrored** von Hand wählen;
+  **Normal** ist 0–3 kHz von links nach rechts. Die Skala bleibt in Audio-Hz;
+  das Dekodieren ändert sich nicht.
 - **Clear text**: löscht alle Fenster.
 - **Always on top**: das IonoTTY-Fenster bleibt immer im Vordergrund
   (wie in Settings).

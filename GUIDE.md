@@ -137,6 +137,12 @@ brown in pane A.
 - **Click in spectrum tunes**: a click in the spectrum changes the
   frequency. Off, the spectrum only shows and cannot be retuned by mistake
   (since 0.11.0).
+- **Spectrum direction**: in LSB / DIGL the radio's audio is mirrored
+  against RF (higher on the band = lower tone). **Auto** (default) flips
+  the spectrum and waterfall when TCI reports LSB or DIGL, so they look like
+  the radio's panorama; "LSB mirrored" then shows top right. With a sound
+  card and no TCI pick **Mirrored** by hand; **Normal** is plain 0–3 kHz
+  left to right. The scale stays in audio Hz; decoding is not affected.
 - **Clear text**: clears all panes.
 - **Always on top**: the IonoTTY window stays on top of all other windows
   (same as in Settings).

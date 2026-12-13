@@ -117,6 +117,7 @@ struct Tci {
   SOCKET s;
   CRITICAL_SECTION slock;
   char   server[64];
+  char   mode[16];          /* MODULATION of TRX 0, lower case ("digl") */
   unsigned rng;
   /* incoming message being assembled */
   unsigned char *msgbuf;
@@ -183,6 +184,10 @@ int tci_cmd(Tci *t, const char *cmd) {
 }
 int tci_up(const Tci *t) { return t && t->up; }
 const char *tci_server(const Tci *t) { return t ? t->server : ""; }
+const char *tci_mode(const Tci *t) { return t ? t->mode : ""; }
+
+/* lower sideband: the audio is mirrored against RF (higher RF = lower audio) */
+static int mode_is_lsb(const char *m) { return !strcmp(m, "lsb") || !strcmp(m, "digl") || !strcmp(m, "cwl"); }
 
 static void tick(Tci *t);
 
@@ -333,7 +338,8 @@ static void log_rx_cmd(Tci *t, const char *c) {
   const int always = !strcmp(name, "protocol") || !strcmp(name, "ready") || !strcmp(name, "trx") ||
                      !strcmp(name, "start") || !strcmp(name, "stop") || !strcmp(name, "audio_samplerate") ||
                      !strcmp(name, "audio_stream_sample_type") || !strcmp(name, "audio_stream_channels") ||
-                     !strcmp(name, "audio_start") || !strcmp(name, "audio_stop") || !strcmp(name, "device");
+                     !strcmp(name, "audio_start") || !strcmp(name, "audio_stop") || !strcmp(name, "device") ||
+                     !strcmp(name, "modulation");
   const int cnt = i < NCMDN ? ++t->cmdc[i] : 99;
   if (always || cnt <= 8) tci_log("< %.300s;", c);
   else if (cnt == 9) tci_log("< %.300s;   (dalsi '%s' uz nevypisuji)", c, name);
@@ -355,6 +361,13 @@ static void on_command(Tci *t, char *c) {
     ws_send(t, 1, "AUDIO_STREAM_SAMPLE_TYPE:float32;", 33);
     ws_send(t, 1, "AUDIO_STREAM_CHANNELS:2;", 24);
     ws_send(t, 1, "AUDIO_START:0;", 14);
+    ws_send(t, 1, "MODULATION:0;", 13);        /* ask, in case it was not sent yet */
+  } else if (!strcmp(c, "modulation") && arg) {
+    /* "modulation:0,digl" — the RX audio is mirrored in LSB / DIGL */
+    if (arg[0] == '0' && arg[1] == ',') {
+      snprintf(t->mode, sizeof t->mode, "%s", arg + 2);
+      post(t, TCI_EV_MODE, mode_is_lsb(t->mode));
+    }
   } else if (!strcmp(c, "trx") && arg) {
     if (arg[0] == '0' && arg[1] == ',') post(t, TCI_EV_TRX, strncmp(arg + 2, "true", 4) == 0);
   }
@@ -564,6 +577,7 @@ static DWORD WINAPI net(LPVOID arg) {
       t->s = INVALID_SOCKET;
       LeaveCriticalSection(&t->slock);
       t->server[0] = 0;
+      t->mode[0] = 0;
       post(t, TCI_EV_DOWN, 0);
       if (!t->stop) tci_log("Odpojeno (RX audio ramcu celkem %u)", t->rx_total);
     }
