@@ -385,7 +385,8 @@ shipped with the EXE).
 - **0.12.0:** the spectrum and waterfall turn round in LSB / DIGL like the
   radio's panorama (View → Spectrum direction: Auto from the TCI mode,
   Normal, Mirrored); optional RF kHz row under the audio scale (VFO and
-  mode over TCI); version number in the title bar.
+  mode over TCI); version number in the title bar; View → Colour letters
+  by confidence turns the confidence colours off.
 - **0.11.0:** Always on top and Dark mode (Settings and View menu); XY
   scope drawn like a phosphor screen (smooth antialiased trace that fades);
   draggable splitters for the spectrum's height and the decoder panes' sizes;

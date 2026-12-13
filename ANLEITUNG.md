@@ -14,6 +14,8 @@ Andere Sprachen: [Čeština](NAVOD.md) · [English](GUIDE.md)
 - **HF-Frequenzen** unter der Audioskala (View → RF frequencies under the
   audio scale), VFO und Modus über TCI.
 - Die Versionsnummer steht in der Titelleiste des Fensters.
+- Das Färben der Buchstaben nach Sicherheit lässt sich abschalten (View →
+  Colour letters by confidence).
 
 **Neu in 0.11.0** (Einzelheiten in Kapitel 3 und 4):
 

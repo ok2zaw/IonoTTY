@@ -13,6 +13,8 @@ Další jazyky: [English](GUIDE.md) · [Deutsch](ANLEITUNG.md)
 - **RF kmitočty** pod zvukovou stupnicí (View → RF frequencies under the
   audio scale), VFO a mód čte z TCI.
 - Číslo verze je v horní liště okna.
+- Barvení písmen podle jistoty jde vypnout (View → Colour letters by
+  confidence).
 
 **Novinky ve verzi 0.11.0** (podrobně v kapitolách 3 a 4):
 
