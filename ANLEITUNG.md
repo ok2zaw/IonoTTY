@@ -164,6 +164,9 @@ es an das DXLog-Fenster (`CALL|…`, siehe Kapitel 8).
   eine grüne Zeile mit der echten Frequenz in kHz hinzu (VFO − Ton in
   LSB/DIGL, VFO + Ton in USB/DIGU). VFO und Modus kommen über TCI; ohne TCI
   bleibt die Zeile weg.
+- **Colour letters by confidence**: empfangene Buchstaben nach Sicherheit
+  gefärbt (schwarz sicher, orange, rot, grau geraten). Aus ist aller Text
+  schwarz (im dunklen Modus hell); gilt für neu empfangenen Text.
 - **Clear text**: löscht alle Fenster.
 - **Always on top**: das IonoTTY-Fenster bleibt immer im Vordergrund
   (wie in Settings).
