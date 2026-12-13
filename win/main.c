@@ -57,8 +57,8 @@
 #include "mmtty_proto.h"
 
 #define APP_NAME    L"IonoTTY by OK2ZAW"
-#define APP_VERSION "0.11.0"
-#define APP_VERSION_W L"0.11.0"
+#define APP_VERSION "0.12.0"
+#define APP_VERSION_W L"0.12.0"
 #define VERID       "Ver1.70"        /* what hosts read from verMMTTY      */
 #define AUDIO_FS    11025.0
 #define TICK_MS     100
@@ -3124,7 +3124,7 @@ static void update_status(void) {
   if (!S.show_ctl) {                  /* no controls bar: the state in the title */
     static wchar_t last[300];
     wchar_t t[300];
-    swprintf(t, 300, L"IonoTTY by OK2ZAW \x2014 %ls", b);
+    swprintf(t, 300, L"IonoTTY by OK2ZAW \x2014 RTTY " APP_VERSION_W L" \x2014 %ls", b);
     if (wcscmp(t, last)) { wcscpy(last, t); SetWindowTextW(g_hwnd, t); }
     return;
   }
@@ -4357,7 +4357,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
   /* the audio context first: the window lists its devices */
   if (ma_context_init(NULL, 0, NULL, &g_ctx) == MA_SUCCESS) g_ctx_ok = 1;
 
-  HWND h = CreateWindowExW(0, L"IonoTTY", g_remote ? L"IonoTTY by OK2ZAW — RTTY (MMTTY mode)" : L"IonoTTY by OK2ZAW — RTTY",
+  HWND h = CreateWindowExW(0, L"IonoTTY", g_remote ? L"IonoTTY by OK2ZAW — RTTY " APP_VERSION_W L" (MMTTY mode)" : L"IonoTTY by OK2ZAW — RTTY " APP_VERSION_W,
                            WS_OVERLAPPEDWINDOW, S.win_x, S.win_y, S.win_w, S.win_h,
                            NULL, NULL, inst, NULL);
   if (!h) return 1;

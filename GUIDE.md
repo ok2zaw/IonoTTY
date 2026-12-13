@@ -1,11 +1,19 @@
 # IonoTTY by OK2ZAW: user guide
 
-Program version 0.11.0. This guide describes what IonoTTY can do and how to
+Program version 0.12.0. This guide describes what IonoTTY can do and how to
 connect it to a logger and a radio. At the end it shows what the
 communication with the DXLog windows and with the EasyFSK/TinyFSK box looks
 like.
 
 Other languages: [Čeština](NAVOD.md) · [Deutsch](ANLEITUNG.md)
+
+**New in 0.12.0** (details in the View menu chapter):
+
+- **Spectrum in LSB / DIGL** turns round like the radio's panorama (View →
+  Spectrum direction; Auto from the TCI mode, or by hand).
+- **RF frequencies** under the audio scale (View → RF frequencies under the
+  audio scale), VFO and mode read over TCI.
+- The version number is in the window's title bar.
 
 **New in 0.11.0** (details in chapters 3 and 4):
 

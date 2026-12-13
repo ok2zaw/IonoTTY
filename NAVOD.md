@@ -1,10 +1,18 @@
 # IonoTTY by OK2ZAW: návod
 
-Verze programu 0.11.0. Návod popisuje, co IonoTTY umí, jak ho zapojit
+Verze programu 0.12.0. Návod popisuje, co IonoTTY umí, jak ho zapojit
 s loggerem a rádiem, a na konci ukazuje, jak vypadá komunikace s okny
 DXLogu a s krabičkou EasyFSK/TinyFSK.
 
 Další jazyky: [English](GUIDE.md) · [Deutsch](ANLEITUNG.md)
+
+**Novinky ve verzi 0.12.0** (podrobně v kapitole o menu View):
+
+- **Spektrum v LSB / DIGL** se otáčí jako panoráma rádia (View → Spectrum
+  direction; Auto podle módu z TCI, nebo ručně).
+- **RF kmitočty** pod zvukovou stupnicí (View → RF frequencies under the
+  audio scale), VFO a mód čte z TCI.
+- Číslo verze je v horní liště okna.
 
 **Novinky ve verzi 0.11.0** (podrobně v kapitolách 3 a 4):
 

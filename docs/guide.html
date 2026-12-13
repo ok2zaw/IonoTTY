@@ -8,12 +8,22 @@
 </head><body>
 <section id="ionotty-by-ok2zaw-user-guide" class="level1">
 <h1>IonoTTY by OK2ZAW: user guide</h1>
-<p>Program version 0.11.0. This guide describes what IonoTTY can do and
+<p>Program version 0.12.0. This guide describes what IonoTTY can do and
 how to connect it to a logger and a radio. At the end it shows what the
 communication with the DXLog windows and with the EasyFSK/TinyFSK box
 looks like.</p>
 <p>Other languages: <a href="navod.html">Čeština</a> · <a
 href="anleitung.html">Deutsch</a></p>
+<p><strong>New in 0.12.0</strong> (details in the View menu
+chapter):</p>
+<ul>
+<li><strong>Spectrum in LSB / DIGL</strong> turns round like the radio's
+panorama (View → Spectrum direction; Auto from the TCI mode, or by
+hand).</li>
+<li><strong>RF frequencies</strong> under the audio scale (View → RF
+frequencies under the audio scale), VFO and mode read over TCI.</li>
+<li>The version number is in the window's title bar.</li>
+</ul>
 <p><strong>New in 0.11.0</strong> (details in chapters 3 and 4):</p>
 <ul>
 <li><strong>Dark mode</strong> and <strong>Always on top</strong>, in
@@ -161,6 +171,18 @@ decoder panes' sizes back to automatic (since 0.11.0).</li>
 <li><strong>Click in spectrum tunes</strong>: a click in the spectrum
 changes the frequency. Off, the spectrum only shows and cannot be
 retuned by mistake (since 0.11.0).</li>
+<li><strong>Spectrum direction</strong>: in LSB / DIGL the radio's audio
+is mirrored against RF (higher on the band = lower tone).
+<strong>Auto</strong> (default) flips the spectrum and waterfall when
+TCI reports LSB or DIGL, so they look like the radio's panorama; "LSB
+mirrored" then shows top right. With a sound card and no TCI pick
+<strong>Mirrored</strong> by hand; <strong>Normal</strong> is plain 0–3
+kHz left to right. The scale stays in audio Hz; decoding is not
+affected.</li>
+<li><strong>RF frequencies under the audio scale (TCI)</strong>: adds a
+green row with the real frequency in kHz under the audio Hz (VFO − tone
+in LSB/DIGL, VFO + tone in USB/DIGU). VFO and mode come from TCI;
+without TCI the row is not shown.</li>
 <li><strong>Clear text</strong>: clears all panes.</li>
 <li><strong>Always on top</strong>: the IonoTTY window stays on top of
 all other windows (same as in Settings).</li>
