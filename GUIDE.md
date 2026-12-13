@@ -143,6 +143,10 @@ brown in pane A.
   the radio's panorama; "LSB mirrored" then shows top right. With a sound
   card and no TCI pick **Mirrored** by hand; **Normal** is plain 0–3 kHz
   left to right. The scale stays in audio Hz; decoding is not affected.
+- **RF frequencies under the audio scale (TCI)**: adds a green row with
+  the real frequency in kHz under the audio Hz (VFO − tone in LSB/DIGL,
+  VFO + tone in USB/DIGU). VFO and mode come from TCI; without TCI the row
+  is not shown.
 - **Clear text**: clears all panes.
 - **Always on top**: the IonoTTY window stays on top of all other windows
   (same as in Settings).

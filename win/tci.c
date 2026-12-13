@@ -362,6 +362,13 @@ static void on_command(Tci *t, char *c) {
     ws_send(t, 1, "AUDIO_STREAM_CHANNELS:2;", 24);
     ws_send(t, 1, "AUDIO_START:0;", 14);
     ws_send(t, 1, "MODULATION:0;", 13);        /* ask, in case it was not sent yet */
+    ws_send(t, 1, "VFO:0,0;", 8);
+  } else if (!strcmp(c, "vfo") && arg) {
+    /* "vfo:0,0,14085000" — TRX 0, channel A, Hz */
+    if (arg[0] == '0' && arg[1] == ',' && arg[2] == '0' && arg[3] == ',') {
+      const long long hz = atoll(arg + 4);
+      if (hz > 0) post(t, TCI_EV_VFO, (LPARAM)hz);
+    }
   } else if (!strcmp(c, "modulation") && arg) {
     /* "modulation:0,digl" — the RX audio is mirrored in LSB / DIGL */
     if (arg[0] == '0' && arg[1] == ',') {

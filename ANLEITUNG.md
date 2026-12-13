@@ -152,6 +152,10 @@ es an das DXLog-Fenster (`CALL|…`, siehe Kapitel 8).
   dann „LSB mirrored“. Mit Soundkarte ohne TCI **Mirrored** von Hand wählen;
   **Normal** ist 0–3 kHz von links nach rechts. Die Skala bleibt in Audio-Hz;
   das Dekodieren ändert sich nicht.
+- **RF frequencies under the audio scale (TCI)**: fügt unter den Audio-Hz
+  eine grüne Zeile mit der echten Frequenz in kHz hinzu (VFO − Ton in
+  LSB/DIGL, VFO + Ton in USB/DIGU). VFO und Modus kommen über TCI; ohne TCI
+  bleibt die Zeile weg.
 - **Clear text**: löscht alle Fenster.
 - **Always on top**: das IonoTTY-Fenster bleibt immer im Vordergrund
   (wie in Settings).

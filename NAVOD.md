@@ -133,6 +133,9 @@ viz kapitola 8).
   panoráma rádia; vpravo nahoře je pak „LSB mirrored“. Při zvukovce bez TCI
   zvolte **Mirrored** ručně, **Normal** je klasické 0–3 kHz zleva doprava.
   Kmitočty na stupnici zůstávají zvukové (Hz); dekódování se nemění.
+- **RF frequencies under the audio scale (TCI)**: pod zvukové Hz přidá
+  zelený řádek se skutečným kmitočtem v kHz (VFO − tón v LSB/DIGL, VFO + tón
+  v USB/DIGU). VFO a mód čte z TCI; bez TCI se řádek neukáže.
 - **Clear text**: smaže všechna okna.
 - **Always on top**: okno IonoTTY zůstane vždy nahoře, nepřekryje ho jiné
   okno (stejné jako v Settings).

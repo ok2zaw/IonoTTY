@@ -117,6 +117,7 @@ typedef struct {
   int     mark_preset;           /* HAM returns the mark here (1275, 1615, 2125 or own) */
   int     click_tune;            /* a click in the spectrum tunes          */
   int     spec_dir;              /* spectrum direction: 0 auto (TCI mode), 1 normal, 2 mirrored (LSB) */
+  int     rf_scale;              /* RF kHz under the audio Hz (VFO from TCI) */
 } Settings;
 
 static Settings S = {
@@ -252,6 +253,7 @@ static void settings_load(void) {
   if (S.mark_preset <= 100 || S.mark_preset >= 3000) S.mark_preset = 2125;
   S.click_tune = ini_get_i(L"click_tune", 1) != 0;
   S.spec_dir = ini_get_i(L"spectrum_dir", 0);
+  S.rf_scale = ini_get_i(L"rf_scale", 0) != 0;
   if (S.spec_dir < 0 || S.spec_dir > 2) S.spec_dir = 0;
   S.spec_h[0] = ini_get_i(L"spectrum_h", 0);
   S.spec_h[1] = ini_get_i(L"spectrum_wf_h", 0);
@@ -326,6 +328,7 @@ static void settings_save(void) {
   ini_set_i(L"mark_preset", S.mark_preset);
   ini_set_i(L"click_tune", S.click_tune);
   ini_set_i(L"spectrum_dir", S.spec_dir);
+  ini_set_i(L"rf_scale", S.rf_scale);
   ini_set_i(L"spectrum_h", S.spec_h[0]);
   ini_set_i(L"spectrum_wf_h", S.spec_h[1]);
   {
@@ -1032,6 +1035,7 @@ enum {
   ID_PAUSE = 290,                     /* + pane: pause / play the text */
   /* menu (0.5.2) */
   ID_M_EXIT = 300, ID_M_WF, ID_M_SETTINGS, ID_M_SCPDL, ID_M_ABOUT, ID_M_CLEAR, ID_M_AGC, ID_M_DEEP, ID_M_DEEPLOW, ID_M_DECA, ID_M_DECB, ID_M_TXBAR, ID_M_CTLBAR, ID_M_SPEC, ID_M_DB, ID_M_TOP, ID_M_DARK, ID_M_RESETSZ, ID_M_CLICKTUNE,
+  ID_M_RFSCALE = 335,
   ID_M_DIR0 = 330,                    /* + 0 auto, 1 normal, 2 mirrored */
   ID_M_SPAN0 = 320,                   /* + index into g_spans */
 };
@@ -1546,6 +1550,7 @@ static void ui_sync(void) {
   if (g_menu) {
     CheckMenuItem(g_menu, ID_M_WF, S.wf ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(g_menu, ID_M_CLICKTUNE, S.click_tune ? MF_CHECKED : MF_UNCHECKED);
+    CheckMenuItem(g_menu, ID_M_RFSCALE, S.rf_scale ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuRadioItem(g_menu, ID_M_DIR0, ID_M_DIR0 + 2, ID_M_DIR0 + S.spec_dir, MF_BYCOMMAND);
     CheckMenuItem(g_menu, ID_M_AGC, S.agc ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(g_menu, ID_M_DEEP, S.deep_on ? MF_CHECKED : MF_UNCHECKED);
@@ -1727,6 +1732,11 @@ static double view_bw(void) { return S.span ? (double)S.span : SPEC_MAXHZ; }
  * spectrum and waterfall run like the radio's panorama, high audio on the
  * left. Auto follows the mode TCI reports; with a sound card set it by hand. */
 static int g_tci_lsb;            /* TCI says TRX 0 is in LSB / DIGL */
+static long long g_tci_vfo;      /* TRX 0 VFO A from TCI, Hz; 0 = not known */
+/* the RF scale row: on, and the VFO known */
+static int rf_row(void) { return S.rf_scale && g_tci_vfo > 0; }
+/* the RF frequency of an audio tone: VFO − tone in LSB, VFO + tone in USB */
+static double rf_of(double hz) { return (double)g_tci_vfo + (g_tci_lsb ? -hz : hz); }
 static int spec_mirrored(void) { return S.spec_dir == 2 || (S.spec_dir == 0 && g_tci_lsb); }
 static double x2hz(double x, int w) {
   const double u = spec_mirrored() ? 1.0 - x / w : x / w;
@@ -1893,7 +1903,13 @@ static void freq_labels(HDC mem, int w, int h, int boxed) {
     swprintf(b, 16, L"%d", f);
     if (boxed) { SetBkMode(mem, OPAQUE); SetBkColor(mem, RGB(0, 0, 0)); }
     else SetBkMode(mem, TRANSPARENT);
-    TextOutW(mem, x + 2, h - 15, b, (int)wcslen(b));
+    TextOutW(mem, x + 2, h - (rf_row() ? 29 : 15), b, (int)wcslen(b));
+    if (rf_row()) {
+      SetTextColor(mem, RGB(120, 200, 150));
+      swprintf(b, 16, L"%.3f", rf_of(f) / 1000.0);
+      TextOutW(mem, x + 2, h - 15, b, (int)wcslen(b));
+      SetTextColor(mem, RGB(150, 160, 180));
+    }
   }
   SetBkMode(mem, TRANSPARENT);
 }
@@ -1915,7 +1931,7 @@ static void draw_spec(HDC mem, int w, int h, int small) {
   FillRect(mem, &a, band);
   FillRect(mem, &b, band);
   DeleteObject(band);
-  const int top = 4, bot = h - 18;
+  const int top = 4, bot = h - (rf_row() ? 32 : 18);
   const double lo = spec_lo();
   HPEN grid = CreatePen(PS_SOLID, 1, RGB(40, 48, 62));
   SelectObject(mem, grid);
@@ -2890,6 +2906,7 @@ static void menu_create(void) {
   AppendMenuW(v, MF_STRING, ID_M_CTLBAR, L"C&ontrols bar");
   AppendMenuW(v, MF_STRING, ID_M_RESETSZ, L"&Reset pane sizes");
   AppendMenuW(v, MF_STRING, ID_M_CLICKTUNE, L"Click in spectrum t&unes");
+  AppendMenuW(v, MF_STRING, ID_M_RFSCALE, L"RF &frequencies under the audio scale (TCI)");
   AppendMenuW(v, MF_SEPARATOR, 0, NULL);
   AppendMenuW(v, MF_STRING, ID_M_CLEAR, L"&Clear text");
   AppendMenuW(v, MF_SEPARATOR, 0, NULL);
@@ -3343,6 +3360,7 @@ static void tci_txfill(void *user, float *lr, int n, int rate) {
 static void backends_close(void) {
   if (g_fsk) { fsk_close(g_fsk); g_fsk = NULL; }
   if (g_tci) { tci_stop(g_tci); g_tci = NULL; }
+  g_tci_vfo = 0;
   if (g_tci_lsb) { g_tci_lsb = 0; spec_dir_changed(); }
 }
 
@@ -3895,6 +3913,11 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     return 0;
   }
   case WM_TCI:
+    if (w == TCI_EV_VFO) {
+      g_tci_vfo = (long long)l;
+      if (S.rf_scale) InvalidateRect(h, &g_spec_rc, FALSE);
+      return 0;
+    }
     if (w == TCI_EV_MODE) {
       const int was = spec_mirrored();
       g_tci_lsb = l != 0;
@@ -4055,6 +4078,11 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       if (spec_mirrored() != was) spec_dir_changed();
       ui_sync();
       settings_save();
+    } else if (id == ID_M_RFSCALE) {
+      S.rf_scale = !S.rf_scale;
+      ui_sync();
+      settings_save();
+      InvalidateRect(h, &g_spec_rc, FALSE);
     } else if (id == ID_M_CLICKTUNE) {
       S.click_tune = !S.click_tune;
       ui_sync();
