@@ -12,6 +12,8 @@
  *
  * Part of IonoSpotter. GPL-3.0-or-later.
  */
+#include <stdio.h>
+
 #include "drtty_kernel.h"
 #include "drtty_encoder.h"
 #include "dcw4_encoder.h"            /* dcw4_avx2_compiled, dcw4_sse_compiled */
@@ -377,6 +379,24 @@ const SkimDrttyNet *skim_drtty_net_shared(const char **error) {
     GError *e = NULL;
     if (want && *want && !skim_dcw4_isa_from_name(want, &isa)) {
       err = g_strdup_printf("SKIM_DRTTY_ISA=%s: not auto, avx2, sse or generic", want);
+    } else if (g_getenv("IONOTTY_DEEP_BLOB") && *g_getenv("IONOTTY_DEEP_BLOB")) {
+      /* IonoTTY: other weights in the same layout (a fine-tuned blob,
+       * tools/deeptrain), read from a file and not held to the pinned sha */
+      const char *path = g_getenv("IONOTTY_DEEP_BLOB");
+      FILE *f = fopen(path, "rb");
+      long n = -1;
+      guint8 *buf = NULL;
+      if (f && fseek(f, 0, SEEK_END) == 0 && (n = ftell(f)) > 0 && fseek(f, 0, SEEK_SET) == 0 &&
+          (buf = g_new(guint8, n)) && fread(buf, 1, (size_t)n, f) == (size_t)n) {
+        if (!(net = skim_drtty_net_new(buf, (gsize)n, FALSE, isa, &e))) {
+          err = g_strdup_printf("%s: %s", path, e->message);
+          g_error_free(e);
+        }
+      } else {
+        err = g_strdup_printf("IONOTTY_DEEP_BLOB=%s: cannot read", path);
+      }
+      g_free(buf);
+      if (f) { fclose(f); }
     } else if (!(net = skim_drtty_net_new_builtin(isa, &e))) {
       err = g_strdup(e->message);
       g_error_free(e);
