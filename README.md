@@ -214,9 +214,15 @@ in `txBuffCount` in shared memory. Decoding pauses while transmitting.
   IonoTTY sends `[` + text + `]` to the COM port, and `\` to abort. The box
   does Baudot, timing, FSK, PTT and the PA sequencer itself. The echo of
   characters shows what has gone out, a `cmd:` line the end of the
-  transmission. A speed change (`~4`/`~5`/`~7`) is sent only when it
-  changes, because the box stores it in EEPROM. The logger must not use the
-  port for CAT or PTT.
+  transmission. Settings → **EasyFSK…** sets the box's FSK polarity
+  (`~0`/`~1`) and, from firmware 2.2.0, its PTT and PA lead/tail times
+  (`~L`/`~T`/`~l`/`~t` + ms + Enter). IonoTTY reads the configuration the
+  box prints (`~?` if it has not printed it since the port opened) and
+  sends a speed (`~4`/`~5`/`~7`), polarity or time only when the box
+  reports another value, one command at a time, in RX only, because the
+  box stores each in EEPROM. ini: `fsk_polarity`, `fsk_ptt_lead_ms`,
+  `fsk_ptt_tail_ms`, `fsk_pa_lead_ms`, `fsk_pa_tail_ms` (empty = leave the
+  box's own). The logger must not use the port for CAT or PTT.
 - **TCI** (ExpertSDR2/3 and others): one network connection. Receive:
   IonoTTY requests 12 kS/s audio (`AUDIO_START:0`) and decodes it instead
   of the sound card. Transmit: `TRX:0,true,tci;`, then every `TxChrono`

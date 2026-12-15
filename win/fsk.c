@@ -17,6 +17,10 @@ struct Fsk {
   char   banner[96];
   char   text[96];      /* the current non-echo line                      */
   int    ntext, tbad;
+  char   cl[128];       /* the whole current line, for the configuration  */
+  int    ncl;
+  CRITICAL_SECTION clock;
+  FskCfg cfg;
 };
 
 static void post(Fsk *f, WPARAM ev, LPARAM l) { PostMessageW(f->hwnd, f->msg, ev, l); }
@@ -26,10 +30,42 @@ static void flush_line(Fsk *f) {
   f->nline = 0;
 }
 
+/* A line of the box's configuration dump, e.g. "   PTT lead (ms): 150" */
+static void cfg_line(Fsk *f, const char *s) {
+  static const struct { const char *key; int which; } K[] = {
+    { "Speed (baud):", 0 }, { "mark = logical ", 1 }, { "PTT lead (ms):", 2 }, { "PTT tail (ms):", 3 },
+    { "PA lead  (ms):", 4 }, { "PA tail  (ms):", 5 },
+  };
+  for (unsigned i = 0; i < sizeof K / sizeof K[0]; i++) {
+    const char *p = strstr(s, K[i].key);
+    if (!p) continue;
+    p += strlen(K[i].key);
+    while (*p == ' ') p++;
+    EnterCriticalSection(&f->clock);
+    switch (K[i].which) {
+    case 0: { const double b = atof(p); if (b > 10 && b < 1000) f->cfg.baud100 = (int)(b * 100 + 0.5); break; }
+    case 1: f->cfg.mark_high = !strncmp(p, "HIGH", 4) ? 1 : !strncmp(p, "LOW", 3) ? 0 : f->cfg.mark_high; break;
+    default: {
+      if (*p < '0' || *p > '9') break;
+      const int v = atoi(p);
+      int *d[4] = { &f->cfg.ptt_lead, &f->cfg.ptt_tail, &f->cfg.pa_lead, &f->cfg.pa_tail };
+      *d[K[i].which - 2] = v;
+    }
+    }
+    f->cfg.serial++;
+    LeaveCriticalSection(&f->clock);
+    post(f, FSK_EV_CFG, 0);
+    return;
+  }
+}
+
 /* One byte from the box. "cmd:" at the start of a line = PTT is off. */
 static void on_byte(Fsk *f, unsigned char c) {
   static const char CMD[] = "cmd:";
   if (c == '\n' || c == '\r') {
+    f->cl[f->ncl] = 0;
+    if (f->ncl) cfg_line(f, f->cl);
+    f->ncl = 0;
     if (f->nline == 4 && !memcmp(f->line, CMD, 4)) {
       f->nline = 0;
       if (!f->ready) { f->ready = 1; post(f, FSK_EV_OPEN, 0); }
@@ -44,6 +80,7 @@ static void on_byte(Fsk *f, unsigned char c) {
     f->at_bol = 1;
     return;
   }
+  if (f->ncl < (int)sizeof f->cl - 1) f->cl[f->ncl++] = (char)c;
   /* remember a line that starts "TinyFSK" (the version banner) */
   if (!f->tbad && f->ntext < (int)sizeof f->text - 1 && c >= 32 && c < 127 &&
       (f->ntext >= 7 || c == (unsigned char)"TinyFSK"[f->ntext]))
@@ -101,6 +138,9 @@ Fsk *fsk_open(int com, HWND hwnd, UINT msg) {
   f->msg = msg;
   f->at_bol = 1;
   InitializeCriticalSection(&f->wlock);
+  InitializeCriticalSection(&f->clock);
+  f->cfg.baud100 = f->cfg.mark_high = -1;
+  f->cfg.ptt_lead = f->cfg.ptt_tail = f->cfg.pa_lead = f->cfg.pa_tail = -1;
   f->thread = CreateThread(NULL, 0, reader, f, 0, NULL);
   return f;
 }
@@ -112,6 +152,7 @@ void fsk_close(Fsk *f) {
   CloseHandle(f->thread);
   CloseHandle(f->h);
   DeleteCriticalSection(&f->wlock);
+  DeleteCriticalSection(&f->clock);
   free(f);
 }
 
@@ -126,3 +167,14 @@ int fsk_write(Fsk *f, const char *s, int n) {
 
 int fsk_ready(const Fsk *f) { return f && f->ready; }
 const char *fsk_banner(const Fsk *f) { return f ? f->banner : ""; }
+
+void fsk_cfg(Fsk *f, FskCfg *out) {
+  if (!f) {
+    const FskCfg none = { -1, -1, -1, -1, -1, -1, 0 };
+    *out = none;
+    return;
+  }
+  EnterCriticalSection(&f->clock);
+  *out = f->cfg;
+  LeaveCriticalSection(&f->clock);
+}

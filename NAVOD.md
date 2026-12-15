@@ -300,6 +300,15 @@ vlastní okno.
 3. Tento COM port nesmí mít otevřený logger (CAT ani PTT).
 4. Logger vysílá jako s MMTTY. IonoTTY pošle krabičce text a krabička sama
    dělá Baudot, časování, FSK, PTT a sekvencer PA.
+5. Tlačítko **EasyFSK…** vedle portu (nebo Settings → EasyFSK box…) otevře
+   nastavení krabičky: polaritu FSK (mark = HIGH / LOW) a časy PTT lead /
+   tail a PA lead / tail v ms. Nahoře je vidět, co krabička právě hlásí
+   (verze firmware, rychlost, polarita, časy). **Read from box** načte
+   hodnoty z krabičky do polí, **Write to box** je uloží a pošle do
+   krabičky. Prázdné pole = nechat hodnotu krabičky. Krabička si hodnoty
+   drží v EEPROM; když se připojí krabička s jinými hodnotami, IonoTTY je
+   nastaví znovu. Rychlost se řídí rychlostí RTTY (45,45 / 50 / 75 Bd).
+   Časy PTT / PA umí firmware 2.2.0 a novější.
 
 ### 6.6 SDR přes TCI (ExpertSDR2/3 a další)
 1. V SDR zapněte TCI server (výchozí port 40001).

@@ -318,6 +318,15 @@ port.
 4. The logger transmits as it would with MMTTY. IonoTTY sends the text to
    the box, and the box itself does Baudot, timing, FSK, PTT and the PA
    sequencer.
+5. The **EasyFSK…** button beside the port (or Settings → EasyFSK box…)
+   opens the box’s settings: FSK polarity (mark = HIGH / LOW) and the PTT
+   lead / tail and PA lead / tail times in ms. The top shows what the box
+   reports now (firmware version, speed, polarity, times). **Read from box**
+   puts the box’s values into the fields, **Write to box** saves them and
+   sends them to the box. An empty field leaves the box’s own value. The
+   box keeps the values in its EEPROM; when a box with other values
+   connects, IonoTTY sets them again. The speed follows the RTTY speed
+   (45.45 / 50 / 75 Bd). PTT / PA times need firmware 2.2.0 or newer.
 
 ### 6.6 SDR over TCI (ExpertSDR2/3 and others)
 1. Enable the TCI server in the SDR software (default port 40001).

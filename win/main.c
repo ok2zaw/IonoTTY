@@ -119,6 +119,9 @@ typedef struct {
   int     spec_dir;              /* spectrum direction: 0 auto (TCI mode), 1 normal, 2 mirrored (LSB) */
   int     rf_scale;              /* RF kHz under the audio Hz (VFO from TCI) */
   int     conf_col;              /* received letters coloured by confidence */
+  /* EasyFSK box settings kept in its EEPROM (-1 = leave the box's own) */
+  int     fsk_pol;               /* 0 mark = HIGH ("~0"), 1 mark = LOW ("~1") */
+  int     fsk_ms[4];             /* PTT lead, PTT tail, PA lead, PA tail (ms) */
 } Settings;
 
 static Settings S = {
@@ -179,6 +182,21 @@ static void ini_set_i(const wchar_t *k, int v) {
   swprintf(b, 32, L"%d", v);
   WritePrivateProfileStringW(g_sec, k, b, g_ini);
 }
+/* a value that may be unset: empty in the ini = -1 (GetPrivateProfileInt
+ * cannot read negatives) */
+static int ini_get_opt(const wchar_t *k, int lo, int hi) {
+  wchar_t b[32];
+  GetPrivateProfileStringW(g_sec, k, L"", b, 32, g_ini);
+  if (!b[0]) return -1;
+  const int v = _wtoi(b);
+  return v < lo || v > hi ? -1 : v;
+}
+static void ini_set_opt(const wchar_t *k, int v) {
+  wchar_t b[32] = L"";
+  if (v >= 0) swprintf(b, 32, L"%d", v);
+  WritePrivateProfileStringW(g_sec, k, b, g_ini);
+}
+static const wchar_t *const FSK_MS_KEY[4] = { L"fsk_ptt_lead_ms", L"fsk_ptt_tail_ms", L"fsk_pa_lead_ms", L"fsk_pa_tail_ms" };
 
 static void settings_load(void) {
   GetPrivateProfileStringW(g_sec, L"device", L"", S.device, 256, g_ini);
@@ -234,6 +252,8 @@ static void settings_load(void) {
   if (S.tx_out < 0 || S.tx_out > 2) S.tx_out = 0;
   S.fsk_com = ini_get_i(L"fsk_com", S.fsk_com);
   S.fsk_baud = ini_get_i(L"fsk_baud", S.fsk_baud);
+  S.fsk_pol = ini_get_opt(L"fsk_polarity", 0, 1);
+  for (int i = 0; i < 4; i++) S.fsk_ms[i] = ini_get_opt(FSK_MS_KEY[i], 0, 9999);
   GetPrivateProfileStringW(g_sec, L"tci_host", S.tci_host, S.tci_host, 128, g_ini);
   S.tci_port = ini_get_i(L"tci_port", S.tci_port);
   S.tx_lead_ms = ini_get_i(L"tx_lead_ms", S.tx_lead_ms);
@@ -313,6 +333,8 @@ static void settings_save(void) {
   ini_set_i(L"tx_output", S.tx_out);
   ini_set_i(L"fsk_com", S.fsk_com);
   ini_set_i(L"fsk_baud", S.fsk_baud);
+  ini_set_opt(L"fsk_polarity", S.fsk_pol);
+  for (int i = 0; i < 4; i++) ini_set_opt(FSK_MS_KEY[i], S.fsk_ms[i]);
   WritePrivateProfileStringW(g_sec, L"tci_host", S.tci_host, g_ini);
   ini_set_i(L"tci_port", S.tci_port);
   ini_set_i(L"tx_lead_ms", S.tx_lead_ms);
@@ -1050,7 +1072,7 @@ static HMENU g_menu;
 
 static HWND h_device, h_source, h_mark, h_shift, h_baud, h_afc, h_rev, h_uos, h_sq,
             h_rx[NPANE], h_lab[NPANE], h_status, h_ham, h_clear, h_scp, h_scp2app, h_scpdl, h_toapp,
-            h_rxin, h_txout, h_com, h_tciaddr, h_txtext, h_txsend, h_txstop, h_txstat, h_wf,
+            h_rxin, h_txout, h_com, h_efsk, h_tciaddr, h_txtext, h_txsend, h_txstop, h_txstat, h_wf,
             h_lead, h_tail, h_clr[NPANE], h_fm[NPANE], h_fp[NPANE], h_paneham, h_ctlham, h_pause[NPANE], h_ctlnote,
             h_tcilog, h_tcilogbtn, h_tcilogcopy, h_tcilogclr, h_tcirecon,
             h_dxl, h_dxlhost, h_dxlport, h_dxp[3], h_dxpp[3], h_top, h_dark;
@@ -1413,7 +1435,7 @@ static void dk_panes(void) {
   }
 }
 
-static HWND g_about_w, g_db_w;
+static HWND g_about_w, g_db_w, g_ef_w;
 /* dark mode on or off, in every window there is */
 static void dk_apply(void) {
   dk_load();
@@ -1423,6 +1445,7 @@ static void dk_apply(void) {
   dk_window(g_set);
   dk_window(g_about_w);
   dk_window(g_db_w);
+  dk_window(g_ef_w);
   dk_panes();
   DrawMenuBar(g_hwnd);
 }
@@ -2673,6 +2696,9 @@ static void about_show(void) {
   SetFocus(ok);
 }
 
+#define ID_EFSK      1113         /* Settings: the EasyFSK window              */
+#define ID_M_EFSK    1114         /* Settings → EasyFSK…                       */
+
 /* ---- Callsign databases window (0.10.0) ------------------------------------ */
 #define ID_DB_CHK0   1000         /* + 0 SCP, 1 cty, 2 LoTW, 3 history */
 #define ID_DB_DL0    1010         /* + DB_SCP / DB_CTY / DB_LOTW        */
@@ -2919,6 +2945,7 @@ static void menu_create(void) {
   AppendMenuW(v, MF_STRING, ID_M_TOP, L"Always on to&p");
   AppendMenuW(v, MF_STRING, ID_M_DARK, L"&Dark mode");
   AppendMenuW(st, MF_STRING, ID_M_SETTINGS, L"&Audio, TCI, TX…");
+  AppendMenuW(st, MF_STRING, ID_M_EFSK, L"&EasyFSK box…");
   AppendMenuW(st, MF_STRING, ID_M_DB, L"&Callsign databases…");
   AppendMenuW(st, MF_STRING, ID_M_SCPDL, L"&Download callsign databases");
   AppendMenuW(hp, MF_STRING, ID_M_ABOUT, L"&About IonoTTY");
@@ -3061,6 +3088,7 @@ static void ui_create(void) {
     swprintf(b, 16, L"COM%d", i);
     SendMessageW(h_com, CB_ADDSTRING, 0, (LPARAM)b);
   }
+  h_efsk = mk(L"BUTTON", L"EasyFSK\x2026", BS_PUSHBUTTON | WS_TABSTOP, ID_EFSK);
   set_label(172, L"TCI server:");
   h_tciaddr = mk(L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, ID_TCIADDR);
   h_tcilogbtn = mk(L"BUTTON", L"TCI log >>", BS_PUSHBUTTON | WS_TABSTOP, ID_TCILOG);
@@ -3085,6 +3113,7 @@ static void ui_create(void) {
     MoveWindow(h_rxin, cx, 72, 160, 200, TRUE);
     MoveWindow(h_txout, cx, 104, 160, 200, TRUE);
     MoveWindow(h_com, cx, 136, 100, 300, TRUE);
+    MoveWindow(h_efsk, cx + 110, 135, 90, 24, TRUE);
     MoveWindow(h_tciaddr, cx, 168, 180, 22, TRUE);
     MoveWindow(h_tcilogbtn, cx + 190, 167, 90, 24, TRUE);
     MoveWindow(h_lead, cx, 200, 60, 22, TRUE);
@@ -3363,6 +3392,9 @@ static void tci_txfill(void *user, float *lr, int n, int rate) {
   for (int i = 0; i < ne; i++) PostMessageW(g_hwnd, WM_TXUP, 2, (unsigned char)echo[i]);
 }
 
+static void ef_win_refresh(void);
+static void fsk_sync_reset(void);
+
 static void backends_close(void) {
   if (g_fsk) { fsk_close(g_fsk); g_fsk = NULL; }
   if (g_tci) { tci_stop(g_tci); g_tci = NULL; }
@@ -3374,6 +3406,7 @@ static void backends_close(void) {
 static void backends_open(void) {
   backends_close();
   if (S.tx_out == 2) g_fsk = fsk_open(S.fsk_com, g_hwnd, WM_FSK);
+  fsk_sync_reset();
   if (S.tx_out == 1 || S.rx_in == 1) {
     char host[256];
     WideCharToMultiByte(CP_UTF8, 0, S.tci_host, -1, host, sizeof host, NULL, NULL);
@@ -3381,6 +3414,7 @@ static void backends_open(void) {
   } else tci_log("TCI se nepouziva: v Settings nastav 'Receive from' nebo 'Transmit via' na TCI");
   g_txmsg[0] = 0;
   tx_status();
+  ef_win_refresh();
 }
 
 static void tx_finish(void) {
@@ -3485,14 +3519,242 @@ static void tx_echo(int c) {
   rx_put(0, c == '\n' ? L'\r' : (wchar_t)c, TX_COLOR);
 }
 
-/* EasyFSK: tell the box the speed when it changed (it keeps it in EEPROM) */
+/* EasyFSK: bring the box to the settings, one command at a time and only
+ * in RX. The box keeps each in its EEPROM and answers with its whole
+ * configuration (FskCfg), so a value goes out only when the box reports
+ * another one, and the same command at most once per connection (EEPROM
+ * wear, a box that clamps a value). Speed: the RTTY speed; polarity and
+ * the PTT/PA times: the EasyFSK window (-1 = leave the box's own). */
+static unsigned g_fsk_wait_ser;      /* waiting for the answer to a command */
+static DWORD    g_fsk_wait_t;
+static int      g_fsk_waiting, g_fsk_asked;
+static int      g_fsk_sent[6];        /* per item: the value sent, -2 none   */
+static void fsk_sync_reset(void) {
+  g_fsk_waiting = g_fsk_asked = 0;
+  for (int i = 0; i < 6; i++) g_fsk_sent[i] = -2;
+}
+static int fsk_send_once(int item, int value, const char *cmd) {
+  if (g_fsk_sent[item] == value) return 0;
+  g_fsk_sent[item] = value;
+  fsk_write(g_fsk, cmd, (int)strlen(cmd));
+  tci_log("EasyFSK: posilam %.*s", (int)strcspn(cmd, "\r"), cmd);
+  return 1;
+}
 static void fsk_sync(void) {
   if (S.tx_out != 2 || !g_fsk || !fsk_ready(g_fsk) || g_txs != TXS_RX) return;
+  FskCfg c;
+  fsk_cfg(g_fsk, &c);
+  if (g_fsk_waiting) {   /* the answer, or 2 s */
+    if (c.serial == g_fsk_wait_ser && GetTickCount() - g_fsk_wait_t < 2000) return;
+    g_fsk_waiting = 0;
+    fsk_cfg(g_fsk, &c);
+  }
+  int sent = 0;
+  if (c.baud100 < 0 && !g_fsk_asked) {   /* no report since the port opened */
+    g_fsk_asked = 1;
+    fsk_write(g_fsk, "~?", 2);
+    sent = 1;
+  }
   const int want = (int)(S.baud * 100 + 0.5);
-  if (want == S.fsk_baud) return;
-  const char *cmd = want <= 4600 ? "~4" : want <= 5100 ? "~5" : want <= 7600 ? "~7" : NULL;
-  if (cmd) fsk_write(g_fsk, cmd, 2);
-  S.fsk_baud = want;
+  const char *bc = want <= 4600 ? "~4" : want <= 5100 ? "~5" : want <= 7600 ? "~7" : NULL;
+  const int bwant = want <= 4600 ? 4545 : want <= 5100 ? 5000 : 7500;
+  if (!sent && bc) {
+    if (c.baud100 >= 0) { if (c.baud100 != bwant) sent = fsk_send_once(0, bwant, bc); }
+    else if (want != S.fsk_baud) sent = fsk_send_once(0, bwant, bc);   /* the box did not answer "~?" */
+    if (c.baud100 >= 0 || sent) S.fsk_baud = want;
+  }
+  if (!sent && S.fsk_pol >= 0 && c.mark_high >= 0 && c.mark_high != (S.fsk_pol == 0))
+    sent = fsk_send_once(1, S.fsk_pol, S.fsk_pol ? "~1" : "~0");
+  if (c.ptt_lead >= 0) {     /* firmware 2.2.0+ */
+    static const char L[4] = { 'L', 'T', 'l', 't' };
+    const int box[4] = { c.ptt_lead, c.ptt_tail, c.pa_lead, c.pa_tail };
+    for (int i = 0; i < 4 && !sent; i++) {
+      if (S.fsk_ms[i] < 0 || S.fsk_ms[i] == box[i]) continue;
+      char cmd[16];
+      snprintf(cmd, sizeof cmd, "~%c%d\r", L[i], S.fsk_ms[i]);
+      sent = fsk_send_once(2 + i, S.fsk_ms[i], cmd);
+    }
+  }
+  if (sent) { g_fsk_waiting = 1; g_fsk_wait_ser = c.serial; g_fsk_wait_t = GetTickCount(); }
+}
+
+/* ---- EasyFSK window: the box's polarity and PTT/PA times ------------------ */
+#define ID_EF_INFO   1100
+#define ID_EF_NOW    1101
+#define ID_EF_POL    1102
+#define ID_EF_MS0    1103         /* + 0..3: PTT lead, PTT tail, PA lead, PA tail */
+#define ID_EF_READ   1110
+#define ID_EF_WRITE  1111
+#define ID_EF_NOTE   1112
+
+static void ef_win_refresh(void) {
+  if (!g_ef_w) return;
+  wchar_t a[200], b[200];
+  FskCfg c;
+  fsk_cfg(g_fsk, &c);
+  if (S.tx_out != 2) swprintf(a, 200, L"Not in use: Settings \x2192 Transmit via \x2192 EasyFSK / TinyFSK.");
+  else if (!g_fsk) swprintf(a, 200, L"COM%d: cannot open the port.", S.fsk_com);
+  else if (!fsk_ready(g_fsk)) swprintf(a, 200, L"COM%d: waiting for the box\x2026", S.fsk_com);
+  else {
+    wchar_t bn[100];
+    MultiByteToWideChar(CP_UTF8, 0, fsk_banner(g_fsk), -1, bn, 100);
+    swprintf(a, 200, L"COM%d: %ls", S.fsk_com, bn[0] ? bn : L"box ready");
+  }
+  if (c.baud100 < 0) swprintf(b, 200, L"The box has not reported its configuration yet.");
+  else {
+    wchar_t t[100] = L" \x00b7 no PTT / PA times (firmware before 2.2.0)";
+    if (c.ptt_lead >= 0)
+      swprintf(t, 100, L" \x00b7 PTT %d / %d ms \x00b7 PA %d / %d ms", c.ptt_lead, c.ptt_tail, c.pa_lead, c.pa_tail);
+    swprintf(b, 200, L"Box now: %.2f Bd \x00b7 mark = %ls%ls", c.baud100 / 100.0,
+             c.mark_high < 0 ? L"?" : c.mark_high ? L"HIGH" : L"LOW", t);
+  }
+  SetDlgItemTextW(g_ef_w, ID_EF_INFO, a);
+  SetDlgItemTextW(g_ef_w, ID_EF_NOW, b);
+  const int no_times = c.baud100 >= 0 && c.ptt_lead < 0;
+  for (int i = 0; i < 4; i++) EnableWindow(GetDlgItem(g_ef_w, ID_EF_MS0 + i), !no_times);
+  EnableWindow(GetDlgItem(g_ef_w, ID_EF_READ), c.baud100 >= 0);
+}
+
+static void ef_fill(int pol, const int ms[4]) {
+  SendDlgItemMessageW(g_ef_w, ID_EF_POL, CB_SETCURSEL, pol < 0 ? 0 : pol + 1, 0);
+  for (int i = 0; i < 4; i++) {
+    wchar_t b[16] = L"";
+    if (ms[i] >= 0) swprintf(b, 16, L"%d", ms[i]);
+    SetDlgItemTextW(g_ef_w, ID_EF_MS0 + i, b);
+  }
+}
+
+static LRESULT CALLBACK ef_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
+  switch (msg) {
+  case WM_COMMAND: {
+    const int id = LOWORD(w);
+    if (id == IDOK || id == IDCANCEL) { SetFocus(h); DestroyWindow(h); return 0; }
+    if (id == ID_EF_READ) {          /* the box's values into the fields */
+      FskCfg c;
+      fsk_cfg(g_fsk, &c);
+      if (c.baud100 < 0) return 0;
+      const int ms[4] = { c.ptt_lead, c.ptt_tail, c.pa_lead, c.pa_tail };
+      ef_fill(c.mark_high < 0 ? -1 : !c.mark_high, ms);
+      return 0;
+    }
+    if (id == ID_EF_WRITE) {         /* the fields into the settings, then to the box */
+      const int p = (int)SendDlgItemMessageW(h, ID_EF_POL, CB_GETCURSEL, 0, 0);
+      S.fsk_pol = p <= 0 ? -1 : p - 1;
+      for (int i = 0; i < 4; i++) {
+        wchar_t b[16];
+        GetDlgItemTextW(h, ID_EF_MS0 + i, b, 16);
+        int v = b[0] ? _wtoi(b) : -1;
+        if (v > 9999) v = 9999;
+        S.fsk_ms[i] = v;
+      }
+      ef_fill(S.fsk_pol, S.fsk_ms);
+      settings_save();
+      fsk_sync_reset();
+      fsk_sync();
+      return 0;
+    }
+    return 0;
+  }
+  case WM_CTLCOLORSTATIC: {
+    const int id = GetDlgCtrlID((HWND)l);
+    HBRUSH b = dk_ctlcolor(msg, (HDC)w, (HWND)l);
+    if (b && is_class((HWND)l, L"Edit")) return (LRESULT)b;
+    SetBkMode((HDC)w, TRANSPARENT);
+    if (id == ID_EF_NOTE) SetTextColor((HDC)w, S.dark ? DK_DIM : RGB(90, 90, 90));
+    return (LRESULT)(b ? b : GetSysColorBrush(COLOR_BTNFACE));
+  }
+  case WM_CTLCOLOREDIT:
+  case WM_CTLCOLORLISTBOX:
+  case WM_CTLCOLORBTN: {
+    HBRUSH b = dk_ctlcolor(msg, (HDC)w, (HWND)l);
+    if (b) return (LRESULT)b;
+    break;
+  }
+  case WM_DRAWITEM:
+    if (dk_drawitem((const DRAWITEMSTRUCT *)l)) return TRUE;
+    break;
+  case WM_CLOSE:
+    SetFocus(h);
+    DestroyWindow(h);
+    return 0;
+  case WM_DESTROY:
+    g_ef_w = NULL;
+    return 0;
+  }
+  return DefWindowProcW(h, msg, w, l);
+}
+
+static HWND ef_ctl(const wchar_t *cls, const wchar_t *txt, DWORD style, int id, int x, int y, int w, int hh) {
+  HWND c = CreateWindowExW(!wcscmp(cls, L"EDIT") ? WS_EX_CLIENTEDGE : 0, cls, txt, WS_CHILD | WS_VISIBLE | style,
+                           x, y, w, hh, g_ef_w, (HMENU)(INT_PTR)id, GetModuleHandleW(NULL), NULL);
+  SendMessageW(c, WM_SETFONT, (WPARAM)g_font, TRUE);
+  return c;
+}
+
+static void ef_show(void) {
+  if (g_ef_w) { SetForegroundWindow(g_ef_w); return; }
+  static int reg;
+  if (!reg) {
+    WNDCLASSEXW wc = { sizeof wc };
+    wc.lpfnWndProc = ef_proc;
+    wc.hInstance = GetModuleHandleW(NULL);
+    wc.hCursor = LoadCursor(NULL, IDC_ARROW);
+    wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
+    wc.lpszClassName = L"IonoTTYEasyFsk";
+    wc.hIcon = app_icon(0);
+    wc.hIconSm = app_icon(1);
+    RegisterClassExW(&wc);
+    reg = 1;
+  }
+  const int W = 470, M = 12, LX = 150;
+  const DWORD st = WS_POPUP | WS_CAPTION | WS_SYSMENU, ex = WS_EX_DLGMODALFRAME | WS_EX_CONTROLPARENT;
+  g_ef_w = CreateWindowExW(ex, L"IonoTTYEasyFsk", L"IonoTTY by OK2ZAW \x2014 EasyFSK", st, 0, 0, 100, 100,
+                           g_set && IsWindowVisible(g_set) ? g_set : g_hwnd, NULL, GetModuleHandleW(NULL), NULL);
+  const DWORD BT = BS_PUSHBUTTON | WS_TABSTOP, ED = ES_NUMBER | WS_TABSTOP;
+  int y = M;
+  ef_ctl(L"STATIC", L"", SS_LEFT | SS_ENDELLIPSIS, ID_EF_INFO, M, y, W - 2 * M, 18);
+  y += 20;
+  ef_ctl(L"STATIC", L"", SS_LEFT | SS_ENDELLIPSIS, ID_EF_NOW, M, y, W - 2 * M, 18);
+  y += 30;
+  ef_ctl(L"STATIC", L"FSK polarity:", SS_LEFT, 0, M, y + 3, LX - M, 18);
+  HWND pc = ef_ctl(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP, ID_EF_POL, LX, y, 220, 200);
+  SendMessageW(pc, CB_ADDSTRING, 0, (LPARAM)L"Leave as the box has it");
+  SendMessageW(pc, CB_ADDSTRING, 0, (LPARAM)L"Mark = HIGH (+V on FSK out)");
+  SendMessageW(pc, CB_ADDSTRING, 0, (LPARAM)L"Mark = LOW (0 V on FSK out)");
+  y += 32;
+  ef_ctl(L"STATIC", L"PTT lead / tail, ms:", SS_LEFT, 0, M, y + 3, LX - M, 18);
+  ef_ctl(L"EDIT", L"", ED, ID_EF_MS0, LX, y, 60, 22);
+  ef_ctl(L"EDIT", L"", ED, ID_EF_MS0 + 1, LX + 70, y, 60, 22);
+  ef_ctl(L"STATIC", L"before the 1st bit / after the last", SS_LEFT, ID_EF_NOTE, LX + 138, y + 3, W - LX - 138 - M, 18);
+  y += 30;
+  ef_ctl(L"STATIC", L"PA lead / tail, ms:", SS_LEFT, 0, M, y + 3, LX - M, 18);
+  ef_ctl(L"EDIT", L"", ED, ID_EF_MS0 + 2, LX, y, 60, 22);
+  ef_ctl(L"EDIT", L"", ED, ID_EF_MS0 + 3, LX + 70, y, 60, 22);
+  ef_ctl(L"STATIC", L"before PTT / after PTT", SS_LEFT, ID_EF_NOTE, LX + 138, y + 3, W - LX - 138 - M, 18);
+  y += 34;
+  ef_ctl(L"STATIC",
+         L"Speed follows the RTTY speed (45.45, 50 or 75 Bd). An empty field leaves the box's own value. "
+         L"The box keeps the values in its memory; IonoTTY sets them again whenever a box with other "
+         L"values connects. PTT / PA times need firmware 2.2.0 or newer.",
+         SS_LEFT, ID_EF_NOTE, M, y, W - 2 * M, 64);
+  y += 70;
+  ef_ctl(L"BUTTON", L"Read from box", BT, ID_EF_READ, M, y, 110, 26);
+  ef_ctl(L"BUTTON", L"Write to box", BT, ID_EF_WRITE, M + 118, y, 110, 26);
+  HWND ok = ef_ctl(L"BUTTON", L"Close", BT | BS_DEFPUSHBUTTON, IDOK, W - M - 86, y, 86, 26);
+  y += 26 + M;
+  ef_fill(S.fsk_pol, S.fsk_ms);
+  RECT r = { 0, 0, W, y };
+  AdjustWindowRectEx(&r, st, FALSE, ex);
+  RECT m;
+  GetWindowRect(g_set && IsWindowVisible(g_set) ? g_set : g_hwnd, &m);
+  int x = m.left + 40, yy = m.top + 40;
+  if (x < 0) x = 0;
+  if (yy < 0) yy = 0;
+  SetWindowPos(g_ef_w, NULL, x, yy, r.right - r.left, r.bottom - r.top, SWP_NOZORDER);
+  ef_win_refresh();
+  if (S.dark) dk_window(g_ef_w);
+  ShowWindow(g_ef_w, SW_SHOW);
+  SetFocus(ok);
 }
 
 static void tx_send_text(void) {      /* the Send button */
@@ -3904,7 +4166,9 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     if (w == FSK_EV_ECHO) { if (g_txs != TXS_RX) tx_echo((int)l); }
     else if (w == FSK_EV_RX) { if (g_txs != TXS_RX) tx_finish(); }
     else if (w == FSK_EV_LOST) { fsk_close(g_fsk); g_fsk = NULL; tx_finish(); }
+    else if (w == FSK_EV_CFG) fsk_sync();
     tx_status();
+    ef_win_refresh();
     return 0;
   case WM_PICKCALL:
     if (w < NPANE) pick_call((int)w);
@@ -4078,6 +4342,8 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       scp_download(0);
     } else if (id == ID_M_DB) {
       db_show();
+    } else if (id == ID_M_EFSK || id == ID_EFSK) {
+      ef_show();
     } else if (id >= ID_M_DIR0 && id <= ID_M_DIR0 + 2) {
       const int was = spec_mirrored();
       S.spec_dir = id - ID_M_DIR0;
@@ -4381,6 +4647,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
   if (S.dark) dk_apply();
   if (!g_showoff) ShowWindow(h, show);
   if (GetEnvironmentVariableW(L"IONOTTY_SHOW_SETTINGS", NULL, 0)) settings_show();   /* screenshots */
+  if (GetEnvironmentVariableW(L"IONOTTY_SHOW_EASYFSK", NULL, 0)) { settings_show(); ef_show(); }
   if (GetEnvironmentVariableW(L"IONOTTY_SHOW_TCILOG", NULL, 0)) { g_tcilog_open = 1; tcilog_layout(); }
 
   if (g_remote) {
@@ -4399,6 +4666,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
     }
     if (g_set && IsWindowVisible(g_set) && IsDialogMessageW(g_set, &m)) continue;
     if (g_about_w && IsDialogMessageW(g_about_w, &m)) continue;
+    if (g_ef_w && IsDialogMessageW(g_ef_w, &m)) continue;
     if (!IsDialogMessageW(h, &m)) {
       TranslateMessage(&m);
       DispatchMessageW(&m);
