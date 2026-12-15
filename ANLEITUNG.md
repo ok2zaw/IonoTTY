@@ -1,11 +1,16 @@
 # IonoTTY by OK2ZAW: Anleitung
 
-Programmversion 0.12.0. Die Anleitung beschreibt, was IonoTTY kann und wie
+Programmversion 0.13.0. Die Anleitung beschreibt, was IonoTTY kann und wie
 man es mit Logger und Funkgerät verbindet. Am Ende zeigt sie, wie die
 Kommunikation mit den DXLog-Fenstern und mit der EasyFSK/TinyFSK-Box
 aussieht.
 
 Andere Sprachen: [Čeština](NAVOD.md) · [English](GUIDE.md)
+
+**Neu in 0.13.0** (Einzelheiten in Kapitel 6.5):
+
+- **Einstellungen der EasyFSK-Box** (Settings → EasyFSK…): FSK-Polarität
+  und die PTT- und PA-Zeiten (lead / tail) und was die Box meldet.
 
 **Neu in 0.12.0** (Einzelheiten im Kapitel zum Menü View):
 

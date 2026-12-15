@@ -8,11 +8,18 @@
 </head><body>
 <section id="ionotty-by-ok2zaw-návod" class="level1">
 <h1>IonoTTY by OK2ZAW: návod</h1>
-<p>Verze programu 0.12.0. Návod popisuje, co IonoTTY umí, jak ho zapojit
+<p>Verze programu 0.13.0. Návod popisuje, co IonoTTY umí, jak ho zapojit
 s loggerem a rádiem, a na konci ukazuje, jak vypadá komunikace s okny
 DXLogu a s krabičkou EasyFSK/TinyFSK.</p>
 <p>Další jazyky: <a href="guide.html">English</a> · <a
 href="anleitung.html">Deutsch</a></p>
+<p><strong>Novinky ve verzi 0.13.0</strong> (podrobně v kapitole
+6.5):</p>
+<ul>
+<li><strong>Nastavení krabičky EasyFSK</strong> (Settings → EasyFSK…):
+polarita FSK a časy PTT a PA (lead / tail), přehled toho, co krabička
+hlásí.</li>
+</ul>
 <p><strong>Novinky ve verzi 0.12.0</strong> (podrobně v kapitole o menu
 View):</p>
 <ul>
@@ -464,6 +471,16 @@ port: její COM port.</li>
 <li>Tento COM port nesmí mít otevřený logger (CAT ani PTT).</li>
 <li>Logger vysílá jako s MMTTY. IonoTTY pošle krabičce text a krabička
 sama dělá Baudot, časování, FSK, PTT a sekvencer PA.</li>
+<li>Tlačítko <strong>EasyFSK…</strong> vedle portu (nebo Settings →
+EasyFSK box…) otevře nastavení krabičky: polaritu FSK (mark = HIGH /
+LOW) a časy PTT lead / tail a PA lead / tail v ms. Nahoře je vidět, co
+krabička právě hlásí (verze firmware, rychlost, polarita, časy).
+<strong>Read from box</strong> načte hodnoty z krabičky do polí,
+<strong>Write to box</strong> je uloží a pošle do krabičky. Prázdné pole
+= nechat hodnotu krabičky. Krabička si hodnoty drží v EEPROM; když se
+připojí krabička s jinými hodnotami, IonoTTY je nastaví znovu. Rychlost
+se řídí rychlostí RTTY (45,45 / 50 / 75 Bd). Časy PTT / PA umí firmware
+2.2.0 a novější.</li>
 </ol>
 </section>
 <section id="66-sdr-přes-tci-expertsdr23-a-další" class="level3">

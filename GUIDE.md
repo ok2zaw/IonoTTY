@@ -1,11 +1,16 @@
 # IonoTTY by OK2ZAW: user guide
 
-Program version 0.12.0. This guide describes what IonoTTY can do and how to
+Program version 0.13.0. This guide describes what IonoTTY can do and how to
 connect it to a logger and a radio. At the end it shows what the
 communication with the DXLog windows and with the EasyFSK/TinyFSK box looks
 like.
 
 Other languages: [Čeština](NAVOD.md) · [Deutsch](ANLEITUNG.md)
+
+**New in 0.13.0** (details in chapter 6.5):
+
+- **EasyFSK box settings** (Settings → EasyFSK…): FSK polarity and the PTT
+  and PA lead / tail times, and what the box reports.
 
 **New in 0.12.0** (details in the View menu chapter):
 

@@ -1,10 +1,15 @@
 # IonoTTY by OK2ZAW: návod
 
-Verze programu 0.12.0. Návod popisuje, co IonoTTY umí, jak ho zapojit
+Verze programu 0.13.0. Návod popisuje, co IonoTTY umí, jak ho zapojit
 s loggerem a rádiem, a na konci ukazuje, jak vypadá komunikace s okny
 DXLogu a s krabičkou EasyFSK/TinyFSK.
 
 Další jazyky: [English](GUIDE.md) · [Deutsch](ANLEITUNG.md)
+
+**Novinky ve verzi 0.13.0** (podrobně v kapitole 6.5):
+
+- **Nastavení krabičky EasyFSK** (Settings → EasyFSK…): polarita FSK
+  a časy PTT a PA (lead / tail), přehled toho, co krabička hlásí.
 
 **Novinky ve verzi 0.12.0** (podrobně v kapitole o menu View):
 
