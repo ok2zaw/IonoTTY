@@ -23,6 +23,8 @@ typedef struct Scp Scp;
 Scp  *scp_load(const char *path);
 Scp  *scp_from_list(const char *const *calls, int n);
 int   scp_count(const Scp *s);
+/* the i-th call (0..scp_count−1) and its SCP_SRC_* bits */
+const char *scp_at(const Scp *s, int i, int *src);
 /* 0 when the call is not in the list, else where it came from (SCP_SRC_*) */
 int   scp_has(const Scp *s, const char *call);
 void  scp_free(Scp *s);

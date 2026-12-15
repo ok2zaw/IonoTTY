@@ -95,6 +95,15 @@ int main(int argc, char **argv) {
     const double hop = getenv("IONOTTY_DEEP_HOP") ? atof(getenv("IONOTTY_DEEP_HOP")) : 4.0;
     const double minp = getenv("IONOTTY_DEEP_MINP") ? atof(getenv("IONOTTY_DEEP_MINP")) : 0.0;
     DeepDec *dd = deep_new(rate, mark, space, getenv("IONOTTY_DEEP_REV") != NULL, hop);
+    /* 0.13.0: IONOTTY_DEEP_LEX=1 reads calls with the list (IONOTTY_SCP …);
+     * IONOTTY_DEEP_TAU (4), IONOTTY_DEEP_DIST (2), IONOTTY_DEEP_BONUS (2) */
+    DeepLex *lex = NULL;
+    if (getenv("IONOTTY_DEEP_LEX") && atoi(getenv("IONOTTY_DEEP_LEX"))) {
+      lex = deeplex_new(scp);
+      deep_set_lexicon(dd, lex, getenv("IONOTTY_DEEP_TAU") ? atof(getenv("IONOTTY_DEEP_TAU")) : 4.0,
+                       getenv("IONOTTY_DEEP_DIST") ? atoi(getenv("IONOTTY_DEEP_DIST")) : 2,
+                       getenv("IONOTTY_DEEP_BONUS") ? atof(getenv("IONOTTY_DEEP_BONUS")) : 2.0);
+    }
     if (getenv("IONOTTY_DEEP_WIN") || getenv("IONOTTY_DEEP_GUARD"))
       deep_set_window(dd, getenv("IONOTTY_DEEP_WIN") ? atof(getenv("IONOTTY_DEEP_WIN")) : 12.0,
                       getenv("IONOTTY_DEEP_GUARD") ? atof(getenv("IONOTTY_DEEP_GUARD")) : 0.5);
@@ -136,7 +145,13 @@ int main(int argc, char **argv) {
     }
     putchar('\n');
     if (getenv("IONOTTY_DEEP_LAG")) fprintf(stderr, "lag %.2f\n", deep_mean_lag(dd));
+    if (getenv("IONOTTY_DEEP_LEXSTAT")) {
+      long lw, lc;
+      deep_lexicon_stats(dd, &lw, &lc);
+      fprintf(stderr, "lex %d calls, words %ld, changed %ld\n", deeplex_count(lex), lw, lc);
+    }
     deep_free(dd);
+    deeplex_free(lex);
     return 0;
   }
 #endif

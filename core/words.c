@@ -200,6 +200,12 @@ Scp *scp_from_list(const char *const *calls, int n) {
 
 int scp_count(const Scp *s) { return s ? s->n : 0; }
 
+const char *scp_at(const Scp *s, int i, int *src) {
+  if (!s || i < 0 || i >= s->n) return NULL;
+  if (src) *src = s->v[i].src ? s->v[i].src : SCP_SRC_SCP;
+  return s->v[i].s;
+}
+
 int scp_has(const Scp *s, const char *call) {
   if (!s) return 0;
   const int l = (int)strlen(call);

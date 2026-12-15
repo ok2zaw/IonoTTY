@@ -119,6 +119,7 @@ typedef struct {
   int     spec_dir;              /* spectrum direction: 0 auto (TCI mode), 1 normal, 2 mirrored (LSB) */
   int     rf_scale;              /* RF kHz under the audio Hz (VFO from TCI) */
   int     conf_col;              /* received letters coloured by confidence */
+  int     deep_lex;              /* C reads calls with the callsign list (0.13.0) */
 } Settings;
 
 static Settings S = {
@@ -204,6 +205,7 @@ static void settings_load(void) {
   if (S.to_app < 0 || S.to_app > 4) S.to_app = 0;
   S.deep_on = ini_get_i(L"decoder_c", S.deep_on);
   S.deep_mode = ini_get_i(L"decoder_c_mode", S.deep_mode) ? 1 : 0;
+  S.deep_lex = ini_get_i(L"decoder_c_lex", 1) ? 1 : 0;
   S.show_tx = ini_get_i(L"show_tx_bar", S.show_tx) != 0;
   S.show_ctl = ini_get_i(L"show_controls_bar", S.show_ctl) != 0;
   S.show_spec = ini_get_i(L"show_spectrum", S.show_spec) != 0;
@@ -293,6 +295,7 @@ static void settings_save(void) {
   ini_set_i(L"logger_decoder", S.to_app);
   ini_set_i(L"decoder_c", S.deep_on);
   ini_set_i(L"decoder_c_mode", S.deep_mode);
+  ini_set_i(L"decoder_c_lex", S.deep_lex);
   ini_set_i(L"show_tx_bar", S.show_tx);
   ini_set_i(L"show_controls_bar", S.show_ctl);
   ini_set_i(L"show_spectrum", S.show_spec);
@@ -393,6 +396,12 @@ static float bp_run(Bp2 *f, float x) {
 #ifdef IONOTTY_DEEP
 static DeepDec  *g_deep;
 static unsigned  g_deep_gen;
+static DeepLex  *g_lex;             /* the callsign list as C reads it (0.13.0) */
+/* tools/decode_wav on 70 channels of contest recordings (0.13.0): tau 4 nats,
+ * up to 2 characters, calls copied twice here 2 nats more likely */
+static void deep_lex_apply(void) {
+  if (g_deep && S.deep_lex) deep_set_lexicon(g_deep, g_lex, 4.0, 2, 2.0);
+}
 #endif
 static int       g_deep_state;      /* 0 off, 1 running, 2 not 45.45/170, 3 no network */
 
@@ -456,6 +465,7 @@ static void dsp_rebuild_locked(void) {
        * same copy on the test sets (0.6.1); 0.6.0 had 12 s every 4 s. */
       g_deep = deep_new(AUDIO_FS, S.mark, S.space, S.rev, S.deep_mode ? 2.0 : 0.5);
       if (g_deep) deep_set_window(g_deep, S.deep_mode ? 8.0 : 6.0, 0.5);
+      deep_lex_apply();
       g_deep_state = g_deep ? 1 : 3;
     }
   }
@@ -933,6 +943,17 @@ static void scp_reload(void) {
   }
   if (S.db_hist && S.db_hist_path[0]) { to_acp(S.db_hist_path, path, sizeof path); g_db_n[2] = scpb_add_history(b, path); }
   g_scp = scpb_finish(b);
+#ifdef IONOTTY_DEEP
+  {                       /* C's copy of the list, swapped under the audio lock */
+    DeepLex *nl = deeplex_new(g_scp), *old;
+    EnterCriticalSection(&g_lock);
+    old = g_lex;
+    g_lex = nl;
+    if (g_deep) deep_set_lexicon(g_deep, S.deep_lex ? g_lex : NULL, 4.0, 2, S.deep_lex ? 2.0 : 0.0);
+    LeaveCriticalSection(&g_lock);
+    deeplex_free(old);
+  }
+#endif
   if (S.db_cty) {
     db_path(DB_CTY, wp);
     to_acp(wp, path, sizeof path);
@@ -1038,7 +1059,7 @@ enum {
   ID_PAUSE = 290,                     /* + pane: pause / play the text */
   /* menu (0.5.2) */
   ID_M_EXIT = 300, ID_M_WF, ID_M_SETTINGS, ID_M_SCPDL, ID_M_ABOUT, ID_M_CLEAR, ID_M_AGC, ID_M_DEEP, ID_M_DEEPLOW, ID_M_DECA, ID_M_DECB, ID_M_TXBAR, ID_M_CTLBAR, ID_M_SPEC, ID_M_DB, ID_M_TOP, ID_M_DARK, ID_M_RESETSZ, ID_M_CLICKTUNE,
-  ID_M_RFSCALE = 335, ID_M_CONFCOL = 336,
+  ID_M_RFSCALE = 335, ID_M_CONFCOL = 336, ID_M_DEEPLEX = 337,
   ID_M_DIR0 = 330,                    /* + 0 auto, 1 normal, 2 mirrored */
   ID_M_SPAN0 = 320,                   /* + index into g_spans */
 };
@@ -1559,6 +1580,7 @@ static void ui_sync(void) {
     CheckMenuItem(g_menu, ID_M_AGC, S.agc ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(g_menu, ID_M_DEEP, S.deep_on ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(g_menu, ID_M_DEEPLOW, S.deep_mode ? MF_CHECKED : MF_UNCHECKED);
+    CheckMenuItem(g_menu, ID_M_DEEPLEX, S.deep_lex ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(g_menu, ID_M_DECA, S.dec_a ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(g_menu, ID_M_DECB, S.dec_b ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(g_menu, ID_M_TXBAR, S.show_tx ? MF_CHECKED : MF_UNCHECKED);
@@ -2930,6 +2952,7 @@ static void menu_create(void) {
   AppendMenuW(dm, MF_STRING, ID_M_DECB, L"&B: ATC + Bayes decoder");
   AppendMenuW(dm, MF_SEPARATOR, 0, NULL);
   AppendMenuW(dm, MF_STRING, ID_M_DEEPLOW, L"C: &low CPU (text ~4 s late)");
+  AppendMenuW(dm, MF_STRING, ID_M_DEEPLEX, L"C: read calls with the callsign &list");
   AppendMenuW(g_menu, MF_POPUP, (UINT_PTR)dm, L"&Decode");
   AppendMenuW(g_menu, MF_POPUP, (UINT_PTR)st, L"&Settings");
   AppendMenuW(g_menu, MF_POPUP, (UINT_PTR)hp, L"&Help");
@@ -4111,6 +4134,10 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       layout();
     } else if (id == ID_M_DEEPLOW) {
       S.deep_mode = !S.deep_mode;
+      dsp_rebuild();
+      ui_sync();
+    } else if (id == ID_M_DEEPLEX) {
+      S.deep_lex = !S.deep_lex;
       dsp_rebuild();
       ui_sync();
     } else if (id >= ID_FMINUS && id < ID_FMINUS + NPANE) {

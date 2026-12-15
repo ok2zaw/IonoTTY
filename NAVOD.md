@@ -162,6 +162,14 @@ viz kapitola 8).
 - **C: low CPU**: C počítá méně často. Zpoždění je asi 4 s, zátěž CPU asi
   2 % místo 8 %. Hodí se pro slabší PC. Když C na vašem PC nestíhá, objeví
   se varování v logu v Settings.
+- **C: read calls with the callsign list** (výchozí zapnuto): když C přečte
+  slovo, které vypadá jako značka, ale není v seznamu značek (MASTER.SCP,
+  historie) a na kanálu ještě nepadlo dvakrát, porovná ho s podobnými
+  značkami (liší se nejvýš o 2 znaky). Pokud síť podle svých vlastních
+  pravděpodobností hodnotí značku ze seznamu skoro stejně jako přečtený text,
+  vypíše značku ze seznamu. Jasně přečtený text seznam nikdy nepřebije. Na
+  nahrávkách ze závodu: o 4–13 % víc správně přečtených značek, o 17–36 %
+  méně chybných.
 
 Vypnutý dekodér zmizí i se svým oknem.
 

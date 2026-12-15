@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.16)
 project(ionotty C)
 set(CMAKE_C_STANDARD 11)
 
-add_library(rttycore STATIC core/rtty_dec.c core/front.c core/spectrum.c core/words.c core/cty.c core/tx.c core/zoomfft.c)
+add_library(rttycore STATIC core/rtty_dec.c core/front.c core/spectrum.c core/words.c core/deeplex.c core/cty.c core/tx.c core/zoomfft.c)
 target_include_directories(rttycore PUBLIC core)
 if(NOT MSVC)
   target_link_libraries(rttycore PUBLIC m)
