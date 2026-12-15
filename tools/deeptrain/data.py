@@ -226,9 +226,12 @@ class Backgrounds:
             path, off, frames = self.files[rng.integers(len(self.files))]
             n_in = n_out * (IQ_FS // RATE)
             start = int(rng.integers(0, frames - n_in))
-            with open(path, "rb") as f:
-                f.seek(off + 6 * start)
-                b = np.frombuffer(f.read(6 * n_in), np.uint8)
+            try:
+                with open(path, "rb") as f:
+                    f.seek(off + 6 * start)
+                    b = np.frombuffer(f.read(6 * n_in), np.uint8)
+            except OSError:                       # disk gone (sleep, unplugged): try again later
+                continue
             if len(b) < 6 * n_in:
                 continue
             b = b.reshape(-1, 3).astype(np.int32)
@@ -275,6 +278,61 @@ class Backgrounds:
         return bool((np.abs(centres - f0) < 250).any())
 
 
+BG_CACHE = "bg_cache.npy"
+BG_SECONDS = 12
+
+
+def build_bg_cache(recordings, path, count=600, seed=99):
+    """Save `count` stretches of band noise (BG_SECONDS each, complex baseband)
+    so that training does not need the recordings' disk any more."""
+    if os.path.exists(path):
+        return
+    bg = Backgrounds(recordings, True, seed)
+    if len(bg) == 0:
+        raise SystemExit(f"no IQ recordings in {recordings}")
+    n = BG_SECONDS * RATE
+    out = np.zeros((count, n), np.complex64)
+    i = 0
+    while i < count:
+        z = bg.get(n)
+        if z is None:
+            continue
+        out[i] = z
+        i += 1
+        if i % 50 == 0:
+            print(f"band noise for training: {i}/{count}", flush=True)
+    np.save(path + ".tmp.npy", out)
+    os.replace(path + ".tmp.npy", path)
+
+
+class CachedBackgrounds:
+    """Band noise from build_bg_cache(): a random 6 s of a random stretch."""
+
+    def __init__(self, path, seed=None):
+        self.z = np.load(path, mmap_mode="r")
+        self.rng = np.random.default_rng(seed)
+
+    def __len__(self):
+        return len(self.z)
+
+    def get(self, n_out, tries=1):
+        row = self.z[self.rng.integers(len(self.z))]
+        st = int(self.rng.integers(0, len(row) - n_out + 1))
+        z = np.array(row[st:st + n_out])
+        return z if self.rng.random() < 0.5 else np.conj(z)
+
+
+def backgrounds(src, mirror=True, seed=None):
+    """Noise source: a bg_cache.npy (file or folder holding one), else a folder of recordings."""
+    if not src:
+        return None
+    c = src if src.endswith(".npy") else os.path.join(src, BG_CACHE)
+    if os.path.isfile(c):
+        return CachedBackgrounds(c, seed)
+    b = Backgrounds(src, mirror, seed)
+    return b if len(b) else None
+
+
 # ---- windows ----------------------------------------------------------------------------------
 
 class WindowGen:
@@ -283,9 +341,7 @@ class WindowGen:
         self.rng = np.random.default_rng(seed)
         self.text = TextGen(calls, seed)
         self.n = int(seconds * RATE)
-        self.bg = Backgrounds(recordings, mirror, seed) if recordings else None
-        if self.bg is not None and len(self.bg) == 0:
-            self.bg = None
+        self.bg = backgrounds(recordings, mirror, seed)
 
     def window(self, snr_db=None):
         """(tile [T][13] float32, codes list, info dict)."""
@@ -356,9 +412,7 @@ class RealGen:
         self.shards = shards
         self.rr = random.Random(seed)
         self.rng = np.random.default_rng(seed)
-        self.bg = Backgrounds(recordings, True, seed) if recordings else None
-        if self.bg is not None and len(self.bg) == 0:
-            self.bg = None
+        self.bg = backgrounds(recordings, True, seed)
         self.cache, self.ncache, self.uses = [], cache, 0
 
     def _load(self, path):

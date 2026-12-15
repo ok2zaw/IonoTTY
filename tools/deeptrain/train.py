@@ -142,6 +142,7 @@ def main():
     ap.add_argument("--val-every", type=int, default=1000)
     ap.add_argument("--real", help="folder from prep_real.py: real stations labelled by decoder C")
     ap.add_argument("--real-frac", type=float, default=0.7, help="share of real windows in a batch")
+    ap.add_argument("--no-cache", action="store_true", help="read band noise from the recordings all the time")
     ap.add_argument("--no-mirror", action="store_true", help="(not used yet: the recordings' IQ is conjugated)")
     a = ap.parse_args()
 
@@ -177,6 +178,13 @@ def main():
             return a.lr * (s + 1) / warm
         return a.lr * 0.5 * (1 + math.cos(math.pi * min(1.0, (s - warm) / max(1, a.steps - warm))))
 
+    noise = a.recordings
+    if a.recordings and not a.no_cache:
+        # band noise copied once to the output folder: after that training
+        # does not touch the recordings' disk (it may sleep or be unplugged)
+        noise = os.path.join(a.out, data.BG_CACHE)
+        data.build_bg_cache(a.recordings, noise)
+    a.recordings = noise
     val = validation_set(os.path.join(a.out, "val.npz"), a.recordings, calls, a.seconds)
     train_real = []
     if a.real:

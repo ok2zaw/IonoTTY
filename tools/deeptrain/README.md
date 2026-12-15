@@ -37,6 +37,7 @@ Stejná proměnná funguje i pro `ionotty.exe`.
 stanice a nechá je přečíst současným C. Ponechá jen okna, která C přečte jistě
 a shodně se sousedním oknem. Testovací hodiny (20m 12. 12. 13Z, 80m 12. 12. 18Z)
 vynechá. Po přerušení stačí spustit znovu, hotové úseky přeskočí.
+Šum z pásma si `train.py` na začátku jednou uloží do `--out` (bg_cache.npy, ~180 MB), pak už disk s nahrávkami nepotřebuje.
 `train.py --real` pak ze 70 % trénuje na těchto oknech s přidaným šumem z pásma
 (o 3 až 20 dB slabší) a posunem ±20 Hz. V `log.csv` přibudou sloupce
 `err_r0` (okna tak, jak jsou) a `err_r-10` (o 10 dB slabší).
