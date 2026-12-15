@@ -183,7 +183,8 @@ def main():
         # band noise copied once to the output folder: after that training
         # does not touch the recordings' disk (it may sleep or be unplugged)
         noise = os.path.join(a.out, data.BG_CACHE)
-        data.build_bg_cache(a.recordings, noise)
+        if not data.build_bg_cache(a.recordings, noise):
+            noise = None
     a.recordings = noise
     val = validation_set(os.path.join(a.out, "val.npz"), a.recordings, calls, a.seconds)
     train_real = []

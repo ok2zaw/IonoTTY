@@ -286,10 +286,12 @@ def build_bg_cache(recordings, path, count=600, seed=99):
     """Save `count` stretches of band noise (BG_SECONDS each, complex baseband)
     so that training does not need the recordings' disk any more."""
     if os.path.exists(path):
-        return
+        return True
     bg = Backgrounds(recordings, True, seed)
     if len(bg) == 0:
-        raise SystemExit(f"no IQ recordings in {recordings}")
+        print(f"WARNING: no IQ recordings readable in {recordings} (disk not connected?): "
+              f"training goes on with white noise instead of band noise", flush=True)
+        return False
     n = BG_SECONDS * RATE
     out = np.zeros((count, n), np.complex64)
     i = 0
@@ -303,6 +305,7 @@ def build_bg_cache(recordings, path, count=600, seed=99):
             print(f"band noise for training: {i}/{count}", flush=True)
     np.save(path + ".tmp.npy", out)
     os.replace(path + ".tmp.npy", path)
+    return True
 
 
 class CachedBackgrounds:
