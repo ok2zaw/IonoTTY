@@ -49,15 +49,21 @@ def edit_distance(a, b):
 
 
 class Windows(torch.utils.data.IterableDataset):
-    def __init__(self, recordings, calls, seconds, seed):
+    def __init__(self, recordings, calls, seconds, seed, real=(), real_frac=0.0):
         self.recordings, self.calls, self.seconds, self.seed = recordings, calls, seconds, seed
+        self.real, self.real_frac = list(real), real_frac
 
     def __iter__(self):
         wi = torch.utils.data.get_worker_info()
         seed = self.seed * 1000 + (wi.id if wi else 0)
         g = data.WindowGen(self.recordings, self.calls, self.seconds, seed=seed)
+        rg = data.RealGen(self.real, self.recordings, seed=seed) if self.real else None
+        rr = random.Random(seed)
         while True:
-            tile, codes, _ = g.window()
+            if rg is not None and rr.random() < self.real_frac:
+                tile, codes, _ = rg.window()
+            else:
+                tile, codes, _ = g.window()
             yield torch.from_numpy(tile), torch.tensor(codes, dtype=torch.long)
 
 
@@ -82,9 +88,29 @@ def validation_set(path, recordings, calls, seconds, n_per_snr=60):
     return items
 
 
+def real_validation_set(path, shards, recordings, n=80):
+    """Held-out real windows, as they are (key 'r0') and 10 dB weaker ('r-10')."""
+    if os.path.exists(path):
+        z = np.load(path, allow_pickle=True)
+        return list(z["items"])
+    g = data.RealGen(shards, recordings, seed=4321, cache=len(shards))
+    rr = random.Random(4321)
+    items = []
+    for key, drop in (("r0", 0.0), ("r-10", 10.0)):
+        for _ in range(n):
+            sh = g.cache[rr.randrange(len(g.cache))] if g.cache else g._shard()
+            i = rr.randrange(len(sh["codes"]))
+            zz = sh["z"][i].astype(np.float32).view(np.complex64)[:, 0]
+            snr, n0 = float(sh["snr"][i, 0]), float(sh["snr"][i, 1])
+            tile = g.make(zz, snr, n0, min(drop, max(0.0, snr + 9)), 0.0)
+            items.append((key, tile, np.array(sh["codes"][i], np.int64)))
+    np.savez(path, items=np.array(items, dtype=object))
+    return items
+
+
 def validate(net, items, device):
     net.eval()
-    err = {s: [0, 0] for s in VAL_SNRS}
+    err = {s: [0, 0] for s in dict.fromkeys(c[0] for c in items)}
     with torch.no_grad():
         for i in range(0, len(items), 32):
             chunk = items[i:i + 32]
@@ -114,6 +140,8 @@ def main():
     ap.add_argument("--ckpt-every", type=int, default=200)
     ap.add_argument("--export-every", type=int, default=2000)
     ap.add_argument("--val-every", type=int, default=1000)
+    ap.add_argument("--real", help="folder from prep_real.py: real stations labelled by decoder C")
+    ap.add_argument("--real-frac", type=float, default=0.7, help="share of real windows in a batch")
     ap.add_argument("--no-mirror", action="store_true", help="(not used yet: the recordings' IQ is conjugated)")
     a = ap.parse_args()
 
@@ -150,14 +178,24 @@ def main():
         return a.lr * 0.5 * (1 + math.cos(math.pi * min(1.0, (s - warm) / max(1, a.steps - warm))))
 
     val = validation_set(os.path.join(a.out, "val.npz"), a.recordings, calls, a.seconds)
+    train_real = []
+    if a.real:
+        shards = data.real_shards(a.real)
+        vs = [p for p in shards if data.is_val_shard(p)]
+        train_real = [p for p in shards if not data.is_val_shard(p)]
+        print(f"real: {len(train_real)} stretches for training, {len(vs)} for validation", flush=True)
+        if vs:
+            val += real_validation_set(os.path.join(a.out, "val_real.npz"), vs, a.recordings)
+    keys = list(dict.fromkeys(c[0] for c in val))
     logp = os.path.join(a.out, "log.csv")
     if not os.path.exists(logp):
         with open(logp, "w", newline="") as f:
-            csv.writer(f).writerow(["step", "time", "loss"] + [f"err_{s}dB" for s in VAL_SNRS])
+            csv.writer(f).writerow(["step", "time", "loss"] + [f"err_{s}" + ("" if str(s).startswith("r") else "dB")
+                                                               for s in keys])
         e = validate(net, val, device)
         with open(logp, "a", newline="") as f:
-            csv.writer(f).writerow([step, time.strftime("%Y-%m-%d %H:%M:%S"), ""] + [f"{e[s]:.4f}" for s in VAL_SNRS])
-        print("start:", " ".join(f"{s}dB {e[s]:.3f}" for s in VAL_SNRS), flush=True)
+            csv.writer(f).writerow([step, time.strftime("%Y-%m-%d %H:%M:%S"), ""] + [f"{e[s]:.4f}" for s in keys])
+        print("start:", " ".join(f"{s} {e[s]:.3f}" for s in keys), flush=True)
 
     def save():
         tmp = ck + ".tmp"
@@ -179,7 +217,7 @@ def main():
     signal.signal(signal.SIGINT, on_signal)
     signal.signal(signal.SIGTERM, on_signal)
 
-    ds = Windows(a.recordings, calls, a.seconds, seed=random.randrange(1 << 30))
+    ds = Windows(a.recordings, calls, a.seconds, seed=random.randrange(1 << 30), real=train_real, real_frac=a.real_frac)
     dl = torch.utils.data.DataLoader(ds, batch_size=a.batch, num_workers=a.workers, collate_fn=collate,
                                      persistent_workers=a.workers > 0, prefetch_factor=4 if a.workers else None)
     ctc = torch.nn.CTCLoss(blank=drtty.BLANK, zero_infinity=True)
@@ -211,8 +249,8 @@ def main():
             e = validate(net, val, device)
             with open(logp, "a", newline="") as f:
                 csv.writer(f).writerow([step, time.strftime("%Y-%m-%d %H:%M:%S"), f"{np.mean(losses[-a.val_every:]):.4f}"]
-                                       + [f"{e[s]:.4f}" for s in VAL_SNRS])
-            print("val:", " ".join(f"{s}dB {e[s]:.3f}" for s in VAL_SNRS), flush=True)
+                                       + [f"{e[s]:.4f}" for s in keys])
+            print("val:", " ".join(f"{s} {e[s]:.3f}" for s in keys), flush=True)
         if step % a.export_every == 0:
             export()
     save()

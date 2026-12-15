@@ -324,3 +324,82 @@ class WindowGen:
         audio = np.real(np.conj(x) * np.exp(2j * np.pi * CENTRE_HZ * t)).astype(np.float32)
         tile = spectrogram(audio)
         return tile, inside, dict(snr=snr_db, **p)
+
+
+# ---- real windows (prep_real.py) --------------------------------------------------------------
+
+def _noise_psd(z):
+    P = np.abs(np.fft.fft(z)) ** 2 / len(z)
+    f = np.fft.fftfreq(len(z), 1 / RATE)
+    return float(np.median(P[(np.abs(f) > 200) & (np.abs(f) < 1400)]))
+
+
+def real_shards(folder):
+    out = []
+    for r, _, ns in os.walk(folder):
+        out += [os.path.join(r, n) for n in ns if n.endswith(".npz") and not n.endswith(".tmp.npz")]
+    return sorted(out)
+
+
+def is_val_shard(path):
+    """About one stretch in 20 is kept apart for validation."""
+    import zlib
+    return zlib.crc32(os.path.basename(path).encode()) % 20 == 0
+
+
+class RealGen:
+    """Windows of real stations labelled by the teacher (prep_real.py), made
+    harder: band noise added (SNR down by 0..20 dB, not below about -9 dB)
+    and the whole window moved by up to +-20 Hz."""
+
+    def __init__(self, shards, recordings=None, seed=None, cache=4):
+        self.shards = shards
+        self.rr = random.Random(seed)
+        self.rng = np.random.default_rng(seed)
+        self.bg = Backgrounds(recordings, True, seed) if recordings else None
+        if self.bg is not None and len(self.bg) == 0:
+            self.bg = None
+        self.cache, self.ncache, self.uses = [], cache, 0
+
+    def _load(self, path):
+        d = np.load(path, allow_pickle=True)
+        if len(d["scale"]) == 0:
+            return None
+        return dict(z=d["z"], snr=d["snr"], codes=list(d["codes"]))
+
+    def _shard(self):
+        while len(self.cache) < self.ncache or self.uses > 64:
+            if self.uses > 64 and self.cache:
+                self.cache.pop(0)
+            self.uses = 0
+            s = self._load(self.shards[self.rr.randrange(len(self.shards))])
+            if s is not None:
+                self.cache.append(s)
+        self.uses += 1
+        return self.cache[self.rr.randrange(len(self.cache))]
+
+    def make(self, z, snr, n0, drop, shift_hz):
+        n = len(z)
+        if drop > 0:
+            bg = self.bg.get(n) if self.bg is not None else None
+            if bg is None:
+                bg = (self.rng.standard_normal(n) + 1j * self.rng.standard_normal(n)).astype(np.complex64)
+            # noise power so that snr goes down by `drop`: N_add = N0 (10^(drop/10) - 1)
+            k = n0 * (10 ** (drop / 10) - 1) / max(_noise_psd(bg), 1e-20)
+            z = z + bg * math.sqrt(k)
+        if shift_hz:
+            z = z * np.exp(2j * np.pi * shift_hz * np.arange(n) / RATE)
+        t = np.arange(n) / RATE
+        audio = np.real(np.conj(z) * np.exp(2j * np.pi * CENTRE_HZ * t)).astype(np.float32)
+        return spectrogram(audio)
+
+    def window(self):
+        s = self._shard()
+        i = self.rr.randrange(len(s["codes"]))
+        z = s["z"][i].astype(np.float32).view(np.complex64)[:, 0]
+        snr, n0 = float(s["snr"][i, 0]), float(s["snr"][i, 1])
+        drop = 0.0
+        if self.rr.random() < 0.75:
+            drop = min(self.rr.uniform(3, 20), max(0.0, snr + 9))
+        tile = self.make(z, snr, n0, drop, self.rr.uniform(-20, 20))
+        return tile, [int(c) for c in s["codes"][i]], dict(snr=snr - drop)

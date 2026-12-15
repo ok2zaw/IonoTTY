@@ -25,3 +25,18 @@ Startuje z vah e04 (`weights/deeprtty.bin`), drží je poblíž (L2-SP), vstupn�
     IONOTTY_DEEP_BLOB=~/deeprtty-run1/deeprtty-latest.bin decode_wav kanal.wav 2125 2295 45.45 1
 
 Stejná proměnná funguje i pro `ionotty.exe`.
+
+## Učení na skutečných signálech (2. kolo)
+
+    caffeinate -i python3 tools/deeptrain/prep_real.py \
+        --recordings "/Volumes/OL7M2/testovaci nahravky RTTY/more" --out ~/deeprtty-real
+    caffeinate -i python3 tools/deeptrain/train.py \
+        --recordings "/Volumes/OL7M2/testovaci nahravky RTTY/more" --real ~/deeprtty-real --out ~/deeprtty-run2
+
+`prep_real.py` vezme z každé hodinové nahrávky 6 úseků po 2 minutách, najde
+stanice a nechá je přečíst současným C. Ponechá jen okna, která C přečte jistě
+a shodně se sousedním oknem. Testovací hodiny (20m 12. 12. 13Z, 80m 12. 12. 18Z)
+vynechá. Po přerušení stačí spustit znovu, hotové úseky přeskočí.
+`train.py --real` pak ze 70 % trénuje na těchto oknech s přidaným šumem z pásma
+(o 3 až 20 dB slabší) a posunem ±20 Hz. V `log.csv` přibudou sloupce
+`err_r0` (okna tak, jak jsou) a `err_r-10` (o 10 dB slabší).
