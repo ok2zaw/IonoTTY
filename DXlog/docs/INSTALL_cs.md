@@ -73,11 +73,25 @@ Okna **IonoTTY UDP A** a **B** fungují stejně jako okno IonoTTY, každé má v
 | **Klik na značku** | Vymaže vstupní řádek (Alt+W) a zapíše značku. |
 | **Klik na číslo** (např. `015`) | Přepíše pole, ve kterém v DXLogu stojí kurzor (číslo spojení, zóna…). |
 | **Ctrl+klik na libovolné slovo** | Přepíše aktuální pole tímto slovem (jméno, stát…). |
+| **Klik na číslo s chybou** (např. `1T4`) | Opraví chybu přeřazení písmena/číslice v RTTY (QWERTYUIOP = 1234567890) a zapíše `154` do aktuálního pole. |
+| **Shift+klik na řádek QTC** | Vyplní Time, Call a Serial v okně QTC v DXlogu (WAE), viz níže. |
+| **Shift+klik na jiné slovo** | Vynutí převod písmen na číslice (`TOO` → `599`) a zapíše do aktuálního pole. |
 | **Posun nahoru** | Okno přestane sledovat nový text, takže si můžeš číst. Když sjedeš dolů, začne zase posouvat samo. |
 | **Tlačítko Pauza** (vpravo nahoře, nebo mezerník) | Zastaví text, takže si ho můžeš v klidu přečíst a vybrat. Nový text čeká v bufferu, oranžové tlačítko ukazuje, kolik znaků čeká. Dalším klikem (Play) se čekající text doplní. |
 
 > [!IMPORTANT]
 > Alt+W maže celý vstupní řádek. Vždy klikni **nejdřív na značku** a **potom na číslo**.
+
+### Speciální znaky a QTC (WAE)
+
+Slova se dělí i na speciálních znacích jako `- = ' ? ! " ( )`, takže u `599-015` nebo `1300-DL1ABC-015` jde kliknout na každou část zvlášť. Lomítko ve značce zůstává (`OK2ZAW/P`). Jinde slovo také dělí, takže `QTC 3/10` dá `3` nebo `10`.
+
+Pro příjem QTC ve WAE otevři v DXlogu okno QTC (**Alt+L**) a postav kurzor do pole **Time** prvního řádku. Pak:
+
+- **Shift+klik na řádek QTC**, např. `1300 DL1ABC 015`, `1300-DL1ABC-015` nebo `1300/DL1ABC/015`. Okno napíše Time, Tab, Call, Tab, Serial, Tab, takže DXlog přeskočí na další řádek QTC. Chyby přeřazení písmena/číslice v čase a čísle se opraví.
+- Nebo klikej na části jednu po druhé. Značka při otevřeném okně QTC nepoužije Alt+W, jen přepíše aktuální pole.
+
+Okno si pamatuje poslední aktivní okno QTC a vrací do něj fokus. Když se vrátíš do hlavního okna DXlogu, kliky jdou zase do vstupního řádku.
 
 ## Zvýraznění značek
 

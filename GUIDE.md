@@ -13,7 +13,10 @@ Other languages: [Čeština](NAVOD.md) · [Deutsch](ANLEITUNG.md)
   with the callsign list, on by default): on contest recordings 4–13 % more
   calls copied right and 17–36 % fewer wrong ones.
 - **Stereo RX**: two antennas on the left and right channel of one radio
-  (Settings → Stereo RX…, see the Settings menu chapter).
+  (Settings → Stereo RX…, see the Settings menu chapter), with LED bars for
+  SNR and gain.
+- **Gold theme** (on by default) in light and dark mode, and **waterfall
+  colours** (View → Waterfall colours).
 
 **New in 0.13.0** (details in chapter 6.5):
 
@@ -177,6 +180,10 @@ brown in pane A.
 - **Always on top**: the IonoTTY window stays on top of all other windows
   (same as in Settings).
 - **Dark mode**: dark colours (same as in Settings).
+- **Gold theme**: gold colours (buttons, toggles, spectrum, waterfall) in
+  light and dark mode; off = the original blue colours. Same as in Settings.
+- **Waterfall colours**: as the theme, Classic (blue), Gold, Grey, Inferno,
+  Viridis, Green phosphor, Ocean.
 
 ### Decode
 - **C: DeepRTTY (neural)**: neural network. Best on weak and disturbed
@@ -217,6 +224,7 @@ A decoder that is switched off disappears together with its pane.
 | Logger: A / B / C / A+C / B+C | which pane’s text goes to the logger |
 | Always on top | the IonoTTY window stays on top, nothing covers it (since 0.11.0) |
 | Dark mode | dark colours: main window, text panes, Settings, databases, About. Switches at once. The title bar and the menus turn dark on Windows 10 (1903 and newer) and 11 (since 0.11.0) |
+| Gold theme | gold colours in light and dark mode (since 1.0.0, on by default) |
 
 Short explanation of the switches:
 
@@ -282,6 +290,11 @@ method is IonoSpotter's two-antenna phasing (OK1HRA).
 - Meters: SNR on A, on B and at the output, the gain over the better
   antenna, what is in use (both / A / B), the noise coherence and B's weight
   against A, also as an arrow (phasor). The status line shows the gain too.
+- **LED bars** SNR A, SNR B, SNR out and Gain: SNR −6 to +42 dB in 2 dB
+  steps (red below 6 dB, amber 6–12 dB, green above 12 dB); Gain −6 to
+  +12 dB from the white 0 dB mark (green to the right = combining helps,
+  red to the left). One segment holds the peak for 2 s. SNR out and Gain
+  light only while a station is on the pair.
 - **Hold weight** copies the weight in use into Manual.
 - **Averaging**: the estimates' time constant (default 1 s).
 - Two separate sound cards each have their own clock and the phase between

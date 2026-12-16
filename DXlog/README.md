@@ -17,6 +17,7 @@ All windows can be open at the same time.
 - **Click a callsign:** clears the entry line (Alt+W) and types the callsign.
 - **Click a number** (e.g. 015): replaces the field that currently has the cursor in DXLog.
 - **Ctrl+click any word:** replaces the current field with it (name, state, zone…).
+- **WAE / QTC:** words split at special characters (`599-015`, `1300-DL1ABC-015`). Shift+click a QTC line fills Time, Call and Serial in the DXLog QTC window. RTTY letters/figures errors are fixed (`1T4` → `154`).
 - **Callsign highlighting:** new call, already in the log, or not in MASTER.SCP (possible decoding error).
 - **Callsign suggestions from DXLog's MASTER.SCP** (`%APPDATA%\DXLog.net\Database`): hover a call to see whether it is in the log and in the SCP. Right-click an unknown call to pick a similar call from the SCP and put it into the entry line.
 

@@ -13,7 +13,10 @@ Andere Sprachen: [Čeština](NAVOD.md) · [English](GUIDE.md)
   calls with the callsign list, standardmäßig an): auf Contest-Aufnahmen
   4–13 % mehr richtig gelesene Rufzeichen und 17–36 % weniger falsche.
 - **Stereo RX**: zwei Antennen am linken und rechten Kanal eines Funkgeräts
-  (Settings → Stereo RX…, siehe Kapitel zum Menü Settings).
+  (Settings → Stereo RX…, siehe Kapitel zum Menü Settings), mit LED-Balken
+  für SNR und Gewinn.
+- **Gold-Thema** (standardmäßig an) im hellen und dunklen Modus und
+  **Wasserfall-Farben** (View → Waterfall colours).
 
 **Neu in 0.13.0** (Einzelheiten in Kapitel 6.5):
 
@@ -186,6 +189,11 @@ es an das DXLog-Fenster (`CALL|…`, siehe Kapitel 8).
 - **Always on top**: das IonoTTY-Fenster bleibt immer im Vordergrund
   (wie in Settings).
 - **Dark mode**: dunkle Farben (wie in Settings).
+- **Gold theme**: goldene Farben (Knöpfe, Schalter, Spektrum, Wasserfall) im
+  hellen und dunklen Modus; aus = die ursprünglichen blauen Farben. Wie in
+  Settings.
+- **Waterfall colours**: Farben des Wasserfalls: wie das Thema, Classic
+  (blau), Gold, Grey, Inferno, Viridis, Green phosphor, Ocean.
 
 ### Decode
 - **C: DeepRTTY (neural)**: neuronales Netz. Liest schwache und gestörte
@@ -228,6 +236,7 @@ Ein ausgeschalteter Decoder verschwindet mitsamt seinem Fenster.
 | Logger: A / B / C / A+C / B+C | aus welchem Fenster der Text an den Logger geht |
 | Always on top | das IonoTTY-Fenster bleibt im Vordergrund, nichts verdeckt es (seit 0.11.0) |
 | Dark mode | dunkle Farben: Hauptfenster, Textfenster, Settings, Datenbanken, About. Schaltet sofort um. Titelleiste und Menüs werden unter Windows 10 (ab 1903) und 11 dunkel (seit 0.11.0) |
+| Gold theme | goldene Farben im hellen und dunklen Modus (seit 1.0.0, standardmäßig an) |
 
 Kurze Erklärung der Schalter:
 
@@ -297,6 +306,11 @@ IonoSpotter (OK1HRA).
   Antenne, was gerade verwendet wird (beide / A / B), Kohärenz des Rauschens
   und das Gewicht von B gegen A, auch als Pfeil (Zeiger). Die Statuszeile
   zeigt den Gewinn ebenfalls.
+- **LED-Balken** SNR A, SNR B, SNR out und Gain: SNR −6 bis +42 dB in
+  2-dB-Schritten (rot unter 6 dB, gelb 6–12 dB, grün über 12 dB); Gain −6
+  bis +12 dB ab der weißen 0-dB-Marke (grün nach rechts = Kombinieren hilft,
+  rot nach links). Ein Segment hält die Spitze 2 s. SNR out und Gain
+  leuchten nur, solange eine Station auf dem Paar ist.
 - **Hold weight** übernimmt das aktuelle Gewicht in den manuellen Modus.
 - **Averaging**: Zeitkonstante der Schätzungen (Standard 1 s).
 - Zwei getrennte Soundkarten haben je einen eigenen Takt, die Phase zwischen
