@@ -1,10 +1,18 @@
 # IonoTTY by OK2ZAW: návod
 
-Verze programu 0.13.0. Návod popisuje, co IonoTTY umí, jak ho zapojit
+Verze programu 0.14.0. Návod popisuje, co IonoTTY umí, jak ho zapojit
 s loggerem a rádiem, a na konci ukazuje, jak vypadá komunikace s okny
 DXLogu a s krabičkou EasyFSK/TinyFSK.
 
 Další jazyky: [English](GUIDE.md) · [Deutsch](ANLEITUNG.md)
+
+**Novinky ve verzi 0.14.0:**
+
+- **Dekodér C čte značky se seznamem značek** (Decode → C: read calls with
+  the callsign list, výchozí zapnuto): na nahrávkách ze závodu o 4–13 % víc
+  správně přečtených značek a o 17–36 % méně chybných.
+- **Stereo RX**: dvě antény na levém a pravém kanálu jednoho rádia
+  (Settings → Stereo RX…, kapitola o menu Settings).
 
 **Novinky ve verzi 0.13.0** (podrobně v kapitole 6.5):
 
@@ -232,7 +240,7 @@ zapnuté seznamy se sloučí do jednoho.
   všechny zapnuté zdroje.
 - Výchozí nastavení: MASTER.SCP a cty.dat zapnuté, LoTW a call history vypnuté.
 
-### Settings → Stereo RX (two antennas)… (větev stereo-rx, zkušební)
+### Settings → Stereo RX (two antennas)…
 
 Dvě antény do dvou přijímačů **se společným taktem** (jeden oscilátor, např.
 TRX‑DUO / Red Pitaya se dvěma ADC): anténa A do levého kanálu, B do pravého.

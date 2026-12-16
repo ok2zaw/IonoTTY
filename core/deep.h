@@ -43,7 +43,7 @@ DeepTokens *deep_infer(const float *win, int len, int64_t start, uint32_t index)
 void     deep_tokens_free(DeepTokens *t);
 /* Merge a window's tokens; the characters now final go to out. min_p:
  * tokens under this probability are dropped (0 = keep all). */
-/* 0.13.0: read call-like words again with a callsign list (deeplex.h).
+/* 0.14.0: read call-like words again with a callsign list (deeplex.h).
  * lex may be NULL (only the calls this channel copied twice, if bonus > 0).
  * tau: how much less likely (nats) a listed call may be than what was read;
  * dist: 1 or 2 characters changed; bonus: for calls copied twice here.

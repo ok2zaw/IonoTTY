@@ -8,11 +8,20 @@
 </head><body>
 <section id="ionotty-by-ok2zaw-návod" class="level1">
 <h1>IonoTTY by OK2ZAW: návod</h1>
-<p>Verze programu 0.13.0. Návod popisuje, co IonoTTY umí, jak ho zapojit
+<p>Verze programu 0.14.0. Návod popisuje, co IonoTTY umí, jak ho zapojit
 s loggerem a rádiem, a na konci ukazuje, jak vypadá komunikace s okny
 DXLogu a s krabičkou EasyFSK/TinyFSK.</p>
 <p>Další jazyky: <a href="guide.html">English</a> · <a
 href="anleitung.html">Deutsch</a></p>
+<p><strong>Novinky ve verzi 0.14.0:</strong></p>
+<ul>
+<li><strong>Dekodér C čte značky se seznamem značek</strong> (Decode →
+C: read calls with the callsign list, výchozí zapnuto): na nahrávkách ze
+závodu o 4–13 % víc správně přečtených značek a o 17–36 % méně
+chybných.</li>
+<li><strong>Stereo RX</strong>: dvě antény na levém a pravém kanálu
+jednoho rádia (Settings → Stereo RX…, kapitola o menu Settings).</li>
+</ul>
 <p><strong>Novinky ve verzi 0.13.0</strong> (podrobně v kapitole
 6.5):</p>
 <ul>
@@ -209,6 +218,14 @@ vícecestném šíření.</li>
 <li><strong>C: low CPU</strong>: C počítá méně často. Zpoždění je asi 4
 s, zátěž CPU asi 2 % místo 8 %. Hodí se pro slabší PC. Když C na vašem
 PC nestíhá, objeví se varování v logu v Settings.</li>
+<li><strong>C: read calls with the callsign list</strong> (výchozí
+zapnuto): když C přečte slovo, které vypadá jako značka, ale není v
+seznamu značek (MASTER.SCP, historie) a na kanálu ještě nepadlo dvakrát,
+porovná ho s podobnými značkami (liší se nejvýš o 2 znaky). Pokud síť
+podle svých vlastních pravděpodobností hodnotí značku ze seznamu skoro
+stejně jako přečtený text, vypíše značku ze seznamu. Jasně přečtený text
+seznam nikdy nepřebije. Na nahrávkách ze závodu: o 4–13 % víc správně
+přečtených značek, o 17–36 % méně chybných.</li>
 </ul>
 <p>Vypnutý dekodér zmizí i se svým oknem.</p>
 </section>
@@ -366,10 +383,8 @@ celkový počet po sloučení.</li>
 vypnuté.</li>
 </ul>
 </section>
-<section id="settings--stereo-rx-two-antennas-větev-stereo-rx-zkušební"
-class="level3">
-<h3>Settings → Stereo RX (two antennas)… (větev stereo-rx,
-zkušební)</h3>
+<section id="settings--stereo-rx-two-antennas" class="level3">
+<h3>Settings → Stereo RX (two antennas)…</h3>
 <p>Dvě antény do dvou přijímačů <strong>se společným taktem</strong>
 (jeden oscilátor, např. TRX‑DUO / Red Pitaya se dvěma ADC): anténa A do
 levého kanálu, B do pravého. IonoTTY je před dekodéry sloučí jednou

@@ -8,12 +8,22 @@
 </head><body>
 <section id="ionotty-by-ok2zaw-user-guide" class="level1">
 <h1>IonoTTY by OK2ZAW: user guide</h1>
-<p>Program version 0.13.0. This guide describes what IonoTTY can do and
+<p>Program version 0.14.0. This guide describes what IonoTTY can do and
 how to connect it to a logger and a radio. At the end it shows what the
 communication with the DXLog windows and with the EasyFSK/TinyFSK box
 looks like.</p>
 <p>Other languages: <a href="navod.html">Čeština</a> · <a
 href="anleitung.html">Deutsch</a></p>
+<p><strong>New in 0.14.0:</strong></p>
+<ul>
+<li><strong>Decoder C reads calls with the callsign list</strong>
+(Decode → C: read calls with the callsign list, on by default): on
+contest recordings 4–13 % more calls copied right and 17–36 % fewer
+wrong ones.</li>
+<li><strong>Stereo RX</strong>: two antennas on the left and right
+channel of one radio (Settings → Stereo RX…, see the Settings menu
+chapter).</li>
+</ul>
 <p><strong>New in 0.13.0</strong> (details in chapter 6.5):</p>
 <ul>
 <li><strong>EasyFSK box settings</strong> (Settings → EasyFSK…): FSK
@@ -214,6 +224,15 @@ multipath.</li>
 <li><strong>C: low CPU</strong>: C runs less often. Delay is about 4 s,
 CPU load about 2 % instead of 8 %. Good for slower PCs. When C cannot
 keep up on your PC, a warning appears in the log in Settings.</li>
+<li><strong>C: read calls with the callsign list</strong> (on by
+default): when C reads a word that looks like a call but is not in the
+callsign list (MASTER.SCP, call history) and has not appeared twice on
+the channel yet, it compares it with similar calls (at most 2 characters
+different). If the network, by its own probabilities, rates a listed
+call almost as high as what it read, the listed call is printed. A
+clearly read word is never overridden by the list. On contest
+recordings: 4–13 % more calls copied right, 17–36 % fewer wrong
+ones.</li>
 </ul>
 <p>A decoder that is switched off disappears together with its pane.</p>
 </section>
@@ -372,11 +391,8 @@ the bottom the total after merging.</li>
 <li>Defaults: MASTER.SCP and cty.dat on, LoTW and call history off.</li>
 </ul>
 </section>
-<section
-id="settings--stereo-rx-two-antennas-branch-stereo-rx-experimental"
-class="level3">
-<h3>Settings → Stereo RX (two antennas)… (branch stereo-rx,
-experimental)</h3>
+<section id="settings--stereo-rx-two-antennas" class="level3">
+<h3>Settings → Stereo RX (two antennas)…</h3>
 <p>Two antennas into two receivers <strong>on one clock</strong> (one
 oscillator, e.g. a TRX‑DUO / Red Pitaya with two ADCs): antenna A on the
 left channel, B on the right. IonoTTY combines them with one complex

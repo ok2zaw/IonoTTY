@@ -8,12 +8,22 @@
 </head><body>
 <section id="ionotty-by-ok2zaw-anleitung" class="level1">
 <h1>IonoTTY by OK2ZAW: Anleitung</h1>
-<p>Programmversion 0.13.0. Die Anleitung beschreibt, was IonoTTY kann
+<p>Programmversion 0.14.0. Die Anleitung beschreibt, was IonoTTY kann
 und wie man es mit Logger und Funkgerät verbindet. Am Ende zeigt sie,
 wie die Kommunikation mit den DXLog-Fenstern und mit der
 EasyFSK/TinyFSK-Box aussieht.</p>
 <p>Andere Sprachen: <a href="navod.html">Čeština</a> · <a
 href="guide.html">English</a></p>
+<p><strong>Neu in 0.14.0:</strong></p>
+<ul>
+<li><strong>Decoder C liest Rufzeichen mit der Rufzeichenliste</strong>
+(Decode → C: read calls with the callsign list, standardmäßig an): auf
+Contest-Aufnahmen 4–13 % mehr richtig gelesene Rufzeichen und 17–36 %
+weniger falsche.</li>
+<li><strong>Stereo RX</strong>: zwei Antennen am linken und rechten
+Kanal eines Funkgeräts (Settings → Stereo RX…, siehe Kapitel zum Menü
+Settings).</li>
+</ul>
 <p><strong>Neu in 0.13.0</strong> (Einzelheiten in Kapitel 6.5):</p>
 <ul>
 <li><strong>Einstellungen der EasyFSK-Box</strong> (Settings →
@@ -224,6 +234,15 @@ Mehrwegeausbreitung.</li>
 beträgt etwa 4 s, die CPU-Last etwa 2 % statt 8 %. Geeignet für
 schwächere PCs. Kommt C auf Ihrem PC nicht hinterher, erscheint eine
 Warnung im Log unter Settings.</li>
+<li><strong>C: read calls with the callsign list</strong> (standardmäßig
+an): liest C ein Wort, das wie ein Rufzeichen aussieht, aber nicht in
+der Rufzeichenliste (MASTER.SCP, Call-History) steht und auf dem Kanal
+noch nicht zweimal kam, vergleicht es dieses mit ähnlichen Rufzeichen
+(höchstens 2 Zeichen anders). Bewertet das Netz nach seinen eigenen
+Wahrscheinlichkeiten ein Rufzeichen aus der Liste fast so hoch wie das
+Gelesene, wird das Rufzeichen aus der Liste ausgegeben. Klar gelesenen
+Text überstimmt die Liste nie. Auf Contest-Aufnahmen: 4–13 % mehr
+richtig gelesene Rufzeichen, 17–36 % weniger falsche.</li>
 </ul>
 <p>Ein ausgeschalteter Decoder verschwindet mitsamt seinem Fenster.</p>
 </section>
@@ -386,11 +405,8 @@ Taste <strong>Get DB</strong> laden alle eingeschalteten Quellen.</li>
 aus.</li>
 </ul>
 </section>
-<section
-id="settings--stereo-rx-two-antennas-zweig-stereo-rx-experimentell"
-class="level3">
-<h3>Settings → Stereo RX (two antennas)… (Zweig stereo-rx,
-experimentell)</h3>
+<section id="settings--stereo-rx-two-antennas" class="level3">
+<h3>Settings → Stereo RX (two antennas)…</h3>
 <p>Zwei Antennen an zwei Empfängern <strong>mit gemeinsamem
 Takt</strong> (ein Oszillator, z. B. TRX‑DUO / Red Pitaya mit zwei
 ADCs): Antenne A im linken Kanal, B im rechten. IonoTTY kombiniert sie

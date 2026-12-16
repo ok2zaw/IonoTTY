@@ -1,11 +1,19 @@
 # IonoTTY by OK2ZAW: user guide
 
-Program version 0.13.0. This guide describes what IonoTTY can do and how to
+Program version 0.14.0. This guide describes what IonoTTY can do and how to
 connect it to a logger and a radio. At the end it shows what the
 communication with the DXLog windows and with the EasyFSK/TinyFSK box looks
 like.
 
 Other languages: [Čeština](NAVOD.md) · [Deutsch](ANLEITUNG.md)
+
+**New in 0.14.0:**
+
+- **Decoder C reads calls with the callsign list** (Decode → C: read calls
+  with the callsign list, on by default): on contest recordings 4–13 % more
+  calls copied right and 17–36 % fewer wrong ones.
+- **Stereo RX**: two antennas on the left and right channel of one radio
+  (Settings → Stereo RX…, see the Settings menu chapter).
 
 **New in 0.13.0** (details in chapter 6.5):
 
@@ -244,7 +252,7 @@ switched on separately; the enabled lists are merged into one.
   download all enabled sources.
 - Defaults: MASTER.SCP and cty.dat on, LoTW and call history off.
 
-### Settings → Stereo RX (two antennas)… (branch stereo-rx, experimental)
+### Settings → Stereo RX (two antennas)…
 
 Two antennas into two receivers **on one clock** (one oscillator, e.g. a
 TRX‑DUO / Red Pitaya with two ADCs): antenna A on the left channel, B on the

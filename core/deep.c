@@ -40,7 +40,7 @@ struct DeepDec {
   int     rev;
   SkimDrttyMerge *merge;
   SkimDrttyIta2   ita2;
-  /* 0.13.0: calls read with the callsign list (deeplex.h) */
+  /* 0.14.0: calls read with the callsign list (deeplex.h) */
   const DeepLex  *lex;
   DeepMem        *mem;
   double          tau, bonus;
@@ -209,7 +209,7 @@ void deep_tokens_free(DeepTokens *t) {
   free(t);
 }
 
-/* ---- 0.13.0: words read again with the callsign list --------------------- */
+/* ---- 0.14.0: words read again with the callsign list --------------------- */
 
 void deep_set_lexicon(DeepDec *d, const DeepLex *lex, double tau, int dist, double bonus) {
   d->lex = lex;
