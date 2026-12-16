@@ -46,6 +46,9 @@
 #include "../core/words.h"
 #include "../core/cty.h"
 #include "../core/tx.h"
+#ifdef IONOTTY_DIV
+#include "../core/diversity.h"
+#endif
 #include "fsk.h"
 #include "tci.h"
 #include "dxlog.h"
@@ -67,7 +70,7 @@
 
 typedef struct {
   wchar_t device[256];   /* capture device name, "" = default             */
-  int     source;        /* 0 = mono (L+R), 1 = left, 2 = right            */
+  int     source;        /* 0 = mono (L+R), 1 = left, 2 = right, 3 = STEREO RX */
   double  mark, space;   /* Hz                                             */
   double  baud;
   int     afc, rev, uos, sq;
@@ -116,6 +119,11 @@ typedef struct {
   int     spec_h[2], pane_h[3], pane_w[3];
   int     mark_preset;           /* HAM returns the mark here (1275, 1615, 2125 or own) */
   int     click_tune;            /* a click in the spectrum tunes          */
+  /* STEREO RX: two antennas on L and R of one clock (core/diversity.c) */
+  int     div_mode;              /* 0 Auto, 1 MRC, 2 Null, 3 Manual, 4 L+R, 5 A, 6 B, 7 Other */
+  double  div_phase, div_ratio;  /* Manual: B against A, degrees and dB    */
+  double  div_null_hz, div_null_bw;
+  double  div_tc;                /* averaging, seconds                     */
   int     spec_dir;              /* spectrum direction: 0 auto (TCI mode), 1 normal, 2 mirrored (LSB) */
   int     rf_scale;              /* RF kHz under the audio Hz (VFO from TCI) */
   int     conf_col;              /* received letters coloured by confidence */
@@ -273,6 +281,15 @@ static void settings_load(void) {
   S.mark_preset = ini_get_i(L"mark_preset", (int)(S.mark + 0.5));
   if (S.mark_preset <= 100 || S.mark_preset >= 3000) S.mark_preset = 2125;
   S.click_tune = ini_get_i(L"click_tune", 1) != 0;
+  S.div_mode = ini_get_i(L"div_mode", 0);
+  if (S.div_mode < 0 || S.div_mode > 7) S.div_mode = 0;
+  S.div_phase = ini_get_d(L"div_phase", 0.0);
+  S.div_ratio = ini_get_d(L"div_ratio", 0.0);
+  S.div_null_hz = ini_get_d(L"div_null_hz", 1500.0);
+  S.div_null_bw = ini_get_d(L"div_null_bw", 100.0);
+  S.div_tc = ini_get_d(L"div_tc", 1.0);
+  if (S.div_tc < 0.2 || S.div_tc > 10) S.div_tc = 1.0;
+  if (S.source < 0 || S.source > 3) S.source = 0;
   S.spec_dir = ini_get_i(L"spectrum_dir", 0);
   S.rf_scale = ini_get_i(L"rf_scale", 0) != 0;
   S.conf_col = ini_get_i(L"confidence_colours", 1) != 0;
@@ -351,6 +368,12 @@ static void settings_save(void) {
   ini_set_i(L"dark_mode", S.dark);
   ini_set_i(L"mark_preset", S.mark_preset);
   ini_set_i(L"click_tune", S.click_tune);
+  ini_set_i(L"div_mode", S.div_mode);
+  ini_set_d(L"div_phase", S.div_phase);
+  ini_set_d(L"div_ratio", S.div_ratio);
+  ini_set_d(L"div_null_hz", S.div_null_hz);
+  ini_set_d(L"div_null_bw", S.div_null_bw);
+  ini_set_d(L"div_tc", S.div_tc);
   ini_set_i(L"spectrum_dir", S.spec_dir);
   ini_set_i(L"rf_scale", S.rf_scale);
   ini_set_i(L"confidence_colours", S.conf_col);
@@ -420,6 +443,21 @@ static int       g_deep_state;      /* 0 off, 1 running, 2 not 45.45/170, 3 no n
 
 static double capture_hz(void) { return S.afc ? 60.0 : 20.0; }
 
+/* STEREO RX: the combiner, built with the chain, fed in on_audio (g_lock) */
+#ifdef IONOTTY_DIV
+static Div *g_div;
+static const DivMode g_div_modes[8] = { DIV_AUTO, DIV_MRC, DIV_NULL, DIV_MANUAL, DIV_SUM, DIV_L, DIV_R, DIV_OTHER };
+static void div_apply_locked(void) {
+  if (!g_div) g_div = div_new(AUDIO_FS);
+  if (!g_div) return;
+  div_set_tones(g_div, S.mark, S.space, S.baud);
+  div_set_tc(g_div, S.div_tc);
+  div_set_null(g_div, S.div_null_hz, S.div_null_bw);
+  div_set_manual(g_div, S.div_phase, S.div_ratio);
+  div_set_mode(g_div, g_div_modes[S.div_mode]);
+}
+#endif
+
 static void zoom_rebuild_locked(void);
 /* Rebuild the chain for the current S (caller holds g_lock). */
 static void dsp_rebuild_locked(void) {
@@ -463,6 +501,9 @@ static void dsp_rebuild_locked(void) {
   p.sq_llr = 2.0;
   g_dec[1] = rtty_new(&p);
   zoom_rebuild_locked();
+#ifdef IONOTTY_DIV
+  div_apply_locked();
+#endif
 #ifdef IONOTTY_DEEP
   /* C: the model reads 45.45 Bd and a 170 Hz shift only */
   if (g_deep) deep_free(g_deep);
@@ -570,11 +611,15 @@ static void on_audio(ma_device *dev, void *out, const void *in, ma_uint32 n) {
   RttyChar text[512];
   while (n > 0) {
     ma_uint32 m = n > 4096 ? 4096 : n;
+    EnterCriticalSection(&g_lock);
+#ifdef IONOTTY_DIV
+    if (S.source == 3 && g_div) div_process_lr(g_div, x, mono, (int)m);   /* STEREO RX */
+    else
+#endif
     for (ma_uint32 i = 0; i < m; i++) {
       const float l = x[2 * i], r = x[2 * i + 1];
       mono[i] = S.source == 1 ? l : S.source == 2 ? r : 0.5f * (l + r);
     }
-    EnterCriticalSection(&g_lock);
     if (g_front && g_dec[0]) {
       int k = front_process(g_front, mono, (int)m, iq, 4096);
       float pk = front_take_peak(g_front);
@@ -596,6 +641,18 @@ static void on_audio(ma_device *dev, void *out, const void *in, ma_uint32 n) {
           RttyStatus as;
           rtty_status(g_dec[0], &as);
           deep_set_offset(g_deep, as.centre_hz * (S.mark > S.space ? 1.0 : -1.0));
+        }
+#endif
+#ifdef IONOTTY_DIV
+        /* STEREO RX: the pair's tones where decoder A's AFC has them */
+        if (g_div && S.source == 3) {
+          double o = 0;
+          if (S.afc) {
+            RttyStatus as;
+            rtty_status(g_dec[0], &as);
+            o = as.centre_hz * (S.mark > S.space ? 1.0 : -1.0);
+          }
+          div_set_tones(g_div, S.mark + o, S.space + o, S.baud);
         }
 #endif
       }
@@ -1062,6 +1119,7 @@ enum {
   ID_M_EXIT = 300, ID_M_WF, ID_M_SETTINGS, ID_M_SCPDL, ID_M_ABOUT, ID_M_CLEAR, ID_M_AGC, ID_M_DEEP, ID_M_DEEPLOW, ID_M_DECA, ID_M_DECB, ID_M_TXBAR, ID_M_CTLBAR, ID_M_SPEC, ID_M_DB, ID_M_TOP, ID_M_DARK, ID_M_RESETSZ, ID_M_CLICKTUNE,
   ID_M_RFSCALE = 335, ID_M_CONFCOL = 336,
   ID_M_DIR0 = 330,                    /* + 0 auto, 1 normal, 2 mirrored */
+  ID_M_DIV = 340, ID_M_DIVNULL, ID_M_DIVAUTO, ID_M_DIVOTHER,   /* STEREO RX (clear of ID_M_SPAN0..) */
   ID_M_SPAN0 = 320,                   /* + index into g_spans */
 };
 static const int g_spans[] = { 0, 250, 350, 400, 500, 600, 700, 1000 };
@@ -1435,7 +1493,7 @@ static void dk_panes(void) {
   }
 }
 
-static HWND g_about_w, g_db_w, g_ef_w;
+static HWND g_about_w, g_db_w, g_ef_w, g_div_w;
 /* dark mode on or off, in every window there is */
 static void dk_apply(void) {
   dk_load();
@@ -1446,6 +1504,7 @@ static void dk_apply(void) {
   dk_window(g_about_w);
   dk_window(g_db_w);
   dk_window(g_ef_w);
+  dk_window(g_div_w);
   dk_panes();
   DrawMenuBar(g_hwnd);
 }
@@ -1959,6 +2018,15 @@ static void draw_spec(HDC mem, int w, int h, int small) {
   FillRect(mem, &a, band);
   FillRect(mem, &b, band);
   DeleteObject(band);
+#ifdef IONOTTY_DIV
+  if (S.source == 3 && S.div_mode == 2) {      /* STEREO RX: the nulled signal */
+    const int xn = hz2x(S.div_null_hz, w), hb = (int)(S.div_null_bw * 0.5 / view_bw() * w) + 1;
+    HBRUSH nb = CreateSolidBrush(RGB(70, 28, 32));
+    RECT q = { xn - hb, 0, xn + hb + 1, h };
+    FillRect(mem, &q, nb);
+    DeleteObject(nb);
+  }
+#endif
   const int top = 4, bot = h - (rf_row() ? 32 : 18);
   const double lo = spec_lo();
   HPEN grid = CreatePen(PS_SOLID, 1, RGB(40, 48, 62));
@@ -2910,6 +2978,309 @@ static void db_show(void) {
   SetFocus(ok);
 }
 
+/* ---- STEREO RX window: two antennas on L and R (core/diversity.c) ---- */
+#ifdef IONOTTY_DIV
+#define ID_DIV_MODE   1200
+#define ID_DIV_PH     1201
+#define ID_DIV_RA     1202
+#define ID_DIV_PHV    1203
+#define ID_DIV_RAV    1204
+#define ID_DIV_NF     1205
+#define ID_DIV_NBW    1206
+#define ID_DIV_TC     1207
+#define ID_DIV_HOLD   1208
+#define ID_DIV_ST0    1210       /* + 0..3 the meter lines */
+#define ID_DIV_POLAR  1220
+#define ID_DIV_SRC    1221
+static DivStats g_divst;
+static int      g_divst_ok;
+
+static void div_apply(void) {
+  EnterCriticalSection(&g_lock);
+  div_apply_locked();
+  LeaveCriticalSection(&g_lock);
+}
+
+/* the weight as a phasor: B against A, length by the ratio (0 dB = ring) */
+static LRESULT CALLBACK div_polar_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
+  if (msg == WM_PAINT) {
+    PAINTSTRUCT ps;
+    HDC dc = BeginPaint(h, &ps);
+    RECT r;
+    GetClientRect(h, &r);
+    HBRUSH bg = CreateSolidBrush(RGB(14, 18, 26));
+    FillRect(dc, &r, bg);
+    DeleteObject(bg);
+    const int cx = (r.right) / 2, cy = (r.bottom) / 2, R = (r.right < r.bottom ? r.right : r.bottom) / 2 - 6;
+    HPEN pg = CreatePen(PS_SOLID, 1, RGB(60, 70, 86)), o = SelectObject(dc, pg);
+    HGDIOBJ ob = SelectObject(dc, GetStockObject(NULL_BRUSH));
+    Ellipse(dc, cx - R, cy - R, cx + R + 1, cy + R + 1);
+    Ellipse(dc, cx - R / 2, cy - R / 2, cx + R / 2 + 1, cy + R / 2 + 1);
+    MoveToEx(dc, cx - R, cy, NULL); LineTo(dc, cx + R + 1, cy);
+    MoveToEx(dc, cx, cy - R, NULL); LineTo(dc, cx, cy + R + 1);
+    SelectObject(dc, ob);
+    SelectObject(dc, o);
+    DeleteObject(pg);
+    if (g_divst_ok && g_divst.ratio_db < 90) {
+      /* radius: R/2 at 0 dB, R at +20 dB, the centre at −20 dB */
+      double rr = (g_divst.ratio_db + 20.0) / 40.0;
+      if (rr < 0) rr = 0;
+      if (rr > 1) rr = 1;
+      const double a = g_divst.phase_deg * M_PI / 180.0;
+      const int x = cx + (int)(rr * R * cos(a)), y = cy - (int)(rr * R * sin(a));
+      HPEN pw = CreatePen(PS_SOLID, 3, g_divst.pick ? RGB(150, 155, 163) : RGB(240, 190, 60));
+      o = SelectObject(dc, pw);
+      MoveToEx(dc, cx, cy, NULL);
+      LineTo(dc, x, y);
+      SelectObject(dc, o);
+      DeleteObject(pw);
+    }
+    SetBkMode(dc, TRANSPARENT);
+    SetTextColor(dc, RGB(150, 155, 163));
+    SelectObject(dc, g_font);
+    TextOutW(dc, 4, 2, L"B / A", 5);
+    EndPaint(h, &ps);
+    return 0;
+  }
+  return DefWindowProcW(h, msg, w, l);
+}
+
+static void div_win_values(void) {
+  if (!g_div_w) return;
+  wchar_t b[32];
+  SendDlgItemMessageW(g_div_w, ID_DIV_MODE, CB_SETCURSEL, S.div_mode, 0);
+  SendDlgItemMessageW(g_div_w, ID_DIV_PH, TBM_SETPOS, TRUE, (LPARAM)lround(S.div_phase));
+  SendDlgItemMessageW(g_div_w, ID_DIV_RA, TBM_SETPOS, TRUE, (LPARAM)lround(S.div_ratio * 2.0));
+  swprintf(b, 32, L"%+.0f\x00b0", S.div_phase);
+  SetDlgItemTextW(g_div_w, ID_DIV_PHV, b);
+  swprintf(b, 32, L"%+.1f dB", S.div_ratio);
+  SetDlgItemTextW(g_div_w, ID_DIV_RAV, b);
+  swprintf(b, 32, L"%.0f", S.div_null_hz);
+  SetDlgItemTextW(g_div_w, ID_DIV_NF, b);
+  swprintf(b, 32, L"%.0f", S.div_null_bw);
+  SetDlgItemTextW(g_div_w, ID_DIV_NBW, b);
+  swprintf(b, 32, L"%.1f", S.div_tc);
+  SetDlgItemTextW(g_div_w, ID_DIV_TC, b);
+  CheckDlgButton(g_div_w, ID_DIV_SRC, S.source == 3 ? BST_CHECKED : BST_UNCHECKED);
+}
+
+/* GUI timer: the meters */
+static void div_win_refresh(void) {
+  if (!g_div) return;
+  EnterCriticalSection(&g_lock);
+  div_stats(g_div, &g_divst);
+  LeaveCriticalSection(&g_lock);
+  g_divst_ok = S.source == 3;
+  if (!g_div_w) return;
+  wchar_t b[160];
+  const DivStats *t = &g_divst;
+  if (S.source != 3) {
+    SetDlgItemTextW(g_div_w, ID_DIV_ST0, L"Off: the channel in use is not \"Stereo RX\".");
+    SetDlgItemTextW(g_div_w, ID_DIV_ST0 + 1, L"");
+    SetDlgItemTextW(g_div_w, ID_DIV_ST0 + 2, L"");
+    SetDlgItemTextW(g_div_w, ID_DIV_ST0 + 3, L"");
+  } else if (!t->steered) {
+    SetDlgItemTextW(g_div_w, ID_DIV_ST0, L"No station on the pair yet: listening on the reference antenna.");
+    swprintf(b, 160, L"Noise coherence %.2f%ls", t->coh_noise, t->null_on ? L" \x00b7 null ON" : L"");
+    SetDlgItemTextW(g_div_w, ID_DIV_ST0 + 1, b);
+    SetDlgItemTextW(g_div_w, ID_DIV_ST0 + 2, t->overload ? L"Input clipping: one antenna alone" : L"");
+    SetDlgItemTextW(g_div_w, ID_DIV_ST0 + 3, L"");
+  } else {
+    swprintf(b, 160, L"SNR  A %.1f dB   B %.1f dB   output %.1f dB", t->snr_l_db, t->snr_r_db, t->snr_out_db);
+    SetDlgItemTextW(g_div_w, ID_DIV_ST0, b);
+    swprintf(b, 160, L"Gain over the better antenna %+.1f dB", t->gain_db);
+    SetDlgItemTextW(g_div_w, ID_DIV_ST0 + 1, b);
+    swprintf(b, 160, L"Using: %ls \x00b7 reference %ls \x00b7 noise coherence %.2f%ls",
+             t->pick == 1 ? L"A alone" : t->pick == 2 ? L"B alone" : L"both", t->ref ? L"B" : L"A",
+             t->coh_noise, t->null_on ? L" \x00b7 null ON" : L"");
+    SetDlgItemTextW(g_div_w, ID_DIV_ST0 + 2, b);
+    if (t->ratio_db < 90) swprintf(b, 160, L"Weight: B against A %+.0f\x00b0 %+.1f dB%ls", t->phase_deg, t->ratio_db,
+                                   t->overload ? L" \x00b7 input clipping" : L"");
+    else swprintf(b, 160, L"Weight: B alone");
+    SetDlgItemTextW(g_div_w, ID_DIV_ST0 + 3, b);
+  }
+  InvalidateRect(GetDlgItem(g_div_w, ID_DIV_POLAR), NULL, FALSE);
+}
+
+static double div_get_d(int id, double def, double lo, double hi) {
+  wchar_t b[32];
+  GetDlgItemTextW(g_div_w, id, b, 32);
+  wchar_t *e;
+  const double v = wcstod(b, &e);
+  if (e == b || v < lo || v > hi) return def;
+  return v;
+}
+
+static LRESULT CALLBACK div_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
+  switch (msg) {
+  case WM_COMMAND: {
+    const int id = LOWORD(w), code = HIWORD(w);
+    if (id == IDOK || id == IDCANCEL) { SetFocus(h); DestroyWindow(h); return 0; }
+    if (id == ID_DIV_MODE && code == CBN_SELCHANGE) {
+      S.div_mode = (int)SendDlgItemMessageW(h, id, CB_GETCURSEL, 0, 0);
+      div_apply();
+      return 0;
+    }
+    if (id == ID_DIV_SRC && code == BN_CLICKED) {
+      S.source = IsDlgButtonChecked(h, id) == BST_CHECKED ? 3 : 0;
+      ui_sync();
+      return 0;
+    }
+    if ((id == ID_DIV_NF || id == ID_DIV_NBW || id == ID_DIV_TC) && code == EN_KILLFOCUS) {
+      S.div_null_hz = div_get_d(ID_DIV_NF, S.div_null_hz, 100, 4000);
+      S.div_null_bw = div_get_d(ID_DIV_NBW, S.div_null_bw, 20, 1000);
+      S.div_tc = div_get_d(ID_DIV_TC, S.div_tc, 0.2, 10);
+      div_apply();
+      div_win_values();
+      return 0;
+    }
+    if (id == ID_DIV_HOLD) {
+      /* the weight in use becomes the manual one */
+      if (g_divst_ok && g_divst.ratio_db < 90) {
+        S.div_phase = g_divst.phase_deg;
+        S.div_ratio = g_divst.ratio_db < -20 ? -20 : g_divst.ratio_db > 20 ? 20 : g_divst.ratio_db;
+        S.div_mode = 3;
+        div_apply();
+        div_win_values();
+      }
+      return 0;
+    }
+    return 0;
+  }
+  case WM_HSCROLL: {
+    const HWND c = (HWND)l;
+    if (c == GetDlgItem(h, ID_DIV_PH) || c == GetDlgItem(h, ID_DIV_RA)) {
+      S.div_phase = (double)SendDlgItemMessageW(h, ID_DIV_PH, TBM_GETPOS, 0, 0);
+      S.div_ratio = 0.5 * (double)SendDlgItemMessageW(h, ID_DIV_RA, TBM_GETPOS, 0, 0);
+      if (S.div_mode != 3) S.div_mode = 3;     /* turning the knob = manual */
+      div_apply();
+      div_win_values();
+    }
+    return 0;
+  }
+  case WM_CTLCOLORSTATIC: {
+    HBRUSH b = dk_ctlcolor(msg, (HDC)w, (HWND)l);
+    if (b && is_class((HWND)l, L"Edit")) return (LRESULT)b;
+    SetBkMode((HDC)w, TRANSPARENT);
+    return (LRESULT)(b ? b : GetSysColorBrush(COLOR_BTNFACE));
+  }
+  case WM_CTLCOLOREDIT:
+  case WM_CTLCOLORLISTBOX:
+  case WM_CTLCOLORBTN: {
+    HBRUSH b = dk_ctlcolor(msg, (HDC)w, (HWND)l);
+    if (b) return (LRESULT)b;
+    break;
+  }
+  case WM_DRAWITEM:
+    if (dk_drawitem((const DRAWITEMSTRUCT *)l)) return TRUE;
+    break;
+  case WM_CLOSE:
+    SetFocus(h);
+    DestroyWindow(h);
+    return 0;
+  case WM_DESTROY:
+    g_div_w = NULL;
+    settings_save();
+    SetForegroundWindow(g_hwnd);
+    return 0;
+  }
+  return DefWindowProcW(h, msg, w, l);
+}
+
+static HWND div_ctl(const wchar_t *cls, const wchar_t *txt, DWORD style, int id, int x, int y, int w, int hh) {
+  HWND c = CreateWindowExW(!wcscmp(cls, L"EDIT") ? WS_EX_CLIENTEDGE : 0, cls, txt, WS_CHILD | WS_VISIBLE | style,
+                           x, y, w, hh, g_div_w, (HMENU)(INT_PTR)id, GetModuleHandleW(NULL), NULL);
+  SendMessageW(c, WM_SETFONT, (WPARAM)g_font, TRUE);
+  return c;
+}
+
+static void div_show(void) {
+  if (g_div_w) { SetForegroundWindow(g_div_w); return; }
+  static int reg;
+  if (!reg) {
+    WNDCLASSEXW wc = { sizeof wc };
+    wc.lpfnWndProc = div_proc;
+    wc.hInstance = GetModuleHandleW(NULL);
+    wc.hCursor = LoadCursor(NULL, IDC_ARROW);
+    wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
+    wc.lpszClassName = L"IonoTTYDiv";
+    wc.hIcon = app_icon(0);
+    wc.hIconSm = app_icon(1);
+    RegisterClassExW(&wc);
+    wc.lpfnWndProc = div_polar_proc;
+    wc.lpszClassName = L"IonoTTYPolar";
+    wc.hbrBackground = NULL;
+    RegisterClassExW(&wc);
+    INITCOMMONCONTROLSEX ic = { sizeof ic, ICC_BAR_CLASSES };
+    InitCommonControlsEx(&ic);
+    reg = 1;
+  }
+  const int W = 470, M = 12, P = 120, LX = M, CX = M + 112;
+  const DWORD st = WS_POPUP | WS_CAPTION | WS_SYSMENU, ex = WS_EX_DLGMODALFRAME | WS_EX_CONTROLPARENT;
+  g_div_w = CreateWindowExW(ex, L"IonoTTYDiv", L"IonoTTY by OK2ZAW \x2014 Stereo RX", st, 0, 0, 100, 100, g_hwnd,
+                            NULL, GetModuleHandleW(NULL), NULL);
+  const DWORD ED = ES_AUTOHSCROLL | WS_TABSTOP;
+  int y = M;
+  div_ctl(L"STATIC", L"Two receivers on one clock, antenna A on the left channel and B on the right. "
+                     L"The two are combined before the decoders.", SS_LEFT, 0, M, y, W - 2 * M, 32);
+  y += 38;
+  div_ctl(L"BUTTON", L"Use Stereo RX (the same as Settings: Channel)", BS_AUTOCHECKBOX | WS_TABSTOP, ID_DIV_SRC, M, y,
+          W - 2 * M - P - 8, 22);
+  y += 30;
+  div_ctl(L"STATIC", L"Mode:", SS_LEFT, 0, LX, y + 3, 100, 20);
+  HWND cb = div_ctl(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL, ID_DIV_MODE, CX, y, 200, 200);
+  static const wchar_t *mn[8] = { L"Auto (recommended)", L"MRC (never a null)", L"Null a signal", L"Manual",
+                                  L"A + B (sum)", L"Antenna A only", L"Antenna B only",
+                                  L"Null the stronger station on the pair" };
+  for (int i = 0; i < 8; i++) SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)mn[i]);
+  y += 32;
+  div_ctl(L"STATIC", L"Manual phase:", SS_LEFT, 0, LX, y + 3, 100, 20);
+  HWND tp = div_ctl(TRACKBAR_CLASSW, L"", TBS_HORZ | TBS_NOTICKS | WS_TABSTOP, ID_DIV_PH, CX - 4, y, 150, 26);
+  SendMessageW(tp, TBM_SETRANGE, TRUE, MAKELPARAM(-180, 180));
+  SendMessageW(tp, TBM_SETPAGESIZE, 0, 10);
+  div_ctl(L"STATIC", L"", SS_LEFT, ID_DIV_PHV, CX + 150, y + 3, 64, 20);
+  y += 30;
+  div_ctl(L"STATIC", L"Manual B / A:", SS_LEFT, 0, LX, y + 3, 100, 20);
+  HWND tr = div_ctl(TRACKBAR_CLASSW, L"", TBS_HORZ | TBS_NOTICKS | WS_TABSTOP, ID_DIV_RA, CX - 4, y, 150, 26);
+  SendMessageW(tr, TBM_SETRANGE, TRUE, MAKELPARAM(-40, 40));
+  SendMessageW(tr, TBM_SETPAGESIZE, 0, 2);
+  div_ctl(L"STATIC", L"", SS_LEFT, ID_DIV_RAV, CX + 150, y + 3, 64, 20);
+  y += 32;
+  div_ctl(L"STATIC", L"Null at / width:", SS_LEFT, 0, LX, y + 3, 110, 20);
+  div_ctl(L"EDIT", L"", ED | ES_NUMBER, ID_DIV_NF, CX, y, 56, 22);
+  div_ctl(L"STATIC", L"Hz", SS_LEFT, 0, CX + 60, y + 3, 20, 20);
+  div_ctl(L"EDIT", L"", ED | ES_NUMBER, ID_DIV_NBW, CX + 86, y, 48, 22);
+  div_ctl(L"STATIC", L"Hz", SS_LEFT, 0, CX + 138, y + 3, 20, 20);
+  y += 30;
+  div_ctl(L"STATIC", L"Averaging:", SS_LEFT, 0, LX, y + 3, 100, 20);
+  div_ctl(L"EDIT", L"", ED, ID_DIV_TC, CX, y, 56, 22);
+  div_ctl(L"STATIC", L"s", SS_LEFT, 0, CX + 60, y + 3, 20, 20);
+  /* the phasor, right of the controls */
+  CreateWindowExW(0, L"IonoTTYPolar", L"", WS_CHILD | WS_VISIBLE, W - M - P, M + 38, P, P, g_div_w,
+                  (HMENU)(INT_PTR)ID_DIV_POLAR, GetModuleHandleW(NULL), NULL);
+  y += 34;
+  for (int i = 0; i < 4; i++) div_ctl(L"STATIC", L"", SS_LEFT | SS_ENDELLIPSIS, ID_DIV_ST0 + i, M, y + 20 * i, W - 2 * M, 18);
+  y += 84;
+  div_ctl(L"STATIC", L"Right-click a signal in the spectrum to null it.", SS_LEFT, 0, M, y + 4, 300, 18);
+  div_ctl(L"BUTTON", L"Hold weight", BS_PUSHBUTTON | WS_TABSTOP, ID_DIV_HOLD, W - M - 86 - 96, y, 90, 26);
+  HWND ok = div_ctl(L"BUTTON", L"Close", BS_PUSHBUTTON | BS_DEFPUSHBUTTON | WS_TABSTOP, IDOK, W - M - 86, y, 86, 26);
+  y += 26 + M;
+  RECT r = { 0, 0, W, y };
+  AdjustWindowRectEx(&r, st, FALSE, ex);
+  RECT m;
+  GetWindowRect(g_hwnd, &m);
+  int x = m.left + 60, yy = m.top + 60;
+  if (x < 0) x = 0;
+  if (yy < 0) yy = 0;
+  SetWindowPos(g_div_w, NULL, x, yy, r.right - r.left, r.bottom - r.top, SWP_NOZORDER);
+  div_win_values();
+  div_win_refresh();
+  if (S.dark) dk_window(g_div_w);
+  ShowWindow(g_div_w, SW_SHOW);
+  SetFocus(ok);
+}
+#endif
+
 static void menu_create(void) {
   g_menu = CreateMenu();
   HMENU f = CreatePopupMenu(), v = CreatePopupMenu(), st = CreatePopupMenu(), hp = CreatePopupMenu();
@@ -2947,6 +3318,9 @@ static void menu_create(void) {
   AppendMenuW(st, MF_STRING, ID_M_SETTINGS, L"&Audio, TCI, TX…");
   AppendMenuW(st, MF_STRING, ID_M_EFSK, L"&EasyFSK box…");
   AppendMenuW(st, MF_STRING, ID_M_DB, L"&Callsign databases…");
+#ifdef IONOTTY_DIV
+  AppendMenuW(st, MF_STRING, ID_M_DIV, L"&Stereo RX (two antennas)…");
+#endif
   AppendMenuW(st, MF_STRING, ID_M_SCPDL, L"&Download callsign databases");
   AppendMenuW(hp, MF_STRING, ID_M_ABOUT, L"&About IonoTTY");
   AppendMenuW(g_menu, MF_POPUP, (UINT_PTR)f, L"&File");
@@ -2978,6 +3352,9 @@ static void ui_create(void) {
   SendMessageW(h_source, CB_ADDSTRING, 0, (LPARAM)L"L+R");
   SendMessageW(h_source, CB_ADDSTRING, 0, (LPARAM)L"Left");
   SendMessageW(h_source, CB_ADDSTRING, 0, (LPARAM)L"Right");
+#ifdef IONOTTY_DIV
+  SendMessageW(h_source, CB_ADDSTRING, 0, (LPARAM)L"Stereo RX: L = ant. A, R = ant. B");
+#endif
   set_label(236, L"Mark / shift / baud:");
   h_mark = mk(L"COMBOBOX", L"", CBS_DROPDOWN | WS_TABSTOP, ID_MARK);   /* presets or own */
   const wchar_t *marks[] = { L"1275", L"1615", L"2125" };
@@ -3156,6 +3533,16 @@ static void update_status(void) {
     swprintf(b, 256, L"listening%ls", g_app != HWND_BROADCAST ? L"  · host linked" :
                                       g_remote ? L"  · waiting for the host" : L"");
   }
+#ifdef IONOTTY_DIV
+  if (S.source == 3 && g_divst_ok && !g_audio_err[0]) {
+    wchar_t d[64];
+    if (S.div_mode == 2) swprintf(d, 64, L"  \x00b7 Stereo RX null %.0f Hz", S.div_null_hz);
+    else if (g_divst.steered) swprintf(d, 64, L"  \x00b7 Stereo RX %+.1f dB%ls", g_divst.gain_db,
+                                       g_divst.pick == 1 ? L" (A)" : g_divst.pick == 2 ? L" (B)" : L"");
+    else swprintf(d, 64, L"  \x00b7 Stereo RX");
+    wcsncat(b, d, 255 - wcslen(b));
+  }
+#endif
   if (!S.show_ctl) {                  /* no controls bar: the state in the title */
     static wchar_t last[300];
     wchar_t t[300];
@@ -3922,7 +4309,8 @@ static void handle_remote(WPARAM w, LPARAM l) {
     g_disshared = l ? 0 : 1;
     break;
   case RXM_SOUNDSOURCE:
-    if ((l & 3) != S.source) { S.source = (int)(l & 3) % 3; ui_sync(); }
+    /* the host knows L+R / left / right only: it leaves Stereo RX alone */
+    if (S.source != 3 && (l & 3) != S.source) { S.source = (int)(l & 3) % 3; ui_sync(); }
     break;
   default:                     /* SETTXDELAY, PROFILE, TIMER, ENBFOCUS, PTTFSK */
     break;
@@ -4161,7 +4549,41 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     return 0;
   case WM_TIMER:
     on_tick();
+#ifdef IONOTTY_DIV
+    div_win_refresh();
+#endif
     return 0;
+#ifdef IONOTTY_DIV
+  case WM_RBUTTONUP: {
+    /* STEREO RX: null the signal under the mouse */
+    POINT p = { (short)LOWORD(l), (short)HIWORD(l) };
+    if (!PtInRect(&g_spec_rc, p)) break;
+    const double f = x2hz(p.x - g_spec_rc.left, g_spec_rc.right - g_spec_rc.left);
+    HMENU pm = CreatePopupMenu();
+    wchar_t b[96];
+    swprintf(b, 96, L"Stereo RX: null the signal at %.0f Hz", f);
+    AppendMenuW(pm, MF_STRING, ID_M_DIVNULL, b);
+    AppendMenuW(pm, MF_STRING | (S.div_mode == 7 && S.source == 3 ? MF_CHECKED : 0), ID_M_DIVOTHER,
+                L"Stereo RX: null the stronger station on the pair");
+    AppendMenuW(pm, MF_STRING | (S.div_mode == 0 && S.source == 3 ? MF_CHECKED : 0), ID_M_DIVAUTO, L"Stereo RX: Auto");
+    AppendMenuW(pm, MF_SEPARATOR, 0, NULL);
+    AppendMenuW(pm, MF_STRING, ID_M_DIV, L"Stereo RX window\x2026");
+    POINT sp = p;
+    ClientToScreen(h, &sp);
+    const int cmd = TrackPopupMenu(pm, TPM_RETURNCMD | TPM_RIGHTBUTTON, sp.x, sp.y, 0, h, NULL);
+    DestroyMenu(pm);
+    if (cmd == ID_M_DIVNULL || cmd == ID_M_DIVAUTO || cmd == ID_M_DIVOTHER) {
+      if (cmd == ID_M_DIVNULL) { S.div_null_hz = floor(f + 0.5); S.div_mode = 2; }
+      else S.div_mode = cmd == ID_M_DIVOTHER ? 7 : 0;
+      S.source = 3;
+      div_apply();
+      ui_sync();
+      div_win_values();
+      settings_save();
+    } else if (cmd == ID_M_DIV) div_show();
+    return 0;
+  }
+#endif
   case WM_FSK:
     if (w == FSK_EV_ECHO) { if (g_txs != TXS_RX) tx_echo((int)l); }
     else if (w == FSK_EV_RX) { if (g_txs != TXS_RX) tx_finish(); }
@@ -4344,6 +4766,10 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       db_show();
     } else if (id == ID_M_EFSK || id == ID_EFSK) {
       ef_show();
+#ifdef IONOTTY_DIV
+    } else if (id == ID_M_DIV) {
+      div_show();
+#endif
     } else if (id >= ID_M_DIR0 && id <= ID_M_DIR0 + 2) {
       const int was = spec_mirrored();
       S.spec_dir = id - ID_M_DIR0;
@@ -4648,6 +5074,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
   if (!g_showoff) ShowWindow(h, show);
   if (GetEnvironmentVariableW(L"IONOTTY_SHOW_SETTINGS", NULL, 0)) settings_show();   /* screenshots */
   if (GetEnvironmentVariableW(L"IONOTTY_SHOW_EASYFSK", NULL, 0)) { settings_show(); ef_show(); }
+#ifdef IONOTTY_DIV
+  if (GetEnvironmentVariableW(L"IONOTTY_SHOW_DIV", NULL, 0)) div_show();             /* screenshots */
+#endif
   if (GetEnvironmentVariableW(L"IONOTTY_SHOW_TCILOG", NULL, 0)) { g_tcilog_open = 1; tcilog_layout(); }
 
   if (g_remote) {

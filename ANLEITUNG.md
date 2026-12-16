@@ -196,7 +196,7 @@ Ein ausgeschalteter Decoder verschwindet mitsamt seinem Fenster.
 | Element | Bedeutung |
 |---|---|
 | Audio input | Soundkarte für den Empfang |
-| Channel | L+R, Left oder Right (SO2R) |
+| Channel | L+R, Left, Right (SO2R) oder Stereo RX (zwei Antennen, siehe unten) |
 | Receive from | Sound card oder TCI |
 | Transmit via | Off (nur Empfang), TCI (AFSK) oder EasyFSK / TinyFSK |
 | EasyFSK port | COM-Port der Box |
@@ -246,6 +246,48 @@ zusammengeführt.
 - **Settings → Download callsign databases** und die Taste **Get DB** laden
   alle eingeschalteten Quellen.
 - Standard: MASTER.SCP und cty.dat ein, LoTW und Call history aus.
+
+### Settings → Stereo RX (two antennas)… (Zweig stereo-rx, experimentell)
+
+Zwei Antennen an zwei Empfängern **mit gemeinsamem Takt** (ein Oszillator,
+z. B. TRX‑DUO / Red Pitaya mit zwei ADCs): Antenne A im linken Kanal, B im
+rechten. IonoTTY kombiniert sie vor den Decodern mit einem komplexen Gewicht
+je Antenne, sodass die Decoder A, B und C und das Spektrum ein besseres
+Signal bekommen. Das Verfahren stammt aus der Zwei-Antennen-Phasung von
+IonoSpotter (OK1HRA).
+
+<img src="docs/stereo-rx.png" alt="Das Fenster Stereo RX" width="680">
+
+- Eingeschaltet wird es unter **Settings → Channel: Stereo RX** (oder mit dem
+  Häkchen im Fenster). Funktioniert mit der Soundkarte und mit TCI, solange
+  linker und rechter Kanal die beiden Antennen tragen.
+- **Mode**:
+  - **Auto** (empfohlen): addiert beide Antennen für das beste SNR (MRC) und
+    setzt eine Nullstelle, wenn das Rauschen auf beiden eine kohärente
+    Quelle ist (lokale Störung). Nie schlechter als die bessere Antenne.
+  - **MRC**: nur addieren, nie eine Nullstelle.
+  - **Null a signal**: unterdrückt das Signal auf der angegebenen Frequenz
+    (Breite in Hz); am einfachsten per **Rechtsklick im Spektrum** → *null
+    the signal at …*. Das unterdrückte Signal ist im Spektrum rot markiert.
+  - **Manual**: Schieberegler für die Phase von B gegen A und das
+    Verhältnis B / A, wie ein analoger Phaser. Ein Schieberegler schaltet auf
+    Manual.
+  - **A + B**, **Antenna A only**, **Antenna B only**: zum Vergleich.
+  - **Null the stronger station on the pair**: sitzt eine stärkere Station
+    aus einer anderen Richtung auf unserer Frequenz, wird sie unterdrückt
+    und die schwächere bleibt (auch im Rechtsklickmenü des Spektrums).
+- Anzeigen: SNR auf A, auf B und am Ausgang, Gewinn gegenüber der besseren
+  Antenne, was gerade verwendet wird (beide / A / B), Kohärenz des Rauschens
+  und das Gewicht von B gegen A, auch als Pfeil (Zeiger). Die Statuszeile
+  zeigt den Gewinn ebenfalls.
+- **Hold weight** übernimmt das aktuelle Gewicht in den manuellen Modus.
+- **Averaging**: Zeitkonstante der Schätzungen (Standard 1 s).
+- Zwei getrennte Soundkarten haben je einen eigenen Takt, die Phase zwischen
+  ihnen dreht sich; Auto erkennt das und bleibt auf der besseren Antenne.
+  Ein Stereo-Eingang ist am besten.
+- Die Einstellungen stehen in `ionotty.ini` (`div_mode`, `div_phase`,
+  `div_ratio`, `div_null_hz`, `div_null_bw`, `div_tc`). Details und
+  Messungen: `docs/STEREO-RX.md`.
 
 ### Help
 - **About**: Version, (anklickbare) Links und Kontakt.

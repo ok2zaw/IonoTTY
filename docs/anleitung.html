@@ -243,7 +243,8 @@ Warnung im Log unter Settings.</li>
 </tr>
 <tr class="even">
 <td>Channel</td>
-<td>L+R, Left oder Right (SO2R)</td>
+<td>L+R, Left, Right (SO2R) oder Stereo RX (zwei Antennen, siehe
+unten)</td>
 </tr>
 <tr class="odd">
 <td>Receive from</td>
@@ -383,6 +384,64 @@ unten die Gesamtzahl nach dem Zusammenführen.</li>
 Taste <strong>Get DB</strong> laden alle eingeschalteten Quellen.</li>
 <li>Standard: MASTER.SCP und cty.dat ein, LoTW und Call history
 aus.</li>
+</ul>
+</section>
+<section
+id="settings--stereo-rx-two-antennas-zweig-stereo-rx-experimentell"
+class="level3">
+<h3>Settings → Stereo RX (two antennas)… (Zweig stereo-rx,
+experimentell)</h3>
+<p>Zwei Antennen an zwei Empfängern <strong>mit gemeinsamem
+Takt</strong> (ein Oszillator, z. B. TRX‑DUO / Red Pitaya mit zwei
+ADCs): Antenne A im linken Kanal, B im rechten. IonoTTY kombiniert sie
+vor den Decodern mit einem komplexen Gewicht je Antenne, sodass die
+Decoder A, B und C und das Spektrum ein besseres Signal bekommen. Das
+Verfahren stammt aus der Zwei-Antennen-Phasung von IonoSpotter
+(OK1HRA).</p>
+<img src="stereo-rx.png" alt="Das Fenster Stereo RX" width="680">
+
+<ul>
+<li>Eingeschaltet wird es unter <strong>Settings → Channel: Stereo
+RX</strong> (oder mit dem Häkchen im Fenster). Funktioniert mit der
+Soundkarte und mit TCI, solange linker und rechter Kanal die beiden
+Antennen tragen.</li>
+<li><strong>Mode</strong>:
+<ul>
+<li><strong>Auto</strong> (empfohlen): addiert beide Antennen für das
+beste SNR (MRC) und setzt eine Nullstelle, wenn das Rauschen auf beiden
+eine kohärente Quelle ist (lokale Störung). Nie schlechter als die
+bessere Antenne.</li>
+<li><strong>MRC</strong>: nur addieren, nie eine Nullstelle.</li>
+<li><strong>Null a signal</strong>: unterdrückt das Signal auf der
+angegebenen Frequenz (Breite in Hz); am einfachsten per
+<strong>Rechtsklick im Spektrum</strong> → <em>null the signal at
+…</em>. Das unterdrückte Signal ist im Spektrum rot markiert.</li>
+<li><strong>Manual</strong>: Schieberegler für die Phase von B gegen A
+und das Verhältnis B / A, wie ein analoger Phaser. Ein Schieberegler
+schaltet auf Manual.</li>
+<li><strong>A + B</strong>, <strong>Antenna A only</strong>,
+<strong>Antenna B only</strong>: zum Vergleich.</li>
+<li><strong>Null the stronger station on the pair</strong>: sitzt eine
+stärkere Station aus einer anderen Richtung auf unserer Frequenz, wird
+sie unterdrückt und die schwächere bleibt (auch im Rechtsklickmenü des
+Spektrums).</li>
+</ul></li>
+<li>Anzeigen: SNR auf A, auf B und am Ausgang, Gewinn gegenüber der
+besseren Antenne, was gerade verwendet wird (beide / A / B), Kohärenz
+des Rauschens und das Gewicht von B gegen A, auch als Pfeil (Zeiger).
+Die Statuszeile zeigt den Gewinn ebenfalls.</li>
+<li><strong>Hold weight</strong> übernimmt das aktuelle Gewicht in den
+manuellen Modus.</li>
+<li><strong>Averaging</strong>: Zeitkonstante der Schätzungen (Standard
+1 s).</li>
+<li>Zwei getrennte Soundkarten haben je einen eigenen Takt, die Phase
+zwischen ihnen dreht sich; Auto erkennt das und bleibt auf der besseren
+Antenne. Ein Stereo-Eingang ist am besten.</li>
+<li>Die Einstellungen stehen in <code>ionotty.ini</code>
+(<code>div_mode</code>, <code>div_phase</code>, <code>div_ratio</code>,
+<code>div_null_hz</code>, <code>div_null_bw</code>,
+<code>div_tc</code>). Details und Messungen:
+<code>docs/STEREO-RX.md</code>.</li>
 </ul>
 </section>
 <section id="help" class="level3">
