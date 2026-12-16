@@ -1,5 +1,12 @@
 # Changelog: DXLog decoder windows
 
+## Unreleased
+
+QTC copy fixes, found with the WAE test recordings (`WAV-test/wae-qtc`).
+- Shift+click finds the QTC under the mouse anywhere in the line: several QTCs sent on one line, noise characters before or after, an IonoTTY suggestion ` (CALL)` in the line. 1.1.0 took only a line that held exactly one QTC and nothing else.
+- A short time (`19 DL1ABC 015`, sent when the hour does not change) gets the hour from the QTC above it. A 3-digit time gets a leading zero (`905` → `0905`).
+- IonoTTY (win/dxlog.c): a CR without LF now starts a new line in the DXLog window, as it does in the IonoTTY pane. Before, a lost LF or a sender that sends CR only glued the QTC lines together (`1300 DL1ABC 0151301 OK1XYZ 123`).
+
 ## 1.1.0 (2026-12-16)
 
 WAE contest and special characters.

@@ -781,7 +781,8 @@ namespace DXLog.net
         //   značka            -> Alt+W (vymaže řádek) a zapíše značku do pole Callsign
         //                        (je-li otevřené okno QTC, zapíše ji do aktuálního pole QTC)
         //   číslo (např. 015) -> přepíše obsah pole, ve kterém je v DXlogu kurzor
-        //   Shift+klik na řádek QTC (1300 DL1ABC 015, 1300-DL1ABC-015, 1300/DL1ABC/015)
+        //   Shift+klik na QTC (1300 DL1ABC 015, 1300-DL1ABC-015, 1300/DL1ABC/015, i víc
+        //                     QTC na jednom řádku nebo zkrácený čas 05 DL1ABC 015)
         //                     -> vyplní Time, Call a Serial v okně QTC (Tab mezi poli)
         //   Shift+klik jinde  -> vynucený převod písmen na číslice (TOO -> 599)
         //   Ctrl+klik na cokoli -> přepíše obsah aktuálního pole celým slovem
@@ -794,10 +795,19 @@ namespace DXLog.net
             RegexOptions.Compiled);
         // číslo přijaté s chybou LTRS/FIGS (např. 1T4): jen číslice a QWERTYUIOP, aspoň jedna číslice
         private static readonly Regex ShiftNumRx = new Regex(@"^(?=.*[0-9])[0-9QWERTYUIOP]{1,6}$", RegexOptions.Compiled);
-        // řádek QTC: čas, značka, číslo; oddělovače mezera - / . : =
-        private static readonly Regex QtcLineRx = new Regex(
-            @"^\s*([0-9QWERTYUIOP]{3,4})[\s\-/.:=]+((?:[A-Z0-9]{1,3}/)?[A-Z0-9]{1,2}[0-9][A-Z0-9]{0,3}[A-Z](?:/[A-Z0-9]{1,4})?)[\s\-/.:=]+([0-9QWERTYUIOP]{1,4})\s*$",
+        // QTC: čas, značka, číslo; oddělovače mezera - / . : = (ne konec řádku).
+        // Hledá se kdekoli v řádku: víc QTC na jednom řádku, smetí před nimi nebo za nimi.
+        // Čas může být zkrácený na minuty (19 DL1ABC 015 -> hodina z QTC nad ním).
+        private const string QtcCall = @"(?:[A-Z0-9]{1,3}/)?[A-Z0-9]{1,2}[0-9][A-Z0-9]{0,3}[A-Z](?:/[A-Z0-9]{1,4})?";
+        private const string QtcSep = @"[ \t\-/.:=]+";
+        private static readonly Regex QtcRx = new Regex(
+            @"(?<![A-Z0-9/])([0-9QWERTYUIOP]{3,4}|[0-9]{2})" + QtcSep + "(" + QtcCall + ")" + QtcSep +
+            @"([0-9QWERTYUIOP]{1,4})(?![A-Z0-9])", RegexOptions.Compiled);
+        private static readonly Regex QtcFullTimeRx = new Regex(
+            @"(?<![A-Z0-9/])([0-9QWERTYUIOP]{4})" + QtcSep + QtcCall + QtcSep + @"[0-9QWERTYUIOP]{1,4}(?![A-Z0-9])",
             RegexOptions.Compiled);
+        // návrh značky od IonoTTY " (DL1ABC)" uprostřed řádku QTC nevadí
+        private static readonly Regex SuggRx = new Regex(@"\([A-Z0-9/]+\)", RegexOptions.Compiled);
         private const string TrimChars = ",.:;'\"?!=-_*()";
 
         private void Rtb_MouseDown(object sender, MouseEventArgs e)
@@ -815,9 +825,9 @@ namespace DXLog.net
             }
             if ((mod & Keys.Shift) == Keys.Shift)
             {
-                Match q = QtcLineRx.Match(LineAt(text, idx));
-                if (q.Success)
-                    PutQtcLine(ToFigures(q.Groups[1].Value), q.Groups[2].Value, ToFigures(q.Groups[3].Value));
+                string[] q = QtcAt(text, idx);
+                if (q != null)
+                    PutQtcLine(q[0], q[1], q[2]);
                 else
                 {
                     string w = WordAt(text, idx);
@@ -867,14 +877,48 @@ namespace DXLog.net
             return text.Substring(p, q - p);
         }
 
-        private static string LineAt(string text, int i)
+        private static string BlankSugg(string s)
         {
-            if (i < 0 || i >= text.Length) return "";
-            int a = text.LastIndexOf('\n', Math.Max(0, i - 1));
+            return SuggRx.Replace(s, m => new string(' ', m.Length));
+        }
+
+        // QTC pod kurzorem (nebo nejbližší v témže řádku): {čas HHMM, značka, číslo}, jinak null
+        private static string[] QtcAt(string text, int i)
+        {
+            if (i < 0 || i >= text.Length) return null;
+            int a = i == 0 ? 0 : text.LastIndexOf('\n', i - 1) + 1;
             int b = text.IndexOf('\n', i);
-            a = a < 0 ? 0 : a + 1;
             if (b < 0) b = text.Length;
-            return b > a ? text.Substring(a, b - a) : "";
+            if (b <= a) return null;
+            string line = BlankSugg(text.Substring(a, b - a));
+            int col = i - a;
+            Match best = null;
+            int bestD = int.MaxValue;
+            for (Match m = QtcRx.Match(line); m.Success; m = m.NextMatch())
+            {
+                int d = col < m.Index ? m.Index - col : col >= m.Index + m.Length ? col - (m.Index + m.Length) + 1 : 0;
+                if (d < bestD) { best = m; bestD = d; }
+            }
+            if (best == null) return null;
+            string time = ToFigures(best.Groups[1].Value);
+            if (time.Length == 2)
+            {
+                string h = HourAbove(text, a + best.Index);
+                if (h == null) return null;
+                time = h + time;
+            }
+            else if (time.Length == 3) time = "0" + time;
+            return new[] { time, best.Groups[2].Value, ToFigures(best.Groups[3].Value) };
+        }
+
+        // hodina z nejbližšího úplného času QTC (HHMM) před pozicí pos
+        private static string HourAbove(string text, int pos)
+        {
+            int from = Math.Max(0, pos - 4000);
+            string s = BlankSugg(text.Substring(from, pos - from));
+            string h = null;
+            foreach (Match m in QtcFullTimeRx.Matches(s)) h = ToFigures(m.Groups[1].Value).Substring(0, 2);
+            return h;
         }
 
         // RTTY: chyba přeřazení písmena/číslice (QWERTYUIOP = 1234567890)

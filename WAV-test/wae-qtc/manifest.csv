@@ -1,0 +1,17 @@
+file,dx,snr_db_3khz,baud,mark_hz,space_hz,fading,qrm,qtc_format,series,seconds
+01_clean_crlf.wav,ZL3GC,30,45.45,2125.0,2295.0,none,none,CR LF,10 + 5,130.8
+02_awgn_+10dB.wav,XE6ND,10,45.45,2125.0,2295.0,none,none,CR LF,10,73.8
+03_awgn_+6dB.wav,VA4R,6,45.45,2125.0,2295.0,none,none,CR LF,10,73.3
+04_awgn_+3dB.wav,VA9XP,3,45.45,2125.0,2295.0,none,none,CR LF,10,73.8
+05_awgn_0dB.wav,LU0DHQ,0,45.45,2125.0,2295.0,none,none,CR LF,10,74.3
+06_awgn_-3dB.wav,CE3Z,-3,45.45,2125.0,2295.0,none,none,CR LF,10,73.8
+07_ccir-moderate_+6dB.wav,KP4H,6,45.45,2125.0,2295.0,1.0 ms / 0.5 Hz,none,CR LF,10,74.3
+08_qsb-rayleigh_+6dB.wav,CE0YXY,6,45.45,2125.0,2295.0,0.0 ms / 0.2 Hz,none,CR LF,10,74.7
+09_flutter_+10dB.wav,KB0ARW,10,45.45,2125.0,2295.0,0.5 ms / 10.0 Hz,none,CR LF,10,75.1
+10_qrm-rtty_+250Hz_+10dB.wav,HL8KIA,10,45.45,2125.0,2295.0,none,rtty +250 Hz +6 dB,CR LF,10,74.3
+11_format-dashes_+10dB.wav,LU6IZ,10,45.45,2125.0,2295.0,none,none,sep '-',10,76.3
+12_format-slashes_+10dB.wav,JH6UJ,10,45.45,2125.0,2295.0,none,none,sep '/',10,76.5
+13_format-one-line_+10dB.wav,VE0VIE,10,45.45,2125.0,2295.0,none,none,one line,10,76.1
+14_format-cr-only_+10dB.wav,HL8KFV,10,45.45,2125.0,2295.0,none,none,CR only,10,70.0
+15_format-short-time_+10dB.wav,A6QLH,10,45.45,2125.0,2295.0,none,none,short time,10,70.7
+16_format-no-zero-pad_+10dB.wav,ZL9V,10,45.45,2125.0,2295.0,none,none,nr without zeros,10,72.7

@@ -88,7 +88,7 @@ Words are split at special characters such as `- = ' ? ! " ( )`, so you can clic
 
 To receive QTCs in WAE, open the QTC window in DXLog (**Alt+L**) and put the cursor into the **Time** field of the first line. Then:
 
-- **Shift+click a QTC line** such as `1300 DL1ABC 015`, `1300-DL1ABC-015` or `1300/DL1ABC/015`. The window types Time, Tab, Call, Tab, Serial, Tab, so DXLog moves to the next QTC line. Letters/figures errors in the time and serial are fixed.
+- **Shift+click a QTC line** such as `1300 DL1ABC 015`, `1300-DL1ABC-015` or `1300/DL1ABC/015`. Click anywhere on the QTC: it is found even with noise on the same line, with several QTCs on one line (Shift+click the one you want) and with a short time (`19 DL1ABC 015` takes the hour from the QTC above it). The window types Time, Tab, Call, Tab, Serial, Tab, so DXLog moves to the next QTC line. Letters/figures errors in the time and serial are fixed.
 - Or click the parts one by one. A callsign does not use Alt+W while the QTC window is open, it only fills the current field.
 
 The window remembers the last active QTC window and gives the focus back to it. When you go back to the main DXLog window, clicks go to the entry line again.

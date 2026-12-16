@@ -31,6 +31,7 @@ struct Dxl {
   int    flush_now;
   volatile LONG sent;
   int    last_err;
+  int    last_cr;               /* the previous character was CR          */
 };
 
 /* with d->lk held: append one message, dropping the oldest when full */
@@ -157,7 +158,12 @@ void dxl_stop(Dxl *d) {
 
 void dxl_char(Dxl *d, int c) {
   if (!d) return;
-  if (c == '\r') return;                         /* CR LF → one new line */
+  /* CR LF → one new line; CR alone (LF lost in QRN, or a sender that
+   * sends CR only) is a new line too, as in the IonoTTY pane (rx_char).
+   * Without it QTC lines ran together: "1300 DL1ABC 0151301 OK1XYZ …" */
+  if (c == '\r') { d->last_cr = 1; c = '\n'; }
+  else if (c == '\n') { if (d->last_cr) { d->last_cr = 0; return; } }
+  else d->last_cr = 0;
   if (c != '\n' && (c < 32 || c > 126)) return;  /* ASCII only          */
   EnterCriticalSection(&d->lk);
   int wake = d->ntxt == 0;                       /* the thread was idle  */

@@ -88,7 +88,7 @@ Slova se dělí i na speciálních znacích jako `- = ' ? ! " ( )`, takže u `59
 
 Pro příjem QTC ve WAE otevři v DXlogu okno QTC (**Alt+L**) a postav kurzor do pole **Time** prvního řádku. Pak:
 
-- **Shift+klik na řádek QTC**, např. `1300 DL1ABC 015`, `1300-DL1ABC-015` nebo `1300/DL1ABC/015`. Okno napíše Time, Tab, Call, Tab, Serial, Tab, takže DXlog přeskočí na další řádek QTC. Chyby přeřazení písmena/číslice v čase a čísle se opraví.
+- **Shift+klik na řádek QTC**, např. `1300 DL1ABC 015`, `1300-DL1ABC-015` nebo `1300/DL1ABC/015`. Klikněte kamkoli na QTC: najde se i se šumem na stejném řádku, při víc QTC na jednom řádku (Shift+klik na to, které chcete) i se zkráceným časem (`19 DL1ABC 015` vezme hodinu z QTC nad ním). Okno napíše Time, Tab, Call, Tab, Serial, Tab, takže DXlog přeskočí na další řádek QTC. Chyby přeřazení písmena/číslice v čase a čísle se opraví.
 - Nebo klikej na části jednu po druhé. Značka při otevřeném okně QTC nepoužije Alt+W, jen přepíše aktuální pole.
 
 Okno si pamatuje poslední aktivní okno QTC a vrací do něj fokus. Když se vrátíš do hlavního okna DXlogu, kliky jdou zase do vstupního řádku.
