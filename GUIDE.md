@@ -282,6 +282,11 @@ method is IonoSpotter's two-antenna phasing (OK1HRA).
 - Meters: SNR on A, on B and at the output, the gain over the better
   antenna, what is in use (both / A / B), the noise coherence and B's weight
   against A, also as an arrow (phasor). The status line shows the gain too.
+- **LED bars** SNR A, SNR B, SNR out and Gain: SNR −6 to +42 dB in 2 dB
+  steps (red below 6 dB, amber 6–12 dB, green above 12 dB); Gain −6 to
+  +12 dB from the white 0 dB mark (green to the right = combining helps,
+  red to the left). One segment holds the peak for 2 s. SNR out and Gain
+  light only while a station is on the pair.
 - **Hold weight** copies the weight in use into Manual.
 - **Averaging**: the estimates' time constant (default 1 s).
 - Two separate sound cards each have their own clock and the phase between

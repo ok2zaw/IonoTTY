@@ -3014,6 +3014,7 @@ static void db_show(void) {
 #define ID_DIV_ST0    1210       /* + 0..3 the meter lines */
 #define ID_DIV_POLAR  1220
 #define ID_DIV_SRC    1221
+#define ID_DIV_LED    1222       /* the LED bars: SNR A, B, output, gain */
 static DivStats g_divst;
 static int      g_divst_ok;
 
@@ -3067,6 +3068,99 @@ static LRESULT CALLBACK div_polar_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
   return DefWindowProcW(h, msg, w, l);
 }
 
+/* LED bars: SNR of A, B and the output, and the gain over the better antenna.
+   Segments light up to the value; a peak marker holds 2 s, then falls. */
+enum { LED_N = 4 };
+static double g_led_v[LED_N], g_led_pk[LED_N];
+static int    g_led_ok[LED_N], g_led_hold[LED_N];
+
+static void div_led_update(void) {
+  const DivStats *t = &g_divst;
+  const int on = g_divst_ok;
+  const double v[LED_N] = { t->snr_l_db, t->snr_r_db, t->snr_out_db, t->gain_db };
+  const int ok[LED_N] = { on, on, on && t->steered, on && t->steered };
+  for (int i = 0; i < LED_N; i++) {
+    g_led_ok[i] = ok[i] && isfinite(v[i]) && v[i] > -90;
+    if (!g_led_ok[i]) { g_led_pk[i] = -1e9; g_led_hold[i] = 0; continue; }
+    g_led_v[i] = v[i];
+    if (v[i] >= g_led_pk[i]) { g_led_pk[i] = v[i]; g_led_hold[i] = 20; }
+    else if (g_led_hold[i] > 0) g_led_hold[i]--;
+    else g_led_pk[i] -= 0.5;                                  /* 5 dB/s at 100 ms */
+  }
+}
+
+static COLORREF led_col(int gain, double x, int lit) {
+  COLORREF c;
+  if (gain) c = x < -0.01 ? RGB(235, 80, 60) : x < 2.99 ? RGB(120, 200, 90) : RGB(60, 230, 110);
+  else c = x < 6 ? RGB(235, 80, 60) : x < 12 ? RGB(240, 190, 60) : RGB(60, 230, 110);
+  if (!lit) c = RGB(GetRValue(c) / 5 + 12, GetGValue(c) / 5 + 14, GetBValue(c) / 5 + 20);
+  return c;
+}
+
+static LRESULT CALLBACK div_led_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
+  if (msg != WM_PAINT) return DefWindowProcW(h, msg, w, l);
+  PAINTSTRUCT ps;
+  HDC wdc = BeginPaint(h, &ps);
+  RECT r;
+  GetClientRect(h, &r);
+  HDC dc = CreateCompatibleDC(wdc);
+  HBITMAP bm = CreateCompatibleBitmap(wdc, r.right, r.bottom), obm = SelectObject(dc, bm);
+  HBRUSH bg = CreateSolidBrush(RGB(14, 18, 26));
+  FillRect(dc, &r, bg);
+  DeleteObject(bg);
+  SetBkMode(dc, TRANSPARENT);
+  HGDIOBJ of = SelectObject(dc, g_font);
+  static const wchar_t *lab[LED_N] = { L"SNR A", L"SNR B", L"SNR out", L"Gain" };
+  const int LW = 62, VW = 70, rows = LED_N, rh = (r.bottom - 4) / rows;
+  const int x0 = LW, x1 = r.right - VW, NS = 24;
+  const double seg = (double)(x1 - x0) / NS;
+  for (int i = 0; i < rows; i++) {
+    const int gain = i == 3, y = 2 + i * rh, bh = rh - 6;
+    const double lo = -6.0, hi = gain ? 12.0 : 42.0;     /* gain 0.75 dB, SNR 2 dB a segment */
+    SetTextColor(dc, RGB(150, 155, 163));
+    RECT tr = { 4, y, LW - 4, y + rh - 2 };
+    DrawTextW(dc, lab[i], -1, &tr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    const double vv = g_led_ok[i] ? g_led_v[i] : -1e9;
+    int pk = -1;
+    if (g_led_ok[i]) {
+      pk = (int)floor((g_led_pk[i] - lo) / (hi - lo) * NS);
+      if (pk >= NS) pk = NS - 1;
+    }
+    for (int k = 0; k < NS; k++) {
+      const double a = lo + (hi - lo) * k / NS, b = lo + (hi - lo) * (k + 1) / NS, mid = 0.5 * (a + b);
+      int lit;
+      if (gain) lit = g_led_ok[i] && (vv >= 0 ? (a >= -1e-9 && a < vv) : (b <= 1e-9 && b > vv));
+      else lit = vv > a;
+      if (k == pk && pk >= 0 && !(gain && g_led_pk[i] < 0)) lit = 1;
+      HBRUSH sb = CreateSolidBrush(led_col(gain, mid, lit));
+      RECT sr = { x0 + (int)(k * seg) + 1, y + 3, x0 + (int)((k + 1) * seg) - 1, y + 3 + bh };
+      FillRect(dc, &sr, sb);
+      DeleteObject(sb);
+    }
+    if (gain) {                                                   /* the 0 dB mark */
+      const int zx = x0 + (int)((0 - lo) / (hi - lo) * NS * seg);
+      HPEN pz = CreatePen(PS_SOLID, 1, RGB(200, 205, 213)), op = SelectObject(dc, pz);
+      MoveToEx(dc, zx, y, NULL);
+      LineTo(dc, zx, y + bh + 6);
+      SelectObject(dc, op);
+      DeleteObject(pz);
+    }
+    wchar_t b[24];
+    if (g_led_ok[i]) swprintf(b, 24, gain ? L"%+.1f dB" : L"%.1f dB", vv);
+    else wcscpy(b, L"\x2013");
+    SetTextColor(dc, g_led_ok[i] ? RGB(225, 228, 233) : RGB(110, 115, 123));
+    RECT vr = { x1 + 6, y, r.right - 4, y + rh - 2 };
+    DrawTextW(dc, b, -1, &vr, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+  }
+  BitBlt(wdc, 0, 0, r.right, r.bottom, dc, 0, 0, SRCCOPY);
+  SelectObject(dc, of);
+  SelectObject(dc, obm);
+  DeleteObject(bm);
+  DeleteDC(dc);
+  EndPaint(h, &ps);
+  return 0;
+}
+
 static void div_win_values(void) {
   if (!g_div_w) return;
   wchar_t b[32];
@@ -3093,7 +3187,9 @@ static void div_win_refresh(void) {
   div_stats(g_div, &g_divst);
   LeaveCriticalSection(&g_lock);
   g_divst_ok = S.source == 3;
+  div_led_update();
   if (!g_div_w) return;
+  InvalidateRect(GetDlgItem(g_div_w, ID_DIV_LED), NULL, FALSE);
   wchar_t b[160];
   const DivStats *t = &g_divst;
   if (S.source != 3) {
@@ -3233,6 +3329,9 @@ static void div_show(void) {
     wc.lpszClassName = L"IonoTTYPolar";
     wc.hbrBackground = NULL;
     RegisterClassExW(&wc);
+    wc.lpfnWndProc = div_led_proc;
+    wc.lpszClassName = L"IonoTTYLed";
+    RegisterClassExW(&wc);
     INITCOMMONCONTROLSEX ic = { sizeof ic, ICC_BAR_CLASSES };
     InitCommonControlsEx(&ic);
     reg = 1;
@@ -3280,7 +3379,10 @@ static void div_show(void) {
   /* the phasor, right of the controls */
   CreateWindowExW(0, L"IonoTTYPolar", L"", WS_CHILD | WS_VISIBLE, W - M - P, M + 38, P, P, g_div_w,
                   (HMENU)(INT_PTR)ID_DIV_POLAR, GetModuleHandleW(NULL), NULL);
-  y += 34;
+  y += 36;
+  CreateWindowExW(0, L"IonoTTYLed", L"", WS_CHILD | WS_VISIBLE, M, y, W - 2 * M, 4 + 4 * 20, g_div_w,
+                  (HMENU)(INT_PTR)ID_DIV_LED, GetModuleHandleW(NULL), NULL);
+  y += 4 + 4 * 20 + 8;
   for (int i = 0; i < 4; i++) div_ctl(L"STATIC", L"", SS_LEFT | SS_ENDELLIPSIS, ID_DIV_ST0 + i, M, y + 20 * i, W - 2 * M, 18);
   y += 84;
   div_ctl(L"STATIC", L"Right-click a signal in the spectrum to null it.", SS_LEFT, 0, M, y + 4, 300, 18);
