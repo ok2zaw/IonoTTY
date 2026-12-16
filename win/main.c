@@ -115,6 +115,7 @@ typedef struct {
   int     topmost;               /* the main window always on top          */
   int     dark;                  /* dark colours                           */
   int     theme;                 /* 1.0.x: 1 = gold (Band Magic) colours, 0 = classic */
+  int     wf_pal;                /* waterfall colours: 0 = as the theme, 1.. g_wf_pals */
   /* splitters: the spectrum's height (without / with the waterfall) and the
    * panes' sizes, one under another (h) or side by side (w); 0 = automatic */
   int     spec_h[2], pane_h[3], pane_w[3];
@@ -281,6 +282,8 @@ static void settings_load(void) {
   S.topmost = ini_get_i(L"always_on_top", 0) != 0;
   S.dark = ini_get_i(L"dark_mode", 0) != 0;
   S.theme = ini_get_i(L"ui_theme", 1) ? 1 : 0;
+  S.wf_pal = ini_get_i(L"waterfall_palette", 0);
+  if (S.wf_pal < 0 || S.wf_pal > 7) S.wf_pal = 0;
   if (S.db_ask_days < 1 || S.db_ask_days > 365) S.db_ask_days = 7;
   S.mark_preset = ini_get_i(L"mark_preset", (int)(S.mark + 0.5));
   if (S.mark_preset <= 100 || S.mark_preset >= 3000) S.mark_preset = 2125;
@@ -372,6 +375,7 @@ static void settings_save(void) {
   ini_set_i(L"always_on_top", S.topmost);
   ini_set_i(L"dark_mode", S.dark);
   ini_set_i(L"ui_theme", S.theme);
+  ini_set_i(L"waterfall_palette", S.wf_pal);
   ini_set_i(L"mark_preset", S.mark_preset);
   ini_set_i(L"click_tune", S.click_tune);
   ini_set_i(L"div_mode", S.div_mode);
@@ -1143,6 +1147,7 @@ enum {
   ID_M_EXIT = 300, ID_M_WF, ID_M_SETTINGS, ID_M_SCPDL, ID_M_ABOUT, ID_M_CLEAR, ID_M_AGC, ID_M_DEEP, ID_M_DEEPLOW, ID_M_DECA, ID_M_DECB, ID_M_TXBAR, ID_M_CTLBAR, ID_M_SPEC, ID_M_DB, ID_M_TOP, ID_M_DARK, ID_M_THEME, ID_M_RESETSZ, ID_M_CLICKTUNE,
   ID_M_RFSCALE = 335, ID_M_CONFCOL = 336, ID_M_DEEPLEX = 337,
   ID_M_DIR0 = 330,                    /* + 0 auto, 1 normal, 2 mirrored */
+  ID_M_WFP0 = 350,                    /* + 0 as the theme, 1..7 the palettes */
   ID_M_DIV = 340, ID_M_DIVNULL, ID_M_DIVAUTO, ID_M_DIVOTHER,   /* STEREO RX (clear of ID_M_SPAN0..) */
   ID_M_SPAN0 = 320,                   /* + index into g_spans */
 };
@@ -1754,6 +1759,7 @@ static void ui_sync(void) {
     CheckMenuItem(g_menu, ID_M_RFSCALE, S.rf_scale ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(g_menu, ID_M_CONFCOL, S.conf_col ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuRadioItem(g_menu, ID_M_DIR0, ID_M_DIR0 + 2, ID_M_DIR0 + S.spec_dir, MF_BYCOMMAND);
+    CheckMenuRadioItem(g_menu, ID_M_WFP0, ID_M_WFP0 + 7, ID_M_WFP0 + S.wf_pal, MF_BYCOMMAND);
     CheckMenuItem(g_menu, ID_M_AGC, S.agc ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(g_menu, ID_M_DEEP, S.deep_on ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(g_menu, ID_M_DEEPLOW, S.deep_mode ? MF_CHECKED : MF_UNCHECKED);
@@ -2054,15 +2060,29 @@ static const SpecPal g_sp_gold = {
   RGB(0x3a, 0x36, 0x2c), RGB(0xe8, 0xe4, 0xda), RGB(0xdb, 0xa4, 0x1c), RGB(0x9a, 0x9a, 0x9a), RGB(0xf0, 0xc3, 0x4e) };
 #define SP (S.theme ? &g_sp_gold : &g_sp_classic)
 
-static uint32_t wf_color(double t) {           /* black-blue-cyan-yellow-red-white */
-  static const double cl[][4] = {
-    { 0.00,   0,   0,  10 }, { 0.20,  10,  20, 120 }, { 0.40,   0, 150, 220 },
-    { 0.60, 240, 230,  40 }, { 0.80, 250,  70,  20 }, { 1.00, 255, 255, 255 } };
-  /* gold: black-brown-gold-light gold-white */
-  static const double gd[][4] = {
-    { 0.00,  10,  10,  10 }, { 0.20,  62,  46,  18 }, { 0.40, 140, 100,  22 },
-    { 0.60, 219, 164,  28 }, { 0.80, 245, 214, 120 }, { 1.00, 255, 255, 255 } };
-  const double (*st)[4] = S.theme ? gd : cl;
+/* the waterfall's colour scales, 6 stops each (View -> Waterfall colours) */
+static const double g_wf_pals[8][6][4] = {
+  { { 0 } },                                                          /* 0: as the theme */
+  { { 0.00,   0,   0,  10 }, { 0.20,  10,  20, 120 }, { 0.40,   0, 150, 220 },   /* 1 classic */
+    { 0.60, 240, 230,  40 }, { 0.80, 250,  70,  20 }, { 1.00, 255, 255, 255 } },
+  { { 0.00,  10,  10,  10 }, { 0.20,  62,  46,  18 }, { 0.40, 140, 100,  22 },   /* 2 gold */
+    { 0.60, 219, 164,  28 }, { 0.80, 245, 214, 120 }, { 1.00, 255, 255, 255 } },
+  { { 0.00,   0,   0,   0 }, { 0.20,  40,  40,  40 }, { 0.40,  95,  95,  95 },   /* 3 grey */
+    { 0.60, 155, 155, 155 }, { 0.80, 210, 210, 210 }, { 1.00, 255, 255, 255 } },
+  { { 0.00,   0,   0,   4 }, { 0.20,  50,  10,  94 }, { 0.40, 136,  34, 106 },   /* 4 inferno */
+    { 0.60, 218,  72,  52 }, { 0.80, 251, 155,   6 }, { 1.00, 252, 255, 164 } },
+  { { 0.00,  14,   6,  30 }, { 0.20,  59,  50, 120 }, { 0.40,  33, 145, 140 },   /* 5 viridis */
+    { 0.60,  94, 201,  98 }, { 0.80, 190, 223,  38 }, { 1.00, 253, 231,  37 } },
+  { { 0.00,   0,   6,   2 }, { 0.20,   6,  48,  20 }, { 0.40,  20, 110,  50 },   /* 6 green phosphor */
+    { 0.60,  60, 190,  90 }, { 0.80, 150, 240, 160 }, { 1.00, 240, 255, 240 } },
+  { { 0.00,   0,   2,  12 }, { 0.20,   6,  24,  70 }, { 0.40,  20,  70, 150 },   /* 7 ocean */
+    { 0.60,  60, 140, 220 }, { 0.80, 150, 210, 250 }, { 1.00, 255, 255, 255 } },
+};
+static const wchar_t *g_wf_pal_names[8] = {
+  L"As the &theme", L"&Classic (blue)", L"&Gold", L"G&rey", L"&Inferno", L"&Viridis", L"Green &phosphor", L"&Ocean" };
+static int wf_pal_now(void) { return S.wf_pal ? S.wf_pal : S.theme ? 2 : 1; }
+static uint32_t wf_color(double t) {
+  const double (*st)[4] = g_wf_pals[wf_pal_now()];
   if (t <= 0) t = 0;
   if (t >= 1) t = 1;
   int i = 0;
@@ -3420,6 +3440,14 @@ static void menu_create(void) {
   HMENU f = CreatePopupMenu(), v = CreatePopupMenu(), st = CreatePopupMenu(), hp = CreatePopupMenu();
   AppendMenuW(f, MF_STRING, ID_M_EXIT, L"E&xit");
   AppendMenuW(v, MF_STRING, ID_M_WF, L"&Waterfall");
+  {
+    HMENU wp = CreatePopupMenu();
+    for (int i = 0; i < 8; i++) {
+      AppendMenuW(wp, MF_STRING, ID_M_WFP0 + i, g_wf_pal_names[i]);
+      if (i == 0) AppendMenuW(wp, MF_SEPARATOR, 0, NULL);
+    }
+    AppendMenuW(v, MF_POPUP, (UINT_PTR)wp, L"Waterfall c&olours");
+  }
   AppendMenuW(v, MF_SEPARATOR, 0, NULL);
   for (int i = 0; i < NSPANS; i++) {
     wchar_t b[48];
@@ -4908,6 +4936,12 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     } else if (id == ID_M_DIV) {
       div_show();
 #endif
+    } else if (id >= ID_M_WFP0 && id <= ID_M_WFP0 + 7) {
+      const int was = wf_pal_now();
+      S.wf_pal = id - ID_M_WFP0;
+      if (wf_pal_now() != was && g_wf_px) memset(g_wf_px, 0, (size_t)g_wf_w * g_wf_h * 4);
+      ui_sync();
+      settings_save();
     } else if (id >= ID_M_DIR0 && id <= ID_M_DIR0 + 2) {
       const int was = spec_mirrored();
       S.spec_dir = id - ID_M_DIR0;
@@ -5029,7 +5063,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       settings_save();
     } else if ((id == ID_THEME && code == BN_CLICKED) || id == ID_M_THEME) {
       S.theme = id == ID_M_THEME ? !S.theme : SendMessageW(h_theme, BM_GETCHECK, 0, 0) == BST_CHECKED;
-      if (g_wf_px) memset(g_wf_px, 0, (size_t)g_wf_w * g_wf_h * 4);   /* the old colours */
+      if (g_wf_px && !S.wf_pal) memset(g_wf_px, 0, (size_t)g_wf_w * g_wf_h * 4);   /* the old colours */
       dk_apply();
       ui_sync();
       settings_save();
