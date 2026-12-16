@@ -106,6 +106,7 @@ namespace DXLog.net
                     _main.NewQSOSaved += new FrmMain.NewQSOSavedEvent(MainForm_NewQSOSaved);
                 LoadWorked();
                 LoadScp();
+                StartFocusWatch();
                 Rehighlight(0);
             }
             StartUdp();
@@ -626,32 +627,154 @@ namespace DXLog.net
         // ================= klik na značku =================
         // Klik:
         //   značka            -> Alt+W (vymaže řádek) a zapíše značku do pole Callsign
+        //                        (je-li otevřené okno QTC, zapíše ji do aktuálního pole QTC)
         //   číslo (např. 015) -> přepíše obsah pole, ve kterém je v DXlogu kurzor
-        //   Ctrl+klik na cokoli -> přepíše obsah aktuálního pole (jméno, stát, zóna...)
+        //   Shift+klik na řádek QTC (1300 DL1ABC 015, 1300-DL1ABC-015, 1300/DL1ABC/015)
+        //                     -> vyplní Time, Call a Serial v okně QTC (Tab mezi poli)
+        //   Shift+klik jinde  -> vynucený převod písmen na číslice (TOO -> 599)
+        //   Ctrl+klik na cokoli -> přepíše obsah aktuálního pole celým slovem
+        // Slovo se dělí i na znacích - = ' " ? ! atd., takže 599-015 nebo
+        // 1300-DL1ABC-015 jde klikat po částech. Lomítko zůstává u značek (OK2ZAW/P),
+        // jinde dělí (QTC 3/10 -> 3 nebo 10).
         private static readonly Regex NumRx = new Regex(@"^[0-9]{1,6}$", RegexOptions.Compiled);
+        private static readonly Regex FullCallRx = new Regex(
+            @"^(?:[A-Z0-9]{1,3}/)?[A-Z0-9]{1,2}[0-9][A-Z0-9]{0,3}[A-Z](?:/[A-Z0-9]{1,4})?$",
+            RegexOptions.Compiled);
+        // číslo přijaté s chybou LTRS/FIGS (např. 1T4): jen číslice a QWERTYUIOP, aspoň jedna číslice
+        private static readonly Regex ShiftNumRx = new Regex(@"^(?=.*[0-9])[0-9QWERTYUIOP]{1,6}$", RegexOptions.Compiled);
+        // řádek QTC: čas, značka, číslo; oddělovače mezera - / . : =
+        private static readonly Regex QtcLineRx = new Regex(
+            @"^\s*([0-9QWERTYUIOP]{3,4})[\s\-/.:=]+((?:[A-Z0-9]{1,3}/)?[A-Z0-9]{1,2}[0-9][A-Z0-9]{0,3}[A-Z](?:/[A-Z0-9]{1,4})?)[\s\-/.:=]+([0-9QWERTYUIOP]{1,4})\s*$",
+            RegexOptions.Compiled);
+        private const string TrimChars = ",.:;'\"?!=-_*()";
 
         private void Rtb_MouseDown(object sender, MouseEventArgs e)
         {
             if (e.Button != MouseButtons.Left) return;   // pravé tlačítko = menu
             int idx = _rtb.GetCharIndexFromPosition(e.Location);
-            string word = WordAt(_rtb.Text, idx);
-            if (word.Length == 0) return;
+            string text = _rtb.Text;
+            Keys mod = ModifierKeys;
 
-            if ((ModifierKeys & Keys.Control) == Keys.Control)
+            if ((mod & Keys.Control) == Keys.Control)
+            {
+                string tok = TokenAt(text, idx);
+                if (tok.Length > 0) PutToCurrentField(tok);
+                return;
+            }
+            if ((mod & Keys.Shift) == Keys.Shift)
+            {
+                Match q = QtcLineRx.Match(LineAt(text, idx));
+                if (q.Success)
+                    PutQtcLine(ToFigures(q.Groups[1].Value), q.Groups[2].Value, ToFigures(q.Groups[3].Value));
+                else
+                {
+                    string w = WordAt(text, idx);
+                    if (w.Length > 0) PutToCurrentField(ToFigures(w));
+                }
+                return;
+            }
+
+            string word = WordAt(text, idx);
+            if (word.Length == 0) return;
+            if (NumRx.IsMatch(word))
                 PutToCurrentField(word);
-            else if (NumRx.IsMatch(word))
-                PutToCurrentField(word);
-            else if (CallRx.IsMatch(word))
+            else if (FullCallRx.IsMatch(word))
                 PutCallToEntry(word);
+            else if (ShiftNumRx.IsMatch(word))
+                PutToCurrentField(ToFigures(word));
         }
 
-        private static string WordAt(string text, int i)
+        // celé slovo mezi mezerami (pro Ctrl+klik)
+        private static string TokenAt(string text, int i)
         {
-            if (i < 0 || i >= text.Length) return "";
+            if (i < 0 || i >= text.Length || char.IsWhiteSpace(text[i])) return "";
             int a = i, b = i;
             while (a > 0 && !char.IsWhiteSpace(text[a - 1])) a--;
             while (b < text.Length && !char.IsWhiteSpace(text[b])) b++;
-            return text.Substring(a, b - a).Trim(',', '.', ':', ';');
+            return text.Substring(a, b - a).Trim(TrimChars.ToCharArray());
+        }
+
+        private static bool IsSep(char c) { return !char.IsLetterOrDigit(c) && c != '/'; }
+
+        // část slova pod kurzorem: dělí i na - = ' ? ! … ; lomítko jen když nejde o značku
+        private static string WordAt(string text, int i)
+        {
+            if (i < 0 || i >= text.Length || char.IsWhiteSpace(text[i])) return "";
+            string tok = TokenAt(text, i);
+            if (FullCallRx.IsMatch(tok)) return tok;
+            if (IsSep(text[i])) return "";
+            int a = i, b = i;
+            while (a > 0 && !char.IsWhiteSpace(text[a - 1]) && !IsSep(text[a - 1])) a--;
+            while (b < text.Length && !char.IsWhiteSpace(text[b]) && !IsSep(text[b])) b++;
+            string piece = text.Substring(a, b - a);
+            if (piece.IndexOf('/') < 0 || FullCallRx.IsMatch(piece)) return piece;
+            if (text[i] == '/') return "";
+            int p = i, q = i;
+            while (p > a && text[p - 1] != '/') p--;
+            while (q < b && text[q] != '/') q++;
+            return text.Substring(p, q - p);
+        }
+
+        private static string LineAt(string text, int i)
+        {
+            if (i < 0 || i >= text.Length) return "";
+            int a = text.LastIndexOf('\n', Math.Max(0, i - 1));
+            int b = text.IndexOf('\n', i);
+            a = a < 0 ? 0 : a + 1;
+            if (b < 0) b = text.Length;
+            return b > a ? text.Substring(a, b - a) : "";
+        }
+
+        // RTTY: chyba přeřazení písmena/číslice (QWERTYUIOP = 1234567890)
+        private static string ToFigures(string s)
+        {
+            const string L = "QWERTYUIOP", F = "1234567890";
+            var sb = new StringBuilder(s.Length);
+            foreach (char c in s)
+            {
+                int k = L.IndexOf(char.ToUpperInvariant(c));
+                sb.Append(k >= 0 ? F[k] : c);
+            }
+            return sb.ToString();
+        }
+
+        // ================= cílové okno: hlavní okno nebo okno QTC =================
+        // Klik do našeho okna vezme DXlogu fokus. Pamatujeme si proto poslední aktivní
+        // okno QTC (WAE) a vracíme fokus tam; jinak do hlavního okna.
+        private System.Windows.Forms.Timer _focusTimer;
+        private Form _qtcForm;
+
+        private void StartFocusWatch()
+        {
+            if (_focusTimer != null) return;
+            _focusTimer = new System.Windows.Forms.Timer { Interval = 250 };
+            _focusTimer.Tick += (s, e) =>
+            {
+                Form f = Form.ActiveForm;
+                if (f == null || f == this) return;
+                if (f == _main) _qtcForm = null;
+                else if (IsQtcForm(f)) _qtcForm = f;
+            };
+            _focusTimer.Start();
+        }
+
+        private static bool IsQtcForm(Form f)
+        {
+            string s = ((f.Text ?? "") + "|" + (f.Name ?? "") + "|" + f.GetType().Name).ToUpperInvariant();
+            return s.Contains("QTC");
+        }
+
+        private Form QtcTarget()
+        {
+            Form q = _qtcForm;
+            if (q == null || q.IsDisposed || !q.Visible) { _qtcForm = null; return null; }
+            return q;
+        }
+
+        private void ActivateTarget()
+        {
+            Form q = QtcTarget();
+            if (q != null) q.Activate(); else _main.Activate();
         }
 
         // ================= zápis do vstupního řádku DXlogu =================
@@ -664,6 +787,7 @@ namespace DXLog.net
         private void PutCallToEntry(string call)
         {
             if (_main == null || string.IsNullOrEmpty(call)) return;
+            if (QtcTarget() != null) { PutToCurrentField(call); return; }   // okno QTC: jen aktuální pole
             _main.Activate();
             SendKeys.SendWait(WipeKey);        // Alt+W: vymaže vstupní řádek, kurzor skočí do Callsign
             SendKeys.SendWait(Escape(call));
@@ -673,9 +797,20 @@ namespace DXLog.net
         private void PutToCurrentField(string text)
         {
             if (_main == null || string.IsNullOrEmpty(text)) return;
-            _main.Activate();
+            ActivateTarget();
             SendKeys.SendWait("{HOME}+{END}"); // označí obsah pole
             SendKeys.SendWait(Escape(text));   // napsaný text ho nahradí
+        }
+
+        // Řádek QTC: Time, Tab, Call, Tab, Serial, Tab (DXlog skočí na další řádek QTC).
+        // Kurzor musí v okně QTC stát v poli Time.
+        private void PutQtcLine(string time, string call, string serial)
+        {
+            if (_main == null) return;
+            ActivateTarget();
+            SendKeys.SendWait("{HOME}+{END}" + Escape(time) + "{TAB}");
+            SendKeys.SendWait("{HOME}+{END}" + Escape(call) + "{TAB}");
+            SendKeys.SendWait("{HOME}+{END}" + Escape(serial) + "{TAB}");
         }
 
         // SendKeys má speciální znaky + ^ % ~ ( ) { } [ ]
@@ -690,6 +825,7 @@ namespace DXLog.net
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
+            try { _focusTimer?.Stop(); _focusTimer?.Dispose(); } catch { }
             _running = false;
             try { _udp?.Close(); } catch { }
             base.OnFormClosed(e);

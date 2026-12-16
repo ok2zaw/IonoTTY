@@ -73,10 +73,24 @@ The windows **IonoTTY UDP A** and **B** work exactly like the IonoTTY window, ea
 | **Click a callsign** | Clears the entry line (Alt+W) and types the callsign. |
 | **Click a number** (e.g. `015`) | Replaces the field where the DXLog cursor is (serial number, zone…). |
 | **Ctrl+click any word** | Replaces the current field with that word (name, state…). |
+| **Click a number with a typo** (e.g. `1T4`) | Fixes RTTY letters/figures errors (QWERTYUIOP = 1234567890) and fills the current field: `154`. |
+| **Shift+click a QTC line** | Fills Time, Call and Serial in the DXLog QTC window (WAE), see below. |
+| **Shift+click any other word** | Forces letters to figures (`TOO` → `599`) and fills the current field. |
 | **Scroll up** | The window stops following new text so you can read. Scroll back to the bottom and it follows again. |
 
 > [!IMPORTANT]
 > Alt+W clears the whole entry line. Always click the **callsign first** and the **number second**.
+
+### Special characters and QTC (WAE)
+
+Words are split at special characters such as `- = ' ? ! " ( )`, so you can click each part of `599-015` or `1300-DL1ABC-015`. A slash stays in a callsign (`OK2ZAW/P`). Elsewhere it splits too, so `QTC 3/10` gives `3` or `10`.
+
+To receive QTCs in WAE, open the QTC window in DXLog (**Alt+L**) and put the cursor into the **Time** field of the first line. Then:
+
+- **Shift+click a QTC line** such as `1300 DL1ABC 015`, `1300-DL1ABC-015` or `1300/DL1ABC/015`. The window types Time, Tab, Call, Tab, Serial, Tab, so DXLog moves to the next QTC line. Letters/figures errors in the time and serial are fixed.
+- Or click the parts one by one. A callsign does not use Alt+W while the QTC window is open, it only fills the current field.
+
+The window remembers the last active QTC window and gives the focus back to it. When you go back to the main DXLog window, clicks go to the entry line again.
 
 ## Callsign highlighting
 

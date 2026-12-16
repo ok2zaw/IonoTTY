@@ -191,6 +191,22 @@ zone…).</td>
 <td>Replaces the current field with that word (name, state…).</td>
 </tr>
 <tr class="even">
+<td><strong>Click a number with a typo</strong> (e.g.
+<code>1T4</code>)</td>
+<td>Fixes RTTY letters/figures errors (QWERTYUIOP = 1234567890) and
+fills the current field: <code>154</code>.</td>
+</tr>
+<tr class="odd">
+<td><strong>Shift+click a QTC line</strong></td>
+<td>Fills Time, Call and Serial in the DXLog QTC window (WAE), see
+below.</td>
+</tr>
+<tr class="even">
+<td><strong>Shift+click any other word</strong></td>
+<td>Forces letters to figures (<code>TOO</code> → <code>599</code>) and
+fills the current field.</td>
+</tr>
+<tr class="odd">
 <td><strong>Scroll up</strong></td>
 <td>The window stops following new text so you can read. Scroll back to
 the bottom and it follows again.</td>
@@ -200,6 +216,29 @@ the bottom and it follows again.</td>
 <div class="note"><span class="label">Important</span><p>Alt+W clears the whole entry line. Always click the
 <strong>callsign first</strong> and the <strong>number
 second</strong>.</p></div>
+<section id="special-characters-and-qtc-wae" class="level3">
+<h3>Special characters and QTC (WAE)</h3>
+<p>Words are split at special characters such as
+<code>- = ' ? ! " ( )</code>, so you can click each part of
+<code>599-015</code> or <code>1300-DL1ABC-015</code>. A slash stays in a
+callsign (<code>OK2ZAW/P</code>). Elsewhere it splits too, so
+<code>QTC 3/10</code> gives <code>3</code> or <code>10</code>.</p>
+<p>To receive QTCs in WAE, open the QTC window in DXLog
+(<strong>Alt+L</strong>) and put the cursor into the
+<strong>Time</strong> field of the first line. Then:</p>
+<ul>
+<li><strong>Shift+click a QTC line</strong> such as
+<code>1300 DL1ABC 015</code>, <code>1300-DL1ABC-015</code> or
+<code>1300/DL1ABC/015</code>. The window types Time, Tab, Call, Tab,
+Serial, Tab, so DXLog moves to the next QTC line. Letters/figures errors
+in the time and serial are fixed.</li>
+<li>Or click the parts one by one. A callsign does not use Alt+W while
+the QTC window is open, it only fills the current field.</li>
+</ul>
+<p>The window remembers the last active QTC window and gives the focus
+back to it. When you go back to the main DXLog window, clicks go to the
+entry line again.</p>
+</section>
 </section>
 <section id="callsign-highlighting" class="level2">
 <h2>Callsign highlighting</h2>

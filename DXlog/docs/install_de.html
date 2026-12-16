@@ -195,6 +195,22 @@ Zone…).</td>
 <td>Ersetzt das aktuelle Feld durch dieses Wort (Name, Staat…).</td>
 </tr>
 <tr class="even">
+<td><strong>Klick auf eine Zahl mit Fehler</strong> (z. B.
+<code>1T4</code>)</td>
+<td>Korrigiert RTTY-Fehler Buchstaben/Ziffern (QWERTYUIOP = 1234567890)
+und schreibt <code>154</code> ins aktuelle Feld.</td>
+</tr>
+<tr class="odd">
+<td><strong>Umschalt+Klick auf eine QTC-Zeile</strong></td>
+<td>Füllt Time, Call und Serial im QTC-Fenster von DXLog (WAE), siehe
+unten.</td>
+</tr>
+<tr class="even">
+<td><strong>Umschalt+Klick auf ein anderes Wort</strong></td>
+<td>Erzwingt Buchstaben → Ziffern (<code>TOO</code> → <code>599</code>)
+und schreibt ins aktuelle Feld.</td>
+</tr>
+<tr class="odd">
 <td><strong>Nach oben scrollen</strong></td>
 <td>Das Fenster folgt dem neuen Text nicht mehr, du kannst in Ruhe
 lesen. Ganz nach unten scrollen, dann folgt es wieder.</td>
@@ -204,6 +220,30 @@ lesen. Ganz nach unten scrollen, dann folgt es wieder.</td>
 <div class="note"><span class="label">Wichtig</span><p>Alt+W löscht die ganze Eingabezeile. Klicke immer
 <strong>zuerst auf das Rufzeichen</strong> und <strong>danach auf die
 Zahl</strong>.</p></div>
+<section id="sonderzeichen-und-qtc-wae" class="level3">
+<h3>Sonderzeichen und QTC (WAE)</h3>
+<p>Wörter werden auch an Sonderzeichen wie <code>- = ' ? ! " ( )</code>
+getrennt, so lässt sich bei <code>599-015</code> oder
+<code>1300-DL1ABC-015</code> jeder Teil einzeln anklicken. Ein
+Schrägstrich bleibt im Rufzeichen (<code>OK2ZAW/P</code>). Sonst trennt
+er auch, <code>QTC 3/10</code> ergibt <code>3</code> oder
+<code>10</code>.</p>
+<p>Für den QTC-Empfang im WAE öffne in DXLog das QTC-Fenster
+(<strong>Alt+L</strong>) und setze den Cursor in das Feld
+<strong>Time</strong> der ersten Zeile. Dann:</p>
+<ul>
+<li><strong>Umschalt+Klick auf eine QTC-Zeile</strong> wie
+<code>1300 DL1ABC 015</code>, <code>1300-DL1ABC-015</code> oder
+<code>1300/DL1ABC/015</code>. Das Fenster schreibt Time, Tab, Call, Tab,
+Serial, Tab, DXLog springt also in die nächste QTC-Zeile.
+Buchstaben/Ziffern-Fehler in Zeit und Nummer werden korrigiert.</li>
+<li>Oder die Teile einzeln anklicken. Ein Rufzeichen nutzt bei offenem
+QTC-Fenster kein Alt+W, es füllt nur das aktuelle Feld.</li>
+</ul>
+<p>Das Fenster merkt sich das zuletzt aktive QTC-Fenster und gibt ihm
+den Fokus zurück. Gehst du zurück ins DXLog-Hauptfenster, gehen Klicks
+wieder in die Eingabezeile.</p>
+</section>
 </section>
 <section id="hervorhebung-der-rufzeichen" class="level2">
 <h2>Hervorhebung der Rufzeichen</h2>
