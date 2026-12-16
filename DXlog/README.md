@@ -23,6 +23,7 @@ All windows can be open at the same time.
 
   ![Callsign suggestions in the right-click menu](docs/img/dxlog_call.png)
 - **Right-click menu:** background color, text color, font and size, highlight colors, MASTER.SCP file, clear window. Ctrl+mouse wheel changes the font size.
+- **Pause / Play:** the button in the top right corner (or Space) stops the text so you can read and select it calmly. New text is buffered and added when you press Play; the orange button shows how many characters are waiting.
 - **Auto-scroll** with a blank line below the newest text. The window stays put while you scroll back to read older text.
 - **GRITTY only:** late character corrections from GRITTY are applied live, and uncertain characters are shown in gray.
 

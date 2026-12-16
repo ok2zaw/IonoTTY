@@ -77,6 +77,7 @@ The windows **IonoTTY UDP A** and **B** work exactly like the IonoTTY window, ea
 | **Shift+click a QTC line** | Fills Time, Call and Serial in the DXLog QTC window (WAE), see below. |
 | **Shift+click any other word** | Forces letters to figures (`TOO` → `599`) and fills the current field. |
 | **Scroll up** | The window stops following new text so you can read. Scroll back to the bottom and it follows again. |
+| **Pause button** (top right, or Space) | Stops the text so you can read and select it. New text waits in a buffer; the orange button shows how many characters are waiting. Click it again (Play) and the held text is added. |
 
 > [!IMPORTANT]
 > Alt+W clears the whole entry line. Always click the **callsign first** and the **number second**.

@@ -77,6 +77,7 @@ Okna **IonoTTY UDP A** a **B** fungují stejně jako okno IonoTTY, každé má v
 | **Shift+klik na řádek QTC** | Vyplní Time, Call a Serial v okně QTC v DXlogu (WAE), viz níže. |
 | **Shift+klik na jiné slovo** | Vynutí převod písmen na číslice (`TOO` → `599`) a zapíše do aktuálního pole. |
 | **Posun nahoru** | Okno přestane sledovat nový text, takže si můžeš číst. Když sjedeš dolů, začne zase posouvat samo. |
+| **Tlačítko Pauza** (vpravo nahoře, nebo mezerník) | Zastaví text, takže si ho můžeš v klidu přečíst a vybrat. Nový text čeká v bufferu, oranžové tlačítko ukazuje, kolik znaků čeká. Dalším klikem (Play) se čekající text doplní. |
 
 > [!IMPORTANT]
 > Alt+W maže celý vstupní řádek. Vždy klikni **nejdřív na značku** a **potom na číslo**.
