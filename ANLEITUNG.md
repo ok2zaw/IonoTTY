@@ -297,6 +297,11 @@ IonoSpotter (OK1HRA).
   Antenne, was gerade verwendet wird (beide / A / B), Kohärenz des Rauschens
   und das Gewicht von B gegen A, auch als Pfeil (Zeiger). Die Statuszeile
   zeigt den Gewinn ebenfalls.
+- **LED-Balken** SNR A, SNR B, SNR out und Gain: SNR −6 bis +42 dB in
+  2-dB-Schritten (rot unter 6 dB, gelb 6–12 dB, grün über 12 dB); Gain −6
+  bis +12 dB ab der weißen 0-dB-Marke (grün nach rechts = Kombinieren hilft,
+  rot nach links). Ein Segment hält die Spitze 2 s. SNR out und Gain
+  leuchten nur, solange eine Station auf dem Paar ist.
 - **Hold weight** übernimmt das aktuelle Gewicht in den manuellen Modus.
 - **Averaging**: Zeitkonstante der Schätzungen (Standard 1 s).
 - Zwei getrennte Soundkarten haben je einen eigenen Takt, die Phase zwischen

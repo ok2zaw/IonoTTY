@@ -270,6 +270,11 @@ z fázování dvou antén v IonoSpotteru (OK1HRA).
 - Ukazatele: SNR na A, na B a na výstupu, zisk proti lepší anténě, co se
   právě používá (obě / A / B), koherence šumu a váha B proti A, i jako šipka
   (fázor). Zisk ukazuje i stavový řádek.
+- **LED bary** SNR A, SNR B, SNR out a Gain: SNR −6 až +42 dB po 2 dB
+  (červená pod 6 dB, žlutá 6–12 dB, zelená nad 12 dB); Gain −6 až +12 dB
+  od bílé značky 0 dB (zelená doprava = kombinace pomáhá, červená doleva).
+  Jeden segment drží špičku 2 s. SNR out a Gain svítí, jen když je na páru
+  stanice.
 - **Hold weight** převezme právě použitou váhu do ručního režimu.
 - **Averaging**: časová konstanta odhadů (výchozí 1 s).
 - Dvě samostatné zvukové karty mají každá svůj takt a fáze mezi nimi se
