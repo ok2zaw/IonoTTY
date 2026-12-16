@@ -74,6 +74,7 @@ Die Fenster **IonoTTY UDP A** und **B** arbeiten genau wie das IonoTTY-Fenster, 
 | **Klick auf eine Zahl** (z. B. `015`) | Ersetzt das Feld, in dem der DXLog-Cursor steht (Seriennummer, Zone…). |
 | **Strg+Klick auf ein beliebiges Wort** | Ersetzt das aktuelle Feld durch dieses Wort (Name, Staat…). |
 | **Nach oben scrollen** | Das Fenster folgt dem neuen Text nicht mehr, du kannst in Ruhe lesen. Ganz nach unten scrollen, dann folgt es wieder. |
+| **Pause-Taste** (oben rechts, oder Leertaste) | Hält den Text an, damit du ihn in Ruhe lesen und markieren kannst. Neuer Text wird gepuffert; die orange Taste zeigt, wie viele Zeichen warten. Erneut klicken (Play), dann wird der gepufferte Text angefügt. |
 
 > [!IMPORTANT]
 > Alt+W löscht die ganze Eingabezeile. Klicke immer **zuerst auf das Rufzeichen** und **danach auf die Zahl**.

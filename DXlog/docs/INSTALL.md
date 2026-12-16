@@ -74,6 +74,7 @@ The windows **IonoTTY UDP A** and **B** work exactly like the IonoTTY window, ea
 | **Click a number** (e.g. `015`) | Replaces the field where the DXLog cursor is (serial number, zone…). |
 | **Ctrl+click any word** | Replaces the current field with that word (name, state…). |
 | **Scroll up** | The window stops following new text so you can read. Scroll back to the bottom and it follows again. |
+| **Pause button** (top right, or Space) | Stops the text so you can read and select it. New text waits in a buffer; the orange button shows how many characters are waiting. Click it again (Play) and the held text is added. |
 
 > [!IMPORTANT]
 > Alt+W clears the whole entry line. Always click the **callsign first** and the **number second**.

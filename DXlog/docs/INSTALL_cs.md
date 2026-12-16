@@ -74,6 +74,7 @@ Okna **IonoTTY UDP A** a **B** fungují stejně jako okno IonoTTY, každé má v
 | **Klik na číslo** (např. `015`) | Přepíše pole, ve kterém v DXLogu stojí kurzor (číslo spojení, zóna…). |
 | **Ctrl+klik na libovolné slovo** | Přepíše aktuální pole tímto slovem (jméno, stát…). |
 | **Posun nahoru** | Okno přestane sledovat nový text, takže si můžeš číst. Když sjedeš dolů, začne zase posouvat samo. |
+| **Tlačítko Pauza** (vpravo nahoře, nebo mezerník) | Zastaví text, takže si ho můžeš v klidu přečíst a vybrat. Nový text čeká v bufferu, oranžové tlačítko ukazuje, kolik znaků čeká. Dalším klikem (Play) se čekající text doplní. |
 
 > [!IMPORTANT]
 > Alt+W maže celý vstupní řádek. Vždy klikni **nejdřív na značku** a **potom na číslo**.

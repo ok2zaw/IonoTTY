@@ -111,6 +111,7 @@ namespace DXLog.net
             LoadConfig();
             ApplyLook();
             BuildMenu();
+            BuildPauseButton();
             _rtb.AppendText(Tail);
         }
 
@@ -235,6 +236,10 @@ namespace DXLog.net
         private void BuildMenu()
         {
             var m = new ContextMenuStrip();
+            var pp = new ToolStripMenuItem("Pause (Space)", null, (o, e) => TogglePause());
+            m.Items.Add(pp);
+            m.Opening += (o, e) => pp.Text = _paused ? "Play: show held text (Space)" : "Pause (Space)";
+            m.Items.Add(new ToolStripSeparator());
             m.Items.Add("Background color…", null, (o, e) => PickColor(true));
             m.Items.Add("Text color…", null, (o, e) => PickColor(false));
             m.Items.Add("Font and size…", null, (o, e) => PickFont());
@@ -655,6 +660,7 @@ namespace DXLog.net
         // (konce řádků se přeskakují), NewLine -> nový řádek, pak připsat znak.
         private void ApplyBatch(System.Collections.Generic.List<CorrChar> batch)
         {
+            if (_paused) { Hold(batch); return; }   // pauza: znaky i opravy jen do bufferu
             int minIdx = _model.Length;
             foreach (var c in batch)
             {
@@ -728,6 +734,7 @@ namespace DXLog.net
                 EndUpdate();
             }
             if (follow) ScrollToBottom();
+            PositionPauseButton();   // mohl se objevit posuvník
         }
 
         // Text v okně vždy končí jedním prázdným řádkem navíc (Tail), aby byl
@@ -736,6 +743,8 @@ namespace DXLog.net
 
         private void ClearWindow()
         {
+            _held.Clear(); _heldChars = 0;
+            UpdatePauseButton();
             _model.Clear(); _weak.Clear();
             _rtb.Clear();
             _rtb.AppendText(Tail);
@@ -779,6 +788,159 @@ namespace DXLog.net
                 EndUpdate();
             }
             if (follow) ScrollToBottom();
+        }
+
+        // ================= Pause / Play =================
+        // Pauza zastaví výpis do okna, aby šlo v klidu číst a vybírat text.
+        // Nově přijatý text se mezitím drží v bufferu a po Play se doplní.
+        // Ovládání: tlačítko v pravém horním rohu, mezerník nebo klávesa Pause
+        // v okně, položka v pravém menu.
+        private PauseButton _pauseBtn;
+        private bool _paused;
+        private readonly ToolTip _pauseTip = new ToolTip { InitialDelay = 300 };
+
+        private void BuildPauseButton()
+        {
+            _pauseBtn = new PauseButton();
+            _pauseBtn.Click += (o, e) => TogglePause();
+            Controls.Add(_pauseBtn);
+            _pauseBtn.BringToFront();
+            _rtb.Resize += (o, e) => PositionPauseButton();
+            _rtb.KeyDown += (o, e) =>
+            {
+                if (e.KeyCode != Keys.Space && e.KeyCode != Keys.Pause) return;
+                TogglePause();
+                e.Handled = true; e.SuppressKeyPress = true;
+            };
+            UpdatePauseButton();
+        }
+
+        private void PositionPauseButton()
+        {
+            if (_pauseBtn == null) return;
+            // ClientSize RichTextBoxu nezahrnuje posuvník, tlačítko ho tedy nezakryje
+            _pauseBtn.Location = new Point(
+                _rtb.Left + Math.Max(0, _rtb.ClientSize.Width - _pauseBtn.Width - 3), _rtb.Top + 3);
+        }
+
+        private void UpdatePauseButton()
+        {
+            if (_pauseBtn == null) return;
+            _pauseBtn.Paused = _paused;
+            _pauseBtn.Held = HeldCount();
+            _pauseBtn.Width = _pauseBtn.PreferredW();
+            _pauseTip.SetToolTip(_pauseBtn, _paused
+                ? "Play: show the text received while paused (Space)"
+                : "Pause: stop the text so you can read and select it (Space)");
+            PositionPauseButton();
+            _pauseBtn.Invalidate();
+        }
+
+        // Owner-drawn tlačítko: v běhu dvě svislé čárky, v pauze oranžové
+        // se šipkou Play a počtem čekajících znaků.
+        private sealed class PauseButton : Control
+        {
+            public bool Paused;
+            public int Held;
+            private bool _hover;
+
+            public PauseButton()
+            {
+                SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
+                         ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+                SetStyle(ControlStyles.Selectable, false);
+                TabStop = false;
+                Cursor = Cursors.Hand;
+                Font = new Font("Segoe UI", 8.25f, FontStyle.Bold);
+                Size = new Size(24, 20);
+            }
+
+            protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
+            protected override void OnMouseLeave(EventArgs e) { _hover = false; Invalidate(); base.OnMouseLeave(e); }
+
+            private string Label => Paused && Held > 0 ? "+" + Held : "";
+
+            public int PreferredW()
+            {
+                int w = 24;
+                if (Label.Length > 0) w += TextRenderer.MeasureText(Label, Font).Width;
+                return w;
+            }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                var g = e.Graphics;
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                Color back = Paused ? Color.FromArgb(_hover ? 235 : 210, _hover ? 140 : 115, 0)
+                                    : Color.FromArgb(_hover ? 90 : 60, _hover ? 90 : 60, _hover ? 90 : 60);
+                g.Clear(Parent?.BackColor ?? Color.Black);
+                var r = new Rectangle(0, 0, Width - 1, Height - 1);
+                using (var path = Rounded(r, 4))
+                using (var b = new SolidBrush(back))
+                using (var p = new Pen(Color.FromArgb(150, 150, 150)))
+                {
+                    g.FillPath(b, path);
+                    if (!Paused) g.DrawPath(p, path);
+                }
+                int cy = Height / 2;
+                if (Paused)
+                {
+                    // šipka Play
+                    var tri = new[] { new Point(8, cy - 5), new Point(8, cy + 5), new Point(17, cy) };
+                    g.FillPolygon(Brushes.White, tri);
+                    if (Label.Length > 0)
+                        TextRenderer.DrawText(g, Label, Font, new Point(20, (Height - Font.Height) / 2), Color.White);
+                }
+                else
+                {
+                    // dvě svislé čárky = Pause
+                    g.FillRectangle(Brushes.White, 8, cy - 5, 3, 10);
+                    g.FillRectangle(Brushes.White, 14, cy - 5, 3, 10);
+                }
+            }
+
+            private static System.Drawing.Drawing2D.GraphicsPath Rounded(Rectangle r, int rad)
+            {
+                var p = new System.Drawing.Drawing2D.GraphicsPath();
+                int d = rad * 2;
+                p.AddArc(r.X, r.Y, d, d, 180, 90);
+                p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+                p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+                p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+                p.CloseFigure();
+                return p;
+            }
+        }
+
+        // Během pauzy se zprávy z GRITTY (znaky i opravy DeleteCount) jen řadí
+        // do fronty; po Play se zpracují najednou ve stejném pořadí.
+        private readonly System.Collections.Generic.List<CorrChar> _held = new System.Collections.Generic.List<CorrChar>();
+        private int _heldChars;
+        private const int MaxHeld = 200000;
+        private int HeldCount() { return _heldChars; }
+
+        private void Hold(System.Collections.Generic.List<CorrChar> batch)
+        {
+            _held.AddRange(batch);
+            foreach (var c in batch) if (!string.IsNullOrEmpty(c.Ch)) _heldChars++;
+            if (_held.Count > MaxHeld)
+            {
+                int cut = _held.Count - MaxHeld;
+                for (int i = 0; i < cut; i++) if (!string.IsNullOrEmpty(_held[i].Ch)) _heldChars--;
+                _held.RemoveRange(0, cut);
+            }
+            UpdatePauseButton();
+        }
+
+        private void TogglePause()
+        {
+            _paused = !_paused;
+            if (_paused) { UpdatePauseButton(); return; }
+            var b = new System.Collections.Generic.List<CorrChar>(_held);
+            _held.Clear(); _heldChars = 0;
+            UpdatePauseButton();
+            if (b.Count > 0) ApplyBatch(b);
+            ScrollToBottom();
         }
 
         // ---- posouvání bez blikání (Win32) ----

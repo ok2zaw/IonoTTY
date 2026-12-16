@@ -1,5 +1,9 @@
 # Changelog: DXLog decoder windows
 
+## 1.1.0 (2026-12-16)
+
+- **Pause / Play** in all windows (IonoTTY, IonoTTY UDP A/B, GRITTY): a small button in the top right corner, the Space or Pause key in the window, or the first item of the right-click menu. While paused the text stands still, so you can read and select it. New text is held in a buffer (GRITTY: characters and their late corrections) and the orange button shows how many characters are waiting. Play adds the held text and jumps to the newest line.
+
 ## 1.0.0 (2026-12-11)
 
 First release of the DXLog.net Custom Forms for IonoTTY and GRITTY.
