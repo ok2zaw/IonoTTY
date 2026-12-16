@@ -1,12 +1,12 @@
 # IonoTTY by OK2ZAW: návod
 
-Verze programu 0.14.0. Návod popisuje, co IonoTTY umí, jak ho zapojit
+Verze programu 1.0.0. Návod popisuje, co IonoTTY umí, jak ho zapojit
 s loggerem a rádiem, a na konci ukazuje, jak vypadá komunikace s okny
 DXLogu a s krabičkou EasyFSK/TinyFSK.
 
 Další jazyky: [English](GUIDE.md) · [Deutsch](ANLEITUNG.md)
 
-**Novinky ve verzi 0.14.0:**
+**Novinky ve verzi 1.0.0:**
 
 - **Dekodér C čte značky se seznamem značek** (Decode → C: read calls with
   the callsign list, výchozí zapnuto): na nahrávkách ze závodu o 4–13 % víc

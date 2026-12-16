@@ -1,4 +1,4 @@
-# IonoTTY by OK2ZAW (0.14.0): RTTY for Windows with an MMTTY interface
+# IonoTTY by OK2ZAW (1.0.0): RTTY for Windows with an MMTTY interface
 
 IonoTTY takes audio from a sound card or over TCI, decodes RTTY and passes
 the text to a logger exactly like **MMTTY in remote mode**. A logger
@@ -388,7 +388,7 @@ shipped with the EXE).
 
 ## Changelog
 
-- **0.14.0:** decoder C reads call-like words again with the callsign list
+- **1.0.0:** decoder C reads call-like words again with the callsign list
   (MASTER.SCP / call history) and the calls already copied twice on the
   channel, by the network's own CTC likelihood (Decode → C: read calls with
   the callsign list; contest recordings: +4..13 % calls right, −17..36 %

@@ -1,5 +1,5 @@
 /* deeplex.h — decoder C reads calls with the help of a callsign list
- * (0.14.0). In each window, a word that looks like a call but is in
+ * (1.0.0). In each window, a word that looks like a call but is in
  * neither the list nor the calls this channel already copied twice is
  * compared with the calls one or two characters away from it: the
  * network's own probabilities (CTC) over the stretch of the window where

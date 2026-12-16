@@ -60,8 +60,8 @@
 #include "mmtty_proto.h"
 
 #define APP_NAME    L"IonoTTY by OK2ZAW"
-#define APP_VERSION "0.14.0"
-#define APP_VERSION_W L"0.14.0"
+#define APP_VERSION "1.0.0"
+#define APP_VERSION_W L"1.0.0"
 #define VERID       "Ver1.70"        /* what hosts read from verMMTTY      */
 #define AUDIO_FS    11025.0
 #define TICK_MS     100
@@ -130,7 +130,7 @@ typedef struct {
   /* EasyFSK box settings kept in its EEPROM (-1 = leave the box's own) */
   int     fsk_pol;               /* 0 mark = HIGH ("~0"), 1 mark = LOW ("~1") */
   int     fsk_ms[4];             /* PTT lead, PTT tail, PA lead, PA tail (ms) */
-  int     deep_lex;              /* C reads calls with the callsign list (0.14.0) */
+  int     deep_lex;              /* C reads calls with the callsign list (1.0.0) */
 } Settings;
 
 static Settings S = {
@@ -441,8 +441,8 @@ static float bp_run(Bp2 *f, float x) {
 #ifdef IONOTTY_DEEP
 static DeepDec  *g_deep;
 static unsigned  g_deep_gen;
-static DeepLex  *g_lex;             /* the callsign list as C reads it (0.14.0) */
-/* tools/decode_wav on 70 channels of contest recordings (0.14.0): tau 4 nats,
+static DeepLex  *g_lex;             /* the callsign list as C reads it (1.0.0) */
+/* tools/decode_wav on 70 channels of contest recordings (1.0.0): tau 4 nats,
  * up to 2 characters, calls copied twice here 2 nats more likely */
 static void deep_lex_apply(void) {
   if (g_deep && S.deep_lex) deep_set_lexicon(g_deep, g_lex, 4.0, 2, 2.0);

@@ -1,13 +1,13 @@
 # IonoTTY by OK2ZAW: Anleitung
 
-Programmversion 0.14.0. Die Anleitung beschreibt, was IonoTTY kann und wie
+Programmversion 1.0.0. Die Anleitung beschreibt, was IonoTTY kann und wie
 man es mit Logger und Funkgerät verbindet. Am Ende zeigt sie, wie die
 Kommunikation mit den DXLog-Fenstern und mit der EasyFSK/TinyFSK-Box
 aussieht.
 
 Andere Sprachen: [Čeština](NAVOD.md) · [English](GUIDE.md)
 
-**Neu in 0.14.0:**
+**Neu in 1.0.0:**
 
 - **Decoder C liest Rufzeichen mit der Rufzeichenliste** (Decode → C: read
   calls with the callsign list, standardmäßig an): auf Contest-Aufnahmen

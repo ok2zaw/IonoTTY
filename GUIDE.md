@@ -1,13 +1,13 @@
 # IonoTTY by OK2ZAW: user guide
 
-Program version 0.14.0. This guide describes what IonoTTY can do and how to
+Program version 1.0.0. This guide describes what IonoTTY can do and how to
 connect it to a logger and a radio. At the end it shows what the
 communication with the DXLog windows and with the EasyFSK/TinyFSK box looks
 like.
 
 Other languages: [Čeština](NAVOD.md) · [Deutsch](ANLEITUNG.md)
 
-**New in 0.14.0:**
+**New in 1.0.0:**
 
 - **Decoder C reads calls with the callsign list** (Decode → C: read calls
   with the callsign list, on by default): on contest recordings 4–13 % more
