@@ -73,10 +73,24 @@ Die Fenster **IonoTTY UDP A** und **B** arbeiten genau wie das IonoTTY-Fenster, 
 | **Klick auf ein Rufzeichen** | Löscht die Eingabezeile (Alt+W) und schreibt das Rufzeichen. |
 | **Klick auf eine Zahl** (z. B. `015`) | Ersetzt das Feld, in dem der DXLog-Cursor steht (Seriennummer, Zone…). |
 | **Strg+Klick auf ein beliebiges Wort** | Ersetzt das aktuelle Feld durch dieses Wort (Name, Staat…). |
+| **Klick auf eine Zahl mit Fehler** (z. B. `1T4`) | Korrigiert RTTY-Fehler Buchstaben/Ziffern (QWERTYUIOP = 1234567890) und schreibt `154` ins aktuelle Feld. |
+| **Umschalt+Klick auf eine QTC-Zeile** | Füllt Time, Call und Serial im QTC-Fenster von DXLog (WAE), siehe unten. |
+| **Umschalt+Klick auf ein anderes Wort** | Erzwingt Buchstaben → Ziffern (`TOO` → `599`) und schreibt ins aktuelle Feld. |
 | **Nach oben scrollen** | Das Fenster folgt dem neuen Text nicht mehr, du kannst in Ruhe lesen. Ganz nach unten scrollen, dann folgt es wieder. |
 
 > [!IMPORTANT]
 > Alt+W löscht die ganze Eingabezeile. Klicke immer **zuerst auf das Rufzeichen** und **danach auf die Zahl**.
+
+### Sonderzeichen und QTC (WAE)
+
+Wörter werden auch an Sonderzeichen wie `- = ' ? ! " ( )` getrennt, so lässt sich bei `599-015` oder `1300-DL1ABC-015` jeder Teil einzeln anklicken. Ein Schrägstrich bleibt im Rufzeichen (`OK2ZAW/P`). Sonst trennt er auch, `QTC 3/10` ergibt `3` oder `10`.
+
+Für den QTC-Empfang im WAE öffne in DXLog das QTC-Fenster (**Alt+L**) und setze den Cursor in das Feld **Time** der ersten Zeile. Dann:
+
+- **Umschalt+Klick auf eine QTC-Zeile** wie `1300 DL1ABC 015`, `1300-DL1ABC-015` oder `1300/DL1ABC/015`. Das Fenster schreibt Time, Tab, Call, Tab, Serial, Tab, DXLog springt also in die nächste QTC-Zeile. Buchstaben/Ziffern-Fehler in Zeit und Nummer werden korrigiert.
+- Oder die Teile einzeln anklicken. Ein Rufzeichen nutzt bei offenem QTC-Fenster kein Alt+W, es füllt nur das aktuelle Feld.
+
+Das Fenster merkt sich das zuletzt aktive QTC-Fenster und gibt ihm den Fokus zurück. Gehst du zurück ins DXLog-Hauptfenster, gehen Klicks wieder in die Eingabezeile.
 
 ## Hervorhebung der Rufzeichen
 
