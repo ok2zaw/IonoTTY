@@ -393,7 +393,9 @@ shipped with the EXE).
   channel, by the network's own CTC likelihood (Decode → C: read calls with
   the callsign list; contest recordings: +4..13 % calls right, −17..36 %
   wrong); Stereo RX: two antennas on L and R of one radio combined before
-  the decoders (Settings → Stereo RX…, `docs/STEREO-RX.md`).
+  the decoders (Settings → Stereo RX…, `docs/STEREO-RX.md`) with LED bars
+  for SNR and gain; Gold theme (light and dark, on by default) and View →
+  Waterfall colours.
 - **0.13.0:** Settings → EasyFSK… sets the box's FSK polarity and PTT / PA
   lead and tail times (firmware 2.2.0+) and shows what the box reports;
   IonoTTY reads the box's configuration and sends a value only when it

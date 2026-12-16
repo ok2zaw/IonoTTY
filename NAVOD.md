@@ -12,7 +12,10 @@ Další jazyky: [English](GUIDE.md) · [Deutsch](ANLEITUNG.md)
   the callsign list, výchozí zapnuto): na nahrávkách ze závodu o 4–13 % víc
   správně přečtených značek a o 17–36 % méně chybných.
 - **Stereo RX**: dvě antény na levém a pravém kanálu jednoho rádia
-  (Settings → Stereo RX…, kapitola o menu Settings).
+  (Settings → Stereo RX…, kapitola o menu Settings), s LED ukazateli SNR
+  a zisku.
+- **Zlaté téma** (Gold theme, výchozí zapnuto) ve světlém i tmavém režimu
+  a **barvy vodopádu** (View → Waterfall colours).
 
 **Novinky ve verzi 0.13.0** (podrobně v kapitole 6.5):
 
@@ -166,6 +169,11 @@ viz kapitola 8).
 - **Always on top**: okno IonoTTY zůstane vždy nahoře, nepřekryje ho jiné
   okno (stejné jako v Settings).
 - **Dark mode**: tmavý režim (stejné jako v Settings).
+- **Gold theme**: zlaté barvy (tlačítka, přepínače, spektrum, vodopád) ve
+  světlém i tmavém režimu; vypnuto = původní modré barvy. Stejné jako
+  v Settings.
+- **Waterfall colours**: barvy vodopádu: podle tématu, Classic (modrá), Gold,
+  Grey, Inferno, Viridis, Green phosphor, Ocean.
 
 ### Decode
 - **C: DeepRTTY (neural)**: neuronová síť. Nejlépe čte slabé a rušené
@@ -206,6 +214,7 @@ Vypnutý dekodér zmizí i se svým oknem.
 | Logger: A / B / C / A+C / B+C | z kterého okna jde text do loggeru |
 | Always on top | okno IonoTTY je vždy nahoře, nic ho nepřekryje (od 0.11.0) |
 | Dark mode | tmavé barvy: hlavní okno, okna s textem, Settings, databáze, About. Přepne se hned. Titulek okna a menu ztmavnou ve Windows 10 (od verze 1903) a 11 (od 0.11.0) |
+| Gold theme | zlaté barvy ve světlém i tmavém režimu (od 1.0.0, výchozí zapnuto) |
 
 Krátké vysvětlení přepínačů:
 
