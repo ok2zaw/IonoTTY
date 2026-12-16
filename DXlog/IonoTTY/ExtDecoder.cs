@@ -533,7 +533,7 @@ namespace DXLog.net
             {
                 case "TXT": AppendText(arg.Replace("\\n", "\n")); break;
                 case "HELLO": Text = "Ext RTTY decoder (IonoTTY) – " + arg; break;
-                case "CALL": PutCallToEntry(arg.Trim().ToUpperInvariant()); break;
+                case "CALL": PutCallFromDecoder(arg.Trim().ToUpperInvariant()); break;
                 case "CLR": ClearWindow(); break;
             }
         }
@@ -817,6 +817,10 @@ namespace DXLog.net
             string text = _rtb.Text;
             Keys mod = ModifierKeys;
 
+            // Klik do QTC, když okno QTC není aktivní: do hlavního okna nic nejde
+            // (značka, čas ani číslo z QTC nesmí skončit v poli Call vstupního řádku)
+            if (QtcTarget() == null && InQtc(text, idx)) { System.Media.SystemSounds.Beep.Play(); return; }
+
             if ((mod & Keys.Control) == Keys.Control)
             {
                 string tok = TokenAt(text, idx);
@@ -827,7 +831,10 @@ namespace DXLog.net
             {
                 string[] q = QtcAt(text, idx);
                 if (q != null)
-                    PutQtcLine(q[0], q[1], q[2]);
+                {
+                    if (QtcTarget() != null) PutQtcLine(q[0], q[1], q[2]);
+                    else System.Media.SystemSounds.Beep.Play();   // okno QTC není aktivní: do logu nic
+                }
                 else
                 {
                     string w = WordAt(text, idx);
@@ -911,6 +918,29 @@ namespace DXLog.net
             return new[] { time, best.Groups[2].Value, ToFigures(best.Groups[3].Value) };
         }
 
+        // leží znak i uvnitř QTC (čas značka číslo)?
+        private static bool InQtc(string text, int i)
+        {
+            if (i < 0 || i >= text.Length || text[i] == '\n') return false;
+            int a = i == 0 ? 0 : text.LastIndexOf('\n', i - 1) + 1;
+            int b = text.IndexOf('\n', i);
+            if (b < 0) b = text.Length;
+            string line = BlankSugg(text.Substring(a, b - a));
+            int col = i - a;
+            for (Match m = QtcRx.Match(line); m.Success; m = m.NextMatch())
+                if (col >= m.Index && col < m.Index + m.Length) return true;
+            return false;
+        }
+
+        // značka poslaná z IonoTTY (dvojklik v panelu): naposledy v okně stojí v QTC?
+        private static bool LastSeenInQtc(string text, string call)
+        {
+            int from = Math.Max(0, text.Length - 4000);
+            Match m = Regex.Match(text.Substring(from), @"(?<![A-Z0-9/])" + Regex.Escape(call) + @"(?![A-Z0-9/])",
+                                  RegexOptions.RightToLeft);
+            return m.Success && InQtc(text, from + m.Index);
+        }
+
         // hodina z nejbližšího úplného času QTC (HHMM) před pozicí pos
         private static string HourAbove(string text, int pos)
         {
@@ -987,6 +1017,15 @@ namespace DXLog.net
             _main.Activate();
             SendKeys.SendWait(WipeKey);        // Alt+W: vymaže vstupní řádek, kurzor skočí do Callsign
             SendKeys.SendWait(Escape(call));
+        }
+
+        // Značka z IonoTTY (CALL|…). Když ji okno má naposledy v řádku QTC a okno QTC
+        // není aktivní, do vstupního řádku nejde (QTC není spojení).
+        private void PutCallFromDecoder(string call)
+        {
+            if (string.IsNullOrEmpty(call)) return;
+            if (QtcTarget() == null && LastSeenInQtc(_rtb.Text, call)) return;
+            PutCallToEntry(call);
         }
 
         // Přepíše obsah pole, ve kterém v DXlogu právě stojí kurzor.
