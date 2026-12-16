@@ -25,7 +25,14 @@ if(IONOTTY_DEEP)
   set(DR third_party/drtty)
   add_library(drtty_avx2 STATIC ${DR}/drtty_enc_avx2.c)
   target_include_directories(drtty_avx2 PRIVATE ${DR}/compat ${DR})
-  if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|amd64|i.86")
+  # x86 by what the compiler targets, not CMAKE_SYSTEM_PROCESSOR: a MinGW
+  # toolchain file often leaves that empty (1.0.0 preview: C printed nothing)
+  include(CheckCSourceCompiles)
+  check_c_source_compiles("#if !defined(__x86_64__) && !defined(__i386__)
+#error not x86
+#endif
+int main(void) { return 0; }" IONOTTY_X86)
+  if(IONOTTY_X86)
     target_compile_options(drtty_avx2 PRIVATE -O2 -mavx2 -mfma -ffp-contract=off)
   else()
     target_compile_options(drtty_avx2 PRIVATE -O2 -ffp-contract=off)  # a stub off x86

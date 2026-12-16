@@ -196,11 +196,13 @@ gboolean skim_dcw4_isa_from_name(const char *name, SkimDcw4Isa *isa) {
     if (g_strcmp0(name, skim_dcw4_isa_name(all[i])) == 0) { *isa = all[i]; return TRUE; }
   return FALSE;
 }
+extern const int skim_drtty_avx2_built;   /* drtty_enc_avx2.c */
+
 guint skim_dcw4_isas_available(SkimDcw4Isa out[3]) {
   guint n = 0;
 #if defined(__x86_64__) || defined(__i386__)
   __builtin_cpu_init();
-  if (__builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma")) out[n++] = SKIM_DCW4_ISA_AVX2;
+  if (skim_drtty_avx2_built && __builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma")) out[n++] = SKIM_DCW4_ISA_AVX2;
   out[n++] = SKIM_DCW4_ISA_SSE;
 #endif
   /* elsewhere (arm64: Apple M, Raspberry Pi) the portable encoder only */

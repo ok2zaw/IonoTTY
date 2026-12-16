@@ -15,6 +15,9 @@
 
 #if defined(__AVX2__) && defined(__FMA__)
 
+/* IonoTTY: built with AVX2 (glue.c offers the ISA only then) */
+const int skim_drtty_avx2_built = 1;
+
 #include "nn_v8_avx2.h"
 
 #define CF_ENCODE   drtty_encode_avx2
@@ -28,6 +31,7 @@
 
 #else
 
+const int skim_drtty_avx2_built = 0;   /* IonoTTY: a stub, never offered */
 void drtty_encode_avx2(const DrttyNet *n, const float *f, const float *p, unsigned t, float *l,
                        float *w) { (void)n; (void)f; (void)p; (void)t; (void)l; (void)w; }
 void drtty_matmul_avx2(const float *x, unsigned m, unsigned k, const float *w, unsigned n,
