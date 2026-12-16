@@ -114,6 +114,7 @@ typedef struct {
   /* 0.11.0 */
   int     topmost;               /* the main window always on top          */
   int     dark;                  /* dark colours                           */
+  int     theme;                 /* 1.0.x: 1 = gold (Band Magic) colours, 0 = classic */
   /* splitters: the spectrum's height (without / with the waterfall) and the
    * panes' sizes, one under another (h) or side by side (w); 0 = automatic */
   int     spec_h[2], pane_h[3], pane_w[3];
@@ -279,6 +280,7 @@ static void settings_load(void) {
   S.db_ask_days = ini_get_i(L"db_ask_days", 7);
   S.topmost = ini_get_i(L"always_on_top", 0) != 0;
   S.dark = ini_get_i(L"dark_mode", 0) != 0;
+  S.theme = ini_get_i(L"ui_theme", 1) ? 1 : 0;
   if (S.db_ask_days < 1 || S.db_ask_days > 365) S.db_ask_days = 7;
   S.mark_preset = ini_get_i(L"mark_preset", (int)(S.mark + 0.5));
   if (S.mark_preset <= 100 || S.mark_preset >= 3000) S.mark_preset = 2125;
@@ -369,6 +371,7 @@ static void settings_save(void) {
   ini_set_i(L"db_ask_days", S.db_ask_days);
   ini_set_i(L"always_on_top", S.topmost);
   ini_set_i(L"dark_mode", S.dark);
+  ini_set_i(L"ui_theme", S.theme);
   ini_set_i(L"mark_preset", S.mark_preset);
   ini_set_i(L"click_tune", S.click_tune);
   ini_set_i(L"div_mode", S.div_mode);
@@ -1131,13 +1134,13 @@ enum {
   ID_RXIN, ID_TXOUT, ID_COM, ID_TCIADDR, ID_TXTEXT, ID_TXSEND, ID_TXSTOP, ID_WF,
   ID_LEAD, ID_TAIL, ID_SETCLOSE, ID_CLRA, ID_CLRB, ID_CLRC, ID_RXC,
   ID_TCILOG, ID_TCILOGCOPY, ID_TCILOGCLR, ID_TCIRECON, ID_DXL, ID_DXLHOST, ID_DXLPORT,
-  ID_TOPMOST, ID_DARK,
+  ID_TOPMOST, ID_DARK, ID_THEME,
   ID_DXP0 = 940, ID_DXPP0 = 950,      /* + pane: per-decoder UDP on / port */
   ID_FMINUS = 260, ID_FPLUS = 270,   /* + pane */
   ID_PANEHAM = 280,
   ID_PAUSE = 290,                     /* + pane: pause / play the text */
   /* menu (0.5.2) */
-  ID_M_EXIT = 300, ID_M_WF, ID_M_SETTINGS, ID_M_SCPDL, ID_M_ABOUT, ID_M_CLEAR, ID_M_AGC, ID_M_DEEP, ID_M_DEEPLOW, ID_M_DECA, ID_M_DECB, ID_M_TXBAR, ID_M_CTLBAR, ID_M_SPEC, ID_M_DB, ID_M_TOP, ID_M_DARK, ID_M_RESETSZ, ID_M_CLICKTUNE,
+  ID_M_EXIT = 300, ID_M_WF, ID_M_SETTINGS, ID_M_SCPDL, ID_M_ABOUT, ID_M_CLEAR, ID_M_AGC, ID_M_DEEP, ID_M_DEEPLOW, ID_M_DECA, ID_M_DECB, ID_M_TXBAR, ID_M_CTLBAR, ID_M_SPEC, ID_M_DB, ID_M_TOP, ID_M_DARK, ID_M_THEME, ID_M_RESETSZ, ID_M_CLICKTUNE,
   ID_M_RFSCALE = 335, ID_M_CONFCOL = 336, ID_M_DEEPLEX = 337,
   ID_M_DIR0 = 330,                    /* + 0 auto, 1 normal, 2 mirrored */
   ID_M_DIV = 340, ID_M_DIVNULL, ID_M_DIVAUTO, ID_M_DIVOTHER,   /* STEREO RX (clear of ID_M_SPAN0..) */
@@ -1154,7 +1157,7 @@ static HWND h_device, h_source, h_mark, h_shift, h_baud, h_afc, h_rev, h_uos, h_
             h_rxin, h_txout, h_com, h_efsk, h_tciaddr, h_txtext, h_txsend, h_txstop, h_txstat, h_wf,
             h_lead, h_tail, h_clr[NPANE], h_fm[NPANE], h_fp[NPANE], h_paneham, h_ctlham, h_pause[NPANE], h_ctlnote,
             h_tcilog, h_tcilogbtn, h_tcilogcopy, h_tcilogclr, h_tcirecon,
-            h_dxl, h_dxlhost, h_dxlport, h_dxp[3], h_dxpp[3], h_top, h_dark;
+            h_dxl, h_dxlhost, h_dxlport, h_dxp[3], h_dxpp[3], h_top, h_dark, h_theme;
 static int      g_tcilog_open;          /* 0.7.1: Settings → TCI log expanded */
 static unsigned g_tcilog_serial = ~0u;
 static HFONT    g_logfont;
@@ -1180,37 +1183,77 @@ static int   g_level;
  * mode, Windows 10 1903+) and the menu bar (drawn here through the
  * undocumented WM_UAHDRAWMENU*) follow where Windows has them; elsewhere
  * they stay light. The spectrum, waterfall and XY were dark already. */
-#define DK_BG    RGB(32, 34, 38)      /* window face      */
-#define DK_CTL   RGB(44, 47, 53)      /* edits, lists     */
-#define DK_RX    RGB(22, 24, 28)      /* the text panes   */
-#define DK_TXT   RGB(222, 225, 230)
-#define DK_DIM   RGB(150, 155, 163)
-#define DK_BAR   RGB(38, 40, 45)      /* menu bar         */
-#define DK_HOT   RGB(64, 68, 77)
+/* Gold theme (1.0.x): the colours of the Band Magic web UI, light and dark:
+ * warm gold accent #dba41c, navy text on light grey, charcoal when dark.
+ * Classic light leaves everything to Windows; the other three palettes
+ * colour the windows through the same code as dark mode always did. */
+typedef struct {
+  COLORREF bg, ctl, rx, txt, txt2, dim, bar, hot, hot_txt, border;
+  COLORREF btn, btn_down, btn_edge, focus, accent, accent_bg, accent_txt, on_accent;
+  int gold;
+} Pal;
+static const Pal g_pal_classic_dark = {
+  RGB(32, 34, 38), RGB(44, 47, 53), RGB(22, 24, 28), RGB(222, 225, 230), RGB(222, 225, 230),
+  RGB(150, 155, 163), RGB(38, 40, 45), RGB(64, 68, 77), RGB(222, 225, 230), RGB(88, 93, 103),
+  RGB(54, 58, 66), RGB(74, 79, 90), RGB(88, 94, 106), RGB(110, 150, 215),
+  RGB(110, 150, 215), RGB(64, 68, 77), RGB(222, 225, 230), RGB(222, 225, 230), 0 };
+static const Pal g_pal_gold_light = {
+  RGB(0xfa, 0xfa, 0xfa), RGB(0xff, 0xff, 0xff), RGB(0xff, 0xff, 0xff), RGB(0x12, 0x0d, 0x38),
+  RGB(0x51, 0x51, 0x51), RGB(0x7a, 0x7a, 0x7a), RGB(0xff, 0xff, 0xff), RGB(0xfb, 0xf0, 0xd8),
+  RGB(0x8a, 0x65, 0x10), RGB(0xd9, 0xd9, 0xd9),
+  RGB(0xff, 0xff, 0xff), RGB(0xee, 0xee, 0xee), RGB(0xcc, 0xcc, 0xcc), RGB(0xdb, 0xa4, 0x1c),
+  RGB(0xdb, 0xa4, 0x1c), RGB(0xfb, 0xf0, 0xd8), RGB(0x8a, 0x65, 0x10), RGB(0x12, 0x0d, 0x38), 1 };
+static const Pal g_pal_gold_dark = {
+  RGB(0x0e, 0x0e, 0x0e), RGB(0x1f, 0x1f, 0x1f), RGB(0x1a, 0x1a, 0x1a), RGB(0xf5, 0xf5, 0xf4),
+  RGB(0xcc, 0xcc, 0xcc), RGB(0x7a, 0x7a, 0x7a), RGB(0x1a, 0x1a, 0x1a), RGB(0x3b, 0x2e, 0x10),
+  RGB(0xf0, 0xc3, 0x4e), RGB(0x3f, 0x3f, 0x3f),
+  RGB(0x1f, 0x1f, 0x1f), RGB(0x2a, 0x2a, 0x2a), RGB(0x3f, 0x3f, 0x3f), RGB(0xdb, 0xa4, 0x1c),
+  RGB(0xdb, 0xa4, 0x1c), RGB(0x3b, 0x2e, 0x10), RGB(0xf0, 0xc3, 0x4e), RGB(0x14, 0x14, 0x14), 1 };
+static Pal g_pal = { 0 };
+static int th_on(void) { return S.dark || S.theme; }   /* our colours, not Windows' */
+/* which of the four palettes: 0 classic light, 1 classic dark, 2 gold light, 3 gold dark */
+static int th_idx(void) { return (S.theme ? 2 : 0) + (S.dark ? 1 : 0); }
+#define DK_BG    (g_pal.bg)           /* window face      */
+#define DK_CTL   (g_pal.ctl)          /* edits, lists     */
+#define DK_RX    (g_pal.rx)           /* the text panes   */
+#define DK_TXT   (g_pal.txt)
+#define DK_DIM   (g_pal.dim)
+#define DK_BAR   (g_pal.bar)          /* menu bar         */
+#define DK_HOT   (g_pal.hot)
 static HBRUSH g_dk_bg, g_dk_ctl, g_dk_rx, g_dk_bar, g_dk_hot;
+static int g_dk_idx = -1;             /* the palette the brushes are of */
 
-/* the panes' colours are kept as the light ones and mapped when shown */
-static const COLORREF g_dk_map[][2] = {
-  { RGB(0, 0, 0),       RGB(222, 225, 230) },   /* sure            */
-  { RGB(190, 120, 0),   RGB(240, 178, 64) },    /* fair: amber     */
-  { RGB(210, 40, 30),   RGB(255, 102, 92) },    /* weak: red       */
-  { RGB(160, 160, 160), RGB(112, 117, 125) },   /* a guess: grey   */
-  { RGB(20, 80, 220),   RGB(110, 165, 255) },   /* (CALL)          */
-  { RGB(150, 60, 0),    RGB(255, 145, 80) },    /* sent text       */
+/* the panes' colours are kept as the classic light ones and mapped when shown */
+static const COLORREF g_dk_map[][4] = {
+  /* classic light       classic dark          gold light                  gold dark */
+  { RGB(0, 0, 0),       RGB(222, 225, 230), RGB(0x12, 0x0d, 0x38), RGB(0xf5, 0xf5, 0xf4) },  /* sure  */
+  { RGB(190, 120, 0),   RGB(240, 178, 64),  RGB(0xb0, 0x7a, 0x00), RGB(0xf0, 0xc3, 0x4e) },  /* fair  */
+  { RGB(210, 40, 30),   RGB(255, 102, 92),  RGB(0xb2, 0x3b, 0x2f), RGB(0xe2, 0x76, 0x6a) },  /* weak  */
+  { RGB(160, 160, 160), RGB(112, 117, 125), RGB(0xa8, 0xa8, 0xa8), RGB(0x6a, 0x6a, 0x6a) },  /* guess */
+  { RGB(20, 80, 220),   RGB(110, 165, 255), RGB(20, 80, 220),      RGB(110, 165, 255) },     /* (CALL)*/
+  { RGB(150, 60, 0),    RGB(255, 145, 80),  RGB(0xc9, 0x7a, 0x2b), RGB(0xe8, 0x9a, 0x4e) },  /* sent  */
 };
 #define NDKMAP ((int)(sizeof g_dk_map / sizeof g_dk_map[0]))
-static COLORREF dk_col(COLORREF c, int to_dark) {
-  for (int i = 0; i < NDKMAP; i++) if (g_dk_map[i][!to_dark] == c) return g_dk_map[i][to_dark];
+static COLORREF dk_col2(COLORREF c, int from, int to) {
+  for (int i = 0; i < NDKMAP; i++) if (g_dk_map[i][from] == c) return g_dk_map[i][to];
   return c;
 }
+static COLORREF dk_col(COLORREF c, int to_dark) { (void)to_dark; return dk_col2(c, 0, th_idx()); }
 
 static void dk_brushes(void) {
-  if (g_dk_bg) return;
+  const int idx = th_idx();
+  if (g_dk_bg && g_dk_idx == idx) return;
+  g_pal = idx == 1 ? g_pal_classic_dark : idx == 2 ? g_pal_gold_light : idx == 3 ? g_pal_gold_dark : g_pal_classic_dark;
+  HBRUSH old[5] = { g_dk_bg, g_dk_ctl, g_dk_rx, g_dk_bar, g_dk_hot };
   g_dk_bg = CreateSolidBrush(DK_BG);
   g_dk_ctl = CreateSolidBrush(DK_CTL);
   g_dk_rx = CreateSolidBrush(DK_RX);
   g_dk_bar = CreateSolidBrush(DK_BAR);
   g_dk_hot = CreateSolidBrush(DK_HOT);
+  g_dk_idx = idx;
+  /* the old ones may still be a window class's background: swapped in
+   * dk_window() right after; deleting a class brush in use is harmless */
+  for (int i = 0; i < 5; i++) if (old[i]) DeleteObject(old[i]);
 }
 
 static int is_class(HWND h, const wchar_t *cls) {
@@ -1220,7 +1263,7 @@ static int is_class(HWND h, const wchar_t *cls) {
 
 /* WM_CTLCOLOR* of any of our windows; NULL = not handled (light) */
 static HBRUSH dk_ctlcolor(UINT msg, HDC dc, HWND ctl) {
-  if (!S.dark) return NULL;
+  if (!th_on()) return NULL;
   switch (msg) {
   case WM_CTLCOLOREDIT:
   case WM_CTLCOLORLISTBOX:
@@ -1253,19 +1296,29 @@ static int dk_drawitem(const DRAWITEMSTRUCT *d) {
   RECT r = d->rcItem;
   const int down = (d->itemState & ODS_SELECTED) != 0, off = (d->itemState & ODS_DISABLED) != 0;
   const int def = GetPropW(d->hwndItem, L"IonoBS") == (HANDLE)(INT_PTR)(BS_DEFPUSHBUTTON + 1);
-  HBRUSH b = CreateSolidBrush(down ? RGB(74, 79, 90) : RGB(54, 58, 66));
-  FillRect(dc, &r, b);
-  DeleteObject(b);
-  HPEN p = CreatePen(PS_SOLID, 1, (d->itemState & ODS_FOCUS) || def ? RGB(110, 150, 215) : RGB(88, 94, 106));
-  HGDIOBJ op = SelectObject(dc, p), ob = SelectObject(dc, GetStockObject(NULL_BRUSH));
-  Rectangle(dc, r.left, r.top, r.right, r.bottom);
+  const int foc = (d->itemState & ODS_FOCUS) && !(d->itemState & ODS_NOFOCUSRECT);
+  COLORREF fill = down ? g_pal.btn_down : g_pal.btn, edge = foc || def ? g_pal.focus : g_pal.btn_edge;
+  COLORREF tc = off ? g_pal.dim : DK_TXT;
+  if (g_pal.gold && def) {                 /* the primary button: solid gold */
+    fill = down ? RGB(0xc0, 0x91, 0x0f) : g_pal.accent;
+    edge = foc ? g_pal.txt : fill;
+    tc = off ? g_pal.txt2 : g_pal.on_accent;
+  }
+  HBRUSH fb = CreateSolidBrush(DK_BG);
+  FillRect(dc, &r, fb);
+  DeleteObject(fb);
+  HBRUSH b = CreateSolidBrush(fill);
+  HPEN p = CreatePen(PS_SOLID, 1, edge);
+  HGDIOBJ op = SelectObject(dc, p), ob = SelectObject(dc, b);
+  if (g_pal.gold) RoundRect(dc, r.left, r.top, r.right, r.bottom, 7, 7);   /* 6 px radius */
+  else Rectangle(dc, r.left, r.top, r.right, r.bottom);
   SelectObject(dc, op); SelectObject(dc, ob);
-  DeleteObject(p);
+  DeleteObject(p); DeleteObject(b);
   wchar_t t[64];
   GetWindowTextW(d->hwndItem, t, 64);
   HGDIOBJ of = SelectObject(dc, (HFONT)SendMessageW(d->hwndItem, WM_GETFONT, 0, 0));
   SetBkMode(dc, TRANSPARENT);
-  SetTextColor(dc, off ? RGB(110, 114, 122) : DK_TXT);
+  SetTextColor(dc, tc);
   if (down) OffsetRect(&r, 1, 1);
   DrawTextW(dc, t, -1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE |
                          ((d->itemState & ODS_NOACCEL) ? DT_HIDEPREFIX : 0));
@@ -1291,7 +1344,7 @@ static void pill_draw(HWND h, HDC dc) {
   HBITMAP bmp = CreateCompatibleBitmap(dc, w, ht);
   HGDIOBJ ob = SelectObject(mem, bmp);
   const int dark = S.dark != 0;
-  const COLORREF face = dark ? DK_BG : GetSysColor(COLOR_BTNFACE);
+  const COLORREF face = th_on() ? DK_BG : GetSysColor(COLOR_BTNFACE);
   HBRUSH fb = CreateSolidBrush(face);
   FillRect(mem, &r, fb);
   DeleteObject(fb);
@@ -1312,11 +1365,19 @@ static void pill_draw(HWND h, HDC dc) {
     edge = dark ? RGB(78, 83, 94) : RGB(182, 184, 190);
     txt  = toggle ? (dark ? RGB(140, 145, 155) : RGB(110, 112, 118)) : (dark ? DK_TXT : RGB(30, 30, 30));
   }
+  if (S.theme) {         /* gold: on = the active tab of the web UI */
+    if (on) { fill = g_pal.accent_bg; edge = g_pal.accent; txt = g_pal.accent_txt; }
+    else {
+      fill = g_pal.btn;
+      edge = g_pal.btn_edge;
+      txt = toggle ? g_pal.dim : g_pal.txt;
+    }
+  }
   if (down) fill = mixc(fill, dark ? RGB(255, 255, 255) : RGB(0, 0, 0), 85);
   if (!en) txt = mixc(txt, fill, 45);
   /* the focus edge only with keyboard cues (Tab), not after a mouse click */
   if (foc && !(SendMessageW(h, WM_QUERYUISTATE, 0, 0) & UISF_HIDEFOCUS))
-    edge = dark ? RGB(110, 150, 215) : RGB(0, 102, 204);
+    edge = S.theme ? (on ? g_pal.txt : g_pal.accent) : dark ? RGB(110, 150, 215) : RGB(0, 102, 204);
   HBRUSH b = CreateSolidBrush(fill);
   HPEN pen = CreatePen(PS_SOLID, 1, edge);
   HGDIOBJ op = SelectObject(mem, pen), obr = SelectObject(mem, b);
@@ -1420,8 +1481,32 @@ static void dk_load(void) {
   }
 }
 
-/* a top-level window: background, title bar, its push buttons */
-static BOOL CALLBACK dk_child(HWND c, LPARAM dark) {
+/* an edit's flat 1 px border in the palette's colour, not the black of WS_BORDER */
+static LRESULT CALLBACK edge_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
+  WNDPROC old = (WNDPROC)GetPropW(h, L"IonoEdgeOld");
+  const LRESULT r = CallWindowProcW(old, h, m, w, l);
+  if (m == WM_NCPAINT && th_on() && GetPropW(h, L"IonoEX")) {
+    HDC dc = GetWindowDC(h);
+    RECT wr;
+    GetWindowRect(h, &wr);
+    OffsetRect(&wr, -wr.left, -wr.top);
+    HBRUSH b = CreateSolidBrush(GetFocus() == h && g_pal.gold ? g_pal.accent : g_pal.btn_edge);
+    FrameRect(dc, &wr, b);
+    DeleteObject(b);
+    ReleaseDC(h, dc);
+  } else if ((m == WM_SETFOCUS || m == WM_KILLFOCUS) && th_on()) {
+    SetWindowPos(h, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+  } else if (m == WM_NCDESTROY) {
+    RemovePropW(h, L"IonoEdgeOld");
+  }
+  return r;
+}
+
+/* a top-level window: background, title bar, its push buttons;
+ * the parameter: bit 0 our colours at all, bit 1 dark */
+static BOOL CALLBACK dk_child(HWND c, LPARAM mode) {
+  const int dark = (mode & 1) != 0;          /* ours (the name kept from 0.11.0) */
+  const int realdark = (mode & 2) != 0;
   if (is_class(c, L"Button")) {
     LONG_PTR st = GetWindowLongPtrW(c, GWL_STYLE);
     const LONG_PTR type = st & BS_TYPEMASK;
@@ -1437,6 +1522,8 @@ static BOOL CALLBACK dk_child(HWND c, LPARAM dark) {
   /* the sunken 3-D edge is drawn in light system colours: a flat one */
   if (is_class(c, L"Edit") || is_class(c, MSFTEDIT_CLASS)) {
     const LONG_PTR ex = GetWindowLongPtrW(c, GWL_EXSTYLE), st = GetWindowLongPtrW(c, GWL_STYLE);
+    if (!GetPropW(c, L"IonoEdgeOld"))
+      SetPropW(c, L"IonoEdgeOld", (HANDLE)SetWindowLongPtrW(c, GWLP_WNDPROC, (LONG_PTR)edge_proc));
     if (dark && (ex & WS_EX_CLIENTEDGE)) {
       SetPropW(c, L"IonoEX", (HANDLE)1);
       SetWindowLongPtrW(c, GWL_EXSTYLE, ex & ~WS_EX_CLIENTEDGE);
@@ -1449,8 +1536,8 @@ static BOOL CALLBACK dk_child(HWND c, LPARAM dark) {
     SetWindowPos(c, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
   }
   if (p_SetWindowTheme && (c == h_rx[0] || c == h_rx[1] || c == h_rx[2] || c == h_tcilog || is_class(c, L"ComboBox"))) {
-    if (p_AllowDarkModeForWindow) p_AllowDarkModeForWindow(c, (BOOL)dark);
-    p_SetWindowTheme(c, dark ? L"DarkMode_Explorer" : NULL, NULL);   /* the scroll bars */
+    if (p_AllowDarkModeForWindow) p_AllowDarkModeForWindow(c, (BOOL)realdark);
+    p_SetWindowTheme(c, realdark ? L"DarkMode_Explorer" : NULL, NULL);   /* the scroll bars */
   }
   InvalidateRect(c, NULL, TRUE);
   return TRUE;
@@ -1459,20 +1546,21 @@ static BOOL CALLBACK dk_child(HWND c, LPARAM dark) {
 static void dk_window(HWND h) {
   if (!h) return;
   dk_load();
+  dk_brushes();
   const BOOL dark = S.dark != 0;
-  SetClassLongPtrW(h, GCLP_HBRBACKGROUND, dark ? (LONG_PTR)g_dk_bg : (LONG_PTR)(COLOR_BTNFACE + 1));
+  SetClassLongPtrW(h, GCLP_HBRBACKGROUND, th_on() ? (LONG_PTR)g_dk_bg : (LONG_PTR)(COLOR_BTNFACE + 1));
   if (p_AllowDarkModeForWindow) p_AllowDarkModeForWindow(h, dark);
   if (p_DwmSetWindowAttribute &&   /* 20 from Windows 10 2004, 19 before */
       FAILED(p_DwmSetWindowAttribute(h, 20, &dark, sizeof dark)))
     p_DwmSetWindowAttribute(h, 19, &dark, sizeof dark);
-  EnumChildWindows(h, dk_child, dark);
+  EnumChildWindows(h, dk_child, (th_on() ? 1 : 0) | (dark ? 2 : 0));
   SetWindowPos(h, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
   RedrawWindow(h, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
 }
 
 /* the text already in a pane: recolour runs of one colour, halving a
  * range until it is one colour */
-static void dk_recolor(HWND hr, LONG a, LONG b, int to_dark) {
+static void dk_recolor(HWND hr, LONG a, LONG b, int from, int to) {
   CHARRANGE cr = { a, b };
   SendMessageW(hr, EM_EXSETSEL, 0, (LPARAM)&cr);
   CHARFORMAT2W cf;
@@ -1481,7 +1569,7 @@ static void dk_recolor(HWND hr, LONG a, LONG b, int to_dark) {
   SendMessageW(hr, EM_GETCHARFORMAT, SCF_SELECTION, (LPARAM)&cf);
   if ((cf.dwMask & CFM_COLOR) || b - a <= 1) {
     const COLORREF c = (cf.dwEffects & CFE_AUTOCOLOR) ? RGB(0, 0, 0) : cf.crTextColor;
-    const COLORREF n = (cf.dwEffects & CFE_AUTOCOLOR) ? (to_dark ? DK_TXT : c) : dk_col(c, to_dark);
+    const COLORREF n = (cf.dwEffects & CFE_AUTOCOLOR) ? g_dk_map[0][to] : dk_col2(c, from, to);
     if (n == c && !(cf.dwEffects & CFE_AUTOCOLOR)) return;
     memset(&cf, 0, sizeof cf);
     cf.cbSize = sizeof cf;
@@ -1491,21 +1579,24 @@ static void dk_recolor(HWND hr, LONG a, LONG b, int to_dark) {
     return;
   }
   const LONG m = a + (b - a) / 2;
-  dk_recolor(hr, a, m, to_dark);
-  dk_recolor(hr, m, b, to_dark);
+  dk_recolor(hr, a, m, from, to);
+  dk_recolor(hr, m, b, from, to);
 }
 
 static void rx_flush(int k);
+static int g_pane_idx;                 /* the palette the panes' text is in */
 static void dk_panes(void) {
+  const int from = g_pane_idx, to = th_idx();
+  g_pane_idx = to;
   for (int k = 0; k < NPANE; k++) {
     HWND hr = h_rx[k];
     if (!hr || !is_class(hr, MSFTEDIT_CLASS)) continue;
     rx_flush(k);
-    SendMessageW(hr, EM_SETBKGNDCOLOR, 0, S.dark ? DK_RX : RGB(255, 255, 255));
+    SendMessageW(hr, EM_SETBKGNDCOLOR, 0, th_on() ? DK_RX : RGB(255, 255, 255));
     const LONG n = GetWindowTextLengthW(hr);
-    if (n > 0) {
+    if (n > 0 && from != to) {
       SendMessageW(hr, WM_SETREDRAW, FALSE, 0);
-      dk_recolor(hr, 0, n, S.dark);
+      dk_recolor(hr, 0, n, from, to);
       SendMessageW(hr, EM_SETSEL, n, n);
       SendMessageW(hr, WM_SETREDRAW, TRUE, 0);
       SendMessageW(hr, WM_VSCROLL, SB_BOTTOM, 0);
@@ -1540,7 +1631,7 @@ typedef struct { int iPosition; UAHMENUITEMMETRICS umim; UAHMENUPOPUPMETRICS ump
 typedef struct { DRAWITEMSTRUCT dis; UAHMENU um; UAHMENUITEM umi; } UAHDRAWMENUITEM;
 
 static int dk_menubar(HWND h, UINT msg, LPARAM l) {
-  if (!S.dark) return 0;
+  if (!th_on()) return 0;
   if (msg == WM_UAHDRAWMENU) {
     const UAHMENU *m = (const UAHMENU *)l;
     MENUBARINFO mb = { sizeof mb };
@@ -1564,7 +1655,8 @@ static int dk_menubar(HWND h, UINT msg, LPARAM l) {
     RECT r = d->dis.rcItem;
     FillRect(d->um.hdc, &r, (st & (ODS_HOTLIGHT | ODS_SELECTED)) ? g_dk_hot : g_dk_bar);
     SetBkMode(d->um.hdc, TRANSPARENT);
-    SetTextColor(d->um.hdc, (st & (ODS_INACTIVE | ODS_GRAYED | ODS_DISABLED)) ? DK_DIM : DK_TXT);
+    SetTextColor(d->um.hdc, (st & (ODS_INACTIVE | ODS_GRAYED | ODS_DISABLED)) ? DK_DIM :
+                            (st & (ODS_HOTLIGHT | ODS_SELECTED)) ? g_pal.hot_txt : DK_TXT);
     DrawTextW(d->um.hdc, t, -1, &r, DT_CENTER | DT_SINGLELINE | DT_VCENTER | ((st & ODS_NOACCEL) ? DT_HIDEPREFIX : 0));
     return 1;
   }
@@ -1573,7 +1665,7 @@ static int dk_menubar(HWND h, UINT msg, LPARAM l) {
 
 /* the light line Windows leaves under a menu bar */
 static void dk_menuline(HWND h) {
-  if (!S.dark || !GetMenu(h)) return;
+  if (!th_on() || !GetMenu(h)) return;
   MENUBARINFO mb = { sizeof mb };
   if (!GetMenuBarInfo(h, OBJID_MENU, 0, &mb)) return;
   RECT wr, r = mb.rcBar;
@@ -1582,7 +1674,9 @@ static void dk_menuline(HWND h) {
   r.top = r.bottom;
   r.bottom = r.top + 1;
   HDC dc = GetWindowDC(h);
-  FillRect(dc, &r, g_dk_bar);
+  HBRUSH lb = CreateSolidBrush(g_pal.gold ? g_pal.border : DK_BAR);   /* gold: the header's bottom border */
+  FillRect(dc, &r, lb);
+  DeleteObject(lb);
   ReleaseDC(h, dc);
 }
 
@@ -1634,6 +1728,7 @@ static void ui_sync(void) {
   SendMessageW(h_dxl, BM_SETCHECK, S.dxl_on ? BST_CHECKED : BST_UNCHECKED, 0);
   SendMessageW(h_top, BM_SETCHECK, S.topmost ? BST_CHECKED : BST_UNCHECKED, 0);
   SendMessageW(h_dark, BM_SETCHECK, S.dark ? BST_CHECKED : BST_UNCHECKED, 0);
+  SendMessageW(h_theme, BM_SETCHECK, S.theme ? BST_CHECKED : BST_UNCHECKED, 0);
   for (int k = 0; k < 3; k++) {
     wchar_t pb[16];
     SendMessageW(h_dxp[k], BM_SETCHECK, S.dxp_on[k] ? BST_CHECKED : BST_UNCHECKED, 0);
@@ -1670,6 +1765,7 @@ static void ui_sync(void) {
     CheckMenuItem(g_menu, ID_M_SPEC, S.show_spec ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(g_menu, ID_M_TOP, S.topmost ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(g_menu, ID_M_DARK, S.dark ? MF_CHECKED : MF_UNCHECKED);
+    CheckMenuItem(g_menu, ID_M_THEME, S.theme ? MF_CHECKED : MF_UNCHECKED);
     int k = 0;
     for (int i = 0; i < NSPANS; i++) if (g_spans[i] == S.span) k = i;
     CheckMenuRadioItem(g_menu, ID_M_SPAN0, ID_M_SPAN0 + NSPANS - 1, ID_M_SPAN0 + k, MF_BYCOMMAND);
@@ -1947,10 +2043,26 @@ static HBITMAP   g_wf_bmp;
 static uint32_t *g_wf_px;
 static int       g_wf_w, g_wf_h;
 
+/* the spectrum's colours: classic (blue) and gold (Band Magic, neutral
+ * charcoal with the gold accent); the spectrum is dark in both modes */
+typedef struct { COLORREF bg, band, notch, grid, dbl, fill, trace, mark, flab, frf; } SpecPal;
+static const SpecPal g_sp_classic = {
+  RGB(14, 18, 26), RGB(42, 40, 26), RGB(70, 28, 32), RGB(40, 48, 62), RGB(90, 100, 120),
+  RGB(26, 72, 112), RGB(130, 215, 255), RGB(240, 190, 60), RGB(150, 160, 180), RGB(120, 200, 150) };
+static const SpecPal g_sp_gold = {
+  RGB(0x12, 0x12, 0x12), RGB(0x3b, 0x2e, 0x10), RGB(0x3a, 0x23, 0x1f), RGB(0x2a, 0x2a, 0x2a), RGB(0x7a, 0x7a, 0x7a),
+  RGB(0x3a, 0x36, 0x2c), RGB(0xe8, 0xe4, 0xda), RGB(0xdb, 0xa4, 0x1c), RGB(0x9a, 0x9a, 0x9a), RGB(0xf0, 0xc3, 0x4e) };
+#define SP (S.theme ? &g_sp_gold : &g_sp_classic)
+
 static uint32_t wf_color(double t) {           /* black-blue-cyan-yellow-red-white */
-  static const double st[][4] = {
+  static const double cl[][4] = {
     { 0.00,   0,   0,  10 }, { 0.20,  10,  20, 120 }, { 0.40,   0, 150, 220 },
     { 0.60, 240, 230,  40 }, { 0.80, 250,  70,  20 }, { 1.00, 255, 255, 255 } };
+  /* gold: black-brown-gold-light gold-white */
+  static const double gd[][4] = {
+    { 0.00,  10,  10,  10 }, { 0.20,  62,  46,  18 }, { 0.40, 140, 100,  22 },
+    { 0.60, 219, 164,  28 }, { 0.80, 245, 214, 120 }, { 1.00, 255, 255, 255 } };
+  const double (*st)[4] = S.theme ? gd : cl;
   if (t <= 0) t = 0;
   if (t >= 1) t = 1;
   int i = 0;
@@ -2003,7 +2115,7 @@ static void wf_push(void) {
 }
 
 static void freq_labels(HDC mem, int w, int h, int boxed) {
-  SetTextColor(mem, RGB(150, 160, 180));
+  SetTextColor(mem, SP->flab);
   SelectObject(mem, g_font);
   const int step = S.span ? (S.span <= 400 ? 50 : 100) : 500;
   for (int f = ((int)view_f0() / step + 1) * step; f < view_f0() + view_bw(); f += step) {
@@ -2014,10 +2126,10 @@ static void freq_labels(HDC mem, int w, int h, int boxed) {
     else SetBkMode(mem, TRANSPARENT);
     TextOutW(mem, x + 2, h - (rf_row() ? 29 : 15), b, (int)wcslen(b));
     if (rf_row()) {
-      SetTextColor(mem, RGB(120, 200, 150));
+      SetTextColor(mem, SP->frf);
       swprintf(b, 16, L"%.3f", rf_of(f) / 1000.0);
       TextOutW(mem, x + 2, h - 15, b, (int)wcslen(b));
-      SetTextColor(mem, RGB(150, 160, 180));
+      SetTextColor(mem, SP->flab);
     }
   }
   SetBkMode(mem, TRANSPARENT);
@@ -2032,10 +2144,10 @@ static void draw_spec(HDC mem, int w, int h, int small) {
   RECT r = { 0, 0, w, h };
   const int xm = hz2x(S.mark, w), xs = hz2x(S.space, w);
   const int half = (int)(S.baud * 0.8 / view_bw() * w) + 1;
-  HBRUSH bg = CreateSolidBrush(RGB(14, 18, 26));
+  HBRUSH bg = CreateSolidBrush(SP->bg);
   FillRect(mem, &r, bg);
   DeleteObject(bg);
-  HBRUSH band = CreateSolidBrush(RGB(42, 40, 26));
+  HBRUSH band = CreateSolidBrush(SP->band);
   RECT a = { xm - half, 0, xm + half + 1, h }, b = { xs - half, 0, xs + half + 1, h };
   FillRect(mem, &a, band);
   FillRect(mem, &b, band);
@@ -2043,7 +2155,7 @@ static void draw_spec(HDC mem, int w, int h, int small) {
 #ifdef IONOTTY_DIV
   if (S.source == 3 && S.div_mode == 2) {      /* STEREO RX: the nulled signal */
     const int xn = hz2x(S.div_null_hz, w), hb = (int)(S.div_null_bw * 0.5 / view_bw() * w) + 1;
-    HBRUSH nb = CreateSolidBrush(RGB(70, 28, 32));
+    HBRUSH nb = CreateSolidBrush(SP->notch);
     RECT q = { xn - hb, 0, xn + hb + 1, h };
     FillRect(mem, &q, nb);
     DeleteObject(nb);
@@ -2051,7 +2163,7 @@ static void draw_spec(HDC mem, int w, int h, int small) {
 #endif
   const int top = 4, bot = h - (rf_row() ? 32 : 18);
   const double lo = spec_lo();
-  HPEN grid = CreatePen(PS_SOLID, 1, RGB(40, 48, 62));
+  HPEN grid = CreatePen(PS_SOLID, 1, SP->grid);
   SelectObject(mem, grid);
   const int step = S.span ? (S.span <= 400 ? 50 : 100) : 500;
   for (int f = ((int)view_f0() / step + 1) * step; f < view_f0() + view_bw(); f += step) {
@@ -2059,7 +2171,7 @@ static void draw_spec(HDC mem, int w, int h, int small) {
     MoveToEx(mem, x, 0, NULL); LineTo(mem, x, bot);
   }
   SetBkMode(mem, TRANSPARENT);
-  SetTextColor(mem, RGB(90, 100, 120));
+  SetTextColor(mem, SP->dbl);
   SelectObject(mem, g_font);
   const double span = spec_span();
   for (int k = 1; k < g_sc_ndiv; k++) {
@@ -2089,20 +2201,20 @@ static void draw_spec(HDC mem, int w, int h, int small) {
     pts[n].x = x; pts[n++].y = y;
   }
   pts[n].x = ww - 1; pts[n++].y = bot;
-  HBRUSH fill = CreateSolidBrush(RGB(26, 72, 112));
+  HBRUSH fill = CreateSolidBrush(SP->fill);
   SelectObject(mem, fill);
   SelectObject(mem, GetStockObject(NULL_PEN));
   Polygon(mem, pts, n);
-  HPEN pt = CreatePen(PS_SOLID, 1, RGB(130, 215, 255));
+  HPEN pt = CreatePen(PS_SOLID, 1, SP->trace);
   SelectObject(mem, pt);
   Polyline(mem, pts + 1, n - 2);
-  HPEN pm = CreatePen(PS_SOLID, 1, RGB(240, 190, 60));
-  HPEN ps = CreatePen(PS_DOT, 1, RGB(240, 190, 60));
+  HPEN pm = CreatePen(PS_SOLID, 1, SP->mark);
+  HPEN ps = CreatePen(PS_DOT, 1, SP->mark);
   SelectObject(mem, pm);
   MoveToEx(mem, xm, 0, NULL); LineTo(mem, xm, bot);
   SelectObject(mem, ps);
   MoveToEx(mem, xs, 0, NULL); LineTo(mem, xs, bot);
-  SetTextColor(mem, RGB(240, 190, 60));
+  SetTextColor(mem, SP->mark);
   TextOutW(mem, xm + 3, 0, L"M", 1);
   TextOutW(mem, xs + 3, 0, L"S", 1);
   SelectObject(mem, GetStockObject(BLACK_PEN));
@@ -2123,7 +2235,7 @@ static void draw_wf(HDC mem, HDC dc, int y0, int w, int h) {
     FillRect(mem, &r, (HBRUSH)GetStockObject(BLACK_BRUSH));
   }
   const int xm = hz2x(S.mark, w), xs = hz2x(S.space, w);
-  HBRUSH tb = CreateSolidBrush(RGB(240, 190, 60));
+  HBRUSH tb = CreateSolidBrush(SP->mark);
   RECT a = { xm - 1, y0, xm + 2, y0 + 7 }, b = { xs - 1, y0, xs + 2, y0 + 7 };
   FillRect(mem, &a, tb);
   FillRect(mem, &b, tb);
@@ -2314,7 +2426,7 @@ static void paint_xy(HDC dc) {
 
 static void paint_level(HDC dc) {
   RECT r = g_level_rc;
-  HBRUSH bg = CreateSolidBrush(RGB(40, 44, 52));
+  HBRUSH bg = CreateSolidBrush(!S.theme ? RGB(40, 44, 52) : S.dark ? RGB(0x2a, 0x2a, 0x2a) : RGB(0xe4, 0xe4, 0xe4));
   FillRect(dc, &r, bg);
   DeleteObject(bg);
   const int w = r.right - r.left;
@@ -2382,7 +2494,7 @@ static int spl_hit(POINT p) {
 
 /* a short double line across the splitter's middle */
 static void paint_splitters(HDC dc) {
-  HPEN pen = CreatePen(PS_SOLID, 1, S.dark ? RGB(88, 93, 103) : GetSysColor(COLOR_BTNSHADOW));
+  HPEN pen = CreatePen(PS_SOLID, 1, th_on() ? (g_pal.gold ? g_pal.btn_edge : RGB(88, 93, 103)) : GetSysColor(COLOR_BTNSHADOW));
   HGDIOBJ op = SelectObject(dc, pen);
   for (int i = 0; i < g_spl_n; i++) {
     const RECT *r = &g_spl[i].rc;
@@ -2689,7 +2801,7 @@ static LRESULT CALLBACK about_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     HBRUSH b = dk_ctlcolor(msg, (HDC)w, (HWND)l);
     SetBkMode((HDC)w, TRANSPARENT);
     if (id >= ID_ABOUT0 && id < ID_ABOUT0 + NABOUT && g_about[id - ID_ABOUT0].url)
-      SetTextColor((HDC)w, S.dark ? RGB(110, 165, 255) : RGB(0, 70, 200));
+      SetTextColor((HDC)w, S.theme ? g_pal.accent_txt : S.dark ? RGB(110, 165, 255) : RGB(0, 70, 200));
     return (LRESULT)(b ? b : GetSysColorBrush(COLOR_BTNFACE));
   }
   case WM_CTLCOLORBTN: {
@@ -2781,7 +2893,7 @@ static void about_show(void) {
   if (yy < 0) yy = 0;
   SetWindowPos(g_about_w, NULL, x, yy, ww, wh, SWP_NOZORDER);
   EnableWindow(g_hwnd, FALSE);           /* modal, like the message box was */
-  if (S.dark) dk_window(g_about_w);
+  if (th_on()) dk_window(g_about_w);
   ShowWindow(g_about_w, SW_SHOW);
   SetFocus(ok);
 }
@@ -2893,7 +3005,7 @@ static LRESULT CALLBACK db_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     HBRUSH b = dk_ctlcolor(msg, (HDC)w, (HWND)l);
     if (b && is_class((HWND)l, L"Edit")) return (LRESULT)b;
     SetBkMode((HDC)w, TRANSPARENT);
-    if (id >= ID_DB_ST0 && id < ID_DB_ST0 + 4) SetTextColor((HDC)w, S.dark ? DK_DIM : RGB(90, 90, 90));
+    if (id >= ID_DB_ST0 && id < ID_DB_ST0 + 4) SetTextColor((HDC)w, th_on() ? DK_DIM : RGB(90, 90, 90));
     return (LRESULT)(b ? b : GetSysColorBrush(COLOR_BTNFACE));
   }
   case WM_CTLCOLOREDIT:
@@ -2995,7 +3107,7 @@ static void db_show(void) {
   if (yy < 0) yy = 0;
   SetWindowPos(g_db_w, NULL, x, yy, ww, wh, SWP_NOZORDER);
   db_win_refresh();
-  if (S.dark) dk_window(g_db_w);
+  if (th_on()) dk_window(g_db_w);
   ShowWindow(g_db_w, SW_SHOW);
   SetFocus(ok);
 }
@@ -3297,7 +3409,7 @@ static void div_show(void) {
   SetWindowPos(g_div_w, NULL, x, yy, r.right - r.left, r.bottom - r.top, SWP_NOZORDER);
   div_win_values();
   div_win_refresh();
-  if (S.dark) dk_window(g_div_w);
+  if (th_on()) dk_window(g_div_w);
   ShowWindow(g_div_w, SW_SHOW);
   SetFocus(ok);
 }
@@ -3337,6 +3449,7 @@ static void menu_create(void) {
   AppendMenuW(v, MF_SEPARATOR, 0, NULL);
   AppendMenuW(v, MF_STRING, ID_M_TOP, L"Always on to&p");
   AppendMenuW(v, MF_STRING, ID_M_DARK, L"&Dark mode");
+  AppendMenuW(v, MF_STRING, ID_M_THEME, L"&Gold theme");
   AppendMenuW(st, MF_STRING, ID_M_SETTINGS, L"&Audio, TCI, TX…");
   AppendMenuW(st, MF_STRING, ID_M_EFSK, L"&EasyFSK box…");
   AppendMenuW(st, MF_STRING, ID_M_DB, L"&Callsign databases…");
@@ -3506,6 +3619,7 @@ static void ui_create(void) {
   HWND hc = mk(L"BUTTON", L"Close", BS_DEFPUSHBUTTON | WS_TABSTOP, ID_SETCLOSE);
   h_top = mk(L"BUTTON", L"Always on top", BS_AUTOCHECKBOX | WS_TABSTOP, ID_TOPMOST);   /* 0.11.0 */
   h_dark = mk(L"BUTTON", L"Dark mode", BS_AUTOCHECKBOX | WS_TABSTOP, ID_DARK);
+  h_theme = mk(L"BUTTON", L"Gold theme", BS_AUTOCHECKBOX | WS_TABSTOP, ID_THEME);
   {
     const int cx = 140;
     MoveWindow(h_device, cx, 8, 280, 300, TRUE);
@@ -3520,7 +3634,8 @@ static void ui_create(void) {
     MoveWindow(h_tail, cx + 70, 200, 60, 22, TRUE);
     MoveWindow(hc, 340, SET_CTL_Y + 72, 80, 26, TRUE);
     MoveWindow(h_top, 12, SET_CTL_Y + 73, 110, 24, TRUE);
-    MoveWindow(h_dark, 130, SET_CTL_Y + 73, 100, 24, TRUE);
+    MoveWindow(h_dark, 122, SET_CTL_Y + 73, 90, 24, TRUE);
+    MoveWindow(h_theme, 216, SET_CTL_Y + 73, 100, 24, TRUE);
   }
   tcilog_layout();
   g_parent = NULL;
@@ -4070,7 +4185,7 @@ static LRESULT CALLBACK ef_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     HBRUSH b = dk_ctlcolor(msg, (HDC)w, (HWND)l);
     if (b && is_class((HWND)l, L"Edit")) return (LRESULT)b;
     SetBkMode((HDC)w, TRANSPARENT);
-    if (id == ID_EF_NOTE) SetTextColor((HDC)w, S.dark ? DK_DIM : RGB(90, 90, 90));
+    if (id == ID_EF_NOTE) SetTextColor((HDC)w, th_on() ? DK_DIM : RGB(90, 90, 90));
     return (LRESULT)(b ? b : GetSysColorBrush(COLOR_BTNFACE));
   }
   case WM_CTLCOLOREDIT:
@@ -4162,7 +4277,7 @@ static void ef_show(void) {
   if (yy < 0) yy = 0;
   SetWindowPos(g_ef_w, NULL, x, yy, r.right - r.left, r.bottom - r.top, SWP_NOZORDER);
   ef_win_refresh();
-  if (S.dark) dk_window(g_ef_w);
+  if (th_on()) dk_window(g_ef_w);
   ShowWindow(g_ef_w, SW_SHOW);
   SetFocus(ok);
 }
@@ -4912,6 +5027,12 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       dk_apply();
       ui_sync();
       settings_save();
+    } else if ((id == ID_THEME && code == BN_CLICKED) || id == ID_M_THEME) {
+      S.theme = id == ID_M_THEME ? !S.theme : SendMessageW(h_theme, BM_GETCHECK, 0, 0) == BST_CHECKED;
+      if (g_wf_px) memset(g_wf_px, 0, (size_t)g_wf_w * g_wf_h * 4);   /* the old colours */
+      dk_apply();
+      ui_sync();
+      settings_save();
     } else if (id == ID_DXL && code == BN_CLICKED) {
       S.dxl_on = SendMessageW(h_dxl, BM_GETCHECK, 0, 0) == BST_CHECKED;
       dxl_open();
@@ -5097,7 +5218,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
   CreateThread(NULL, 0, deep_thread, NULL, 0, NULL);
 #endif
   topmost_apply();
-  if (S.dark) dk_apply();
+  if (th_on()) dk_apply();
   if (!g_showoff) ShowWindow(h, show);
   if (GetEnvironmentVariableW(L"IONOTTY_SHOW_SETTINGS", NULL, 0)) settings_show();   /* screenshots */
   if (GetEnvironmentVariableW(L"IONOTTY_SHOW_EASYFSK", NULL, 0)) { settings_show(); ef_show(); }
