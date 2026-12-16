@@ -178,6 +178,14 @@ brown in pane A.
 - **C: low CPU**: C runs less often. Delay is about 4 s, CPU load about 2 %
   instead of 8 %. Good for slower PCs. When C cannot keep up on your PC, a
   warning appears in the log in Settings.
+- **C: read calls with the callsign list** (on by default): when C reads a
+  word that looks like a call but is not in the callsign list (MASTER.SCP,
+  call history) and has not appeared twice on the channel yet, it compares
+  it with similar calls (at most 2 characters different). If the network,
+  by its own probabilities, rates a listed call almost as high as what it
+  read, the listed call is printed. A clearly read word is never overridden
+  by the list. On contest recordings: 4–13 % more calls copied right,
+  17–36 % fewer wrong ones.
 
 A decoder that is switched off disappears together with its pane.
 

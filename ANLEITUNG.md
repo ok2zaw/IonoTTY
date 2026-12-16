@@ -188,6 +188,15 @@ es an das DXLog-Fenster (`CALL|…`, siehe Kapitel 8).
 - **C: low CPU**: C rechnet seltener. Die Verzögerung beträgt etwa 4 s, die
   CPU-Last etwa 2 % statt 8 %. Geeignet für schwächere PCs. Kommt C auf
   Ihrem PC nicht hinterher, erscheint eine Warnung im Log unter Settings.
+- **C: read calls with the callsign list** (standardmäßig an): liest C ein
+  Wort, das wie ein Rufzeichen aussieht, aber nicht in der Rufzeichenliste
+  (MASTER.SCP, Call-History) steht und auf dem Kanal noch nicht zweimal kam,
+  vergleicht es dieses mit ähnlichen Rufzeichen (höchstens 2 Zeichen
+  anders). Bewertet das Netz nach seinen eigenen Wahrscheinlichkeiten ein
+  Rufzeichen aus der Liste fast so hoch wie das Gelesene, wird das
+  Rufzeichen aus der Liste ausgegeben. Klar gelesenen Text überstimmt die
+  Liste nie. Auf Contest-Aufnahmen: 4–13 % mehr richtig gelesene
+  Rufzeichen, 17–36 % weniger falsche.
 
 Ein ausgeschalteter Decoder verschwindet mitsamt seinem Fenster.
 
