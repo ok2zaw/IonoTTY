@@ -70,6 +70,9 @@ troubleshooting and examples of the protocol traffic.
   turned off (View → Click in spectrum tunes).
 - **Pause / play** on each decoder pane: stop the text to look something
   up while decoding goes on; Play writes the held text out.
+- **Stereo RX**: two antennas on the left and right channel of one radio,
+  combined before the decoders for better SNR and to null interference
+  (see [Stereo RX](#stereo-rx-two-antennas)).
 - No installation: one EXE, settings in `ionotty.ini` next to it.
 
 <img src="docs/okno-uzke.png" alt="IonoTTY, narrow window" width="300">
@@ -200,6 +203,50 @@ Test without DXLog:
 ```
 python -c "import socket;s=socket.socket(2,2);s.bind(('127.0.0.1',52060));[print(s.recv(2000)) for _ in iter(int,1)]"
 ```
+
+## Stereo RX (two antennas)
+
+Two antennas pointing different ways, each on its own receiver, but both
+receivers on **one clock** (a common LO): antenna A comes in on the left
+audio channel, antenna B on the right. IonoTTY combines the two into one
+signal **before** the decoders, so A, B and C decode the combined audio
+and nothing else changes.
+
+How it works:
+
+- From the RTTY signal itself IonoTTY measures each antenna's signal and
+  noise: while the mark tone is sent, the mark band holds the station and
+  the space band holds only noise, and the other way round. Every 0.1 s it
+  works out the phase and level of B against A.
+- **Auto** (recommended) adds the antennas in phase for the best SNR
+  (MRC). When the same noise reaches both antennas (a local PV inverter,
+  powerline), it also turns B so that this noise cancels (a null). It never
+  ends up worse than the better antenna alone: if combining doesn't help, it
+  listens on one antenna. Phase changes are ramped, so the decoders see no
+  jumps.
+- **Null a signal**: right-click a station or carrier in the spectrum to
+  null it. **Null the stronger station on the pair**: when a stronger
+  station from another direction sits on our frequency, this removes it and
+  leaves the weaker one. **Manual**, **A + B**, **A only** and **B only** are
+  there too.
+- The **Stereo RX** window (Settings → Stereo RX…) shows LED bars for the
+  SNR on A, on B and at the output and the **gain** over the better
+  antenna, B's weight against A as an arrow, and a **Hold weight** button.
+
+What it needs: two receivers with a common clock and two ADCs, e.g.
+**TRX-DUO** (Red Pitaya clone, 2× LTC2208, Thetis) or **Icom IC-7760**
+(MAIN/SUB), brought in as one stereo L/R input (Settings → Channel =
+*Stereo RX*). A radio with one ADC and an antenna switch (e.g. SunSDR2 DX)
+gives the same antenna on both receivers, so there is nothing to gain. Two
+separate sound cards work, but their clocks drift (the phase turns
+slowly), so one stereo device is better. On simulated recordings the
+combined signal is about +3 dB better than either antenna with equal
+antennas, and with a local noise source or a co-channel station it can be
+much more; real-world gains are usually smaller. Details:
+[`docs/STEREO-RX.md`](docs/STEREO-RX.md); the combiner uses `phase2x2.h`
+from IonoSpotter.
+
+![Stereo RX with DXLog: the Stereo RX window with LED bars and the Ext RTTY decoder window](docs/stereo.png)
 
 ## Transmit
 
