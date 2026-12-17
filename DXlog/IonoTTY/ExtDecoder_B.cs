@@ -36,6 +36,7 @@ namespace DXLog.net
         private float FontSize = 10f;
         // zvýraznění značek
         private bool Highlight = true;
+        private bool QtcRight = false;      // WAE: pravé tlačítko jen pro QTC, menu jen tlačítkem ≡ (ini qtcright=1)
         private bool UseScp = true;
         private Color CallBack = Color.FromArgb(0, 70, 140);     // značka (nová / známá v SCP)
         private Color DupeBack = Color.FromArgb(110, 110, 110);  // už je v logu
@@ -167,6 +168,7 @@ namespace DXLog.net
                         case "forecolor": ForeCol = ParseColor(val, ForeCol); break;
                         case "fontname": if (val.Length > 0) FontName = val; break;
                         case "highlight": Highlight = val == "1"; break;
+                        case "qtcright": QtcRight = val == "1"; break;
                         case "usescp": UseScp = val == "1"; break;
                         case "callback": CallBack = ParseColor(val, CallBack); break;
                         case "dupeback": DupeBack = ParseColor(val, DupeBack); break;
@@ -199,6 +201,7 @@ namespace DXLog.net
                     "fontname=" + FontName,
                     "fontsize=" + FontSize.ToString(inv),
                     "highlight=" + (Highlight ? "1" : "0"),
+                    "qtcright=" + (QtcRight ? "1" : "0"),
                     "usescp=" + (UseScp ? "1" : "0"),
                     "callback=" + ColorTranslator.ToHtml(CallBack),
                     "dupeback=" + ColorTranslator.ToHtml(DupeBack),
@@ -247,6 +250,9 @@ namespace DXLog.net
             var ln = new ToolStripMenuItem("Receive from the network (IonoTTY on a Mac / another PC)") { Checked = Lan, CheckOnClick = true };
             ln.CheckedChanged += (o, e) => { Lan = ln.Checked; SaveConfig(); RestartUdp(); };
             m.Items.Add(ln);
+            var qr = new ToolStripMenuItem("QTC – mouse right button (menu only with the ≡ button)") { Checked = QtcRight, CheckOnClick = true };
+            qr.CheckedChanged += (o, e) => { QtcRight = qr.Checked; SaveConfig(); };
+            m.Items.Add(qr);
             m.Items.Add(new ToolStripSeparator());
             var hl = new ToolStripMenuItem("Highlight callsigns") { Checked = Highlight, CheckOnClick = true };
             hl.CheckedChanged += (o, e) => { Highlight = hl.Checked; Rehighlight(0); SaveConfig(); };
@@ -264,6 +270,7 @@ namespace DXLog.net
                 for (int i = m.Items.Count - 1; i >= 0; i--)
                     if ((m.Items[i].Tag as string) == "sug") m.Items.RemoveAt(i);
                 var pt = _rtb.PointToClient(Cursor.Position);
+                if (!_rtb.ClientRectangle.Contains(pt)) return;   // menu z tlačítka ≡: bez návrhů
                 string w = WordAt(_rtb.Text, _rtb.GetCharIndexFromPosition(pt));
                 if (w.Length == 0 || !CallRx.IsMatch(w) || _scp.Count == 0 || _scp.Contains(w)) return;
                 var sug = Suggest(w, 8);
@@ -830,7 +837,8 @@ namespace DXLog.net
         //                     QTC na jednom řádku nebo zkrácený čas 05 DL1ABC 015)
         //                     -> vyplní Time, Call a Serial v okně QTC (Tab mezi poli)
         //   Shift+klik na hlavičku série (QTC 3/10) -> pole Gr/Num okna QTC ("3/10")
-        //   pravý klik na QTC nebo hlavičku = totéž co Shift+klik (jinde menu)
+        //   pravý klik na QTC nebo hlavičku = totéž co Shift+klik, je-li zapnutá volba
+        //   „QTC – mouse right button“ (jinak pravý klik = menu jako dřív)
         //   Shift+klik jinde  -> vynucený převod písmen na číslice (TOO -> 599)
         //   Ctrl+klik na cokoli -> přepíše obsah aktuálního pole celým slovem
         // Slovo se dělí i na znacích - = ' " ? ! atd., takže 599-015 nebo
@@ -905,22 +913,43 @@ namespace DXLog.net
                 PutToCurrentField(ToFigures(word));
         }
 
-        // Pravé tlačítko: na řádku QTC nebo hlavičce QTC 3/10 přenese QTC jako Shift+klik
-        // (bez aktivního okna QTC jen pípne). Na neznámé značce s návrhy z MASTER.SCP
-        // (i v QTC) a všude jinde otevře menu. Menu je i pod tlačítkem ≡.
+        // Pravé tlačítko s volbou „QTC – mouse right button“ (ini qtcright=1): na řádku QTC
+        // nebo hlavičce QTC 3/10 přenese QTC jako Shift+klik (bez aktivního okna QTC jen
+        // pípne), na neznámé značce ukáže jen návrhy z MASTER.SCP, jinde nic; menu
+        // s nastavením jen tlačítkem ≡. Bez volby pravé tlačítko otevírá menu jako dřív.
         private int _rclickIdx = -1;
 
         private void Menu_Opening(object sender, System.ComponentModel.CancelEventArgs e)
         {
             int idx = _rclickIdx;
             _rclickIdx = -1;                                  // tlačítko ≡ nebo klávesa Menu: vždy menu
-            if (idx < 0) return;
+            if (idx < 0 || !QtcRight) return;                 // volba vypnutá: pravé tlačítko jako dřív
+            e.Cancel = true;                                  // volba zapnutá: menu s nastavením jen tlačítkem ≡
             string text = _rtb.Text;
-            if (QtcAt(text, idx) == null && QtcHdrAt(text, idx, false) == null) return;   // jinde menu
-            if (HasSuggestions(WordAt(text, idx))) return;    // neznámá značka v QTC: menu s návrhy
-            e.Cancel = true;                                  // na QTC se menu nikdy neotevře
+            string w = WordAt(text, idx);
+            if (HasSuggestions(w)) { ShowSuggestions(w, InQtc(text, idx)); return; }   // návrhy zůstávají
+            if (QtcAt(text, idx) == null && QtcHdrAt(text, idx, false) == null) return;
             if (QtcTarget() == null) System.Media.SystemSounds.Beep.Play();   // okno QTC není aktivní
             else TransferQtc(text, idx);
+        }
+
+        // jen návrhy z MASTER.SCP (pravé tlačítko s volbou QTC – mouse right button)
+        private void ShowSuggestions(string w, bool inQ)
+        {
+            var sm = new ContextMenuStrip();
+            foreach (var c in Suggest(w, 8))
+            {
+                string call = c;
+                var it = new ToolStripMenuItem("→ " + call) { Font = new Font(sm.Font, FontStyle.Bold) };
+                it.Click += (o, e) =>
+                {
+                    if (inQ && QtcTarget() == null) System.Media.SystemSounds.Beep.Play();
+                    else PutCallToEntry(call);
+                };
+                sm.Items.Add(it);
+            }
+            sm.Closed += (o, e) => BeginInvoke((Action)(() => sm.Dispose()));
+            sm.Show(Cursor.Position);
         }
 
         // má značka návrhy z MASTER.SCP (pak pravý klik otevře menu s nimi)?
