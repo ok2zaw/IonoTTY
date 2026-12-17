@@ -4,6 +4,7 @@
 
 QTC copy fixes, found with the WAE test recordings (`WAV-test/wae-qtc`).
 - Shift+click finds the QTC under the mouse anywhere in the line: several QTCs sent on one line, noise characters before or after, an IonoTTY suggestion ` (CALL)` in the line. 1.1.0 took only a line that held exactly one QTC and nothing else.
+- Shift+click the series header (`QTC 3/10`) fills Gr/Num in the QTC window with `3/10` (cursor in Gr/Num), then Tab.
 - A short time (`19 DL1ABC 015`, sent when the hour does not change) gets the hour from the QTC above it. A 3-digit time gets a leading zero (`905` → `0905`).
 - A callsign, time or number from a QTC never goes into the DXLog entry line. A click (plain, Shift or Ctrl) on a QTC while the QTC window is not the last active DXLog window only beeps, and a callsign double-clicked in IonoTTY is ignored when the window last saw it in a QTC. Before, a plain click on the call of a QTC line put it into the Call field (Alt+W) and a Shift+click typed the whole QTC into the entry line.
 - Fix: opening a window could crash DXLog (NullReferenceException in KForm.InitializeLayout), seen in a new WAE log with a window font size of 15.75. The font size is now a whole number, and an error inside DXLog's layout code no longer takes DXLog down. Also in the GRITTY window.

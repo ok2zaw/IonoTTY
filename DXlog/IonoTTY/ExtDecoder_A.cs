@@ -789,6 +789,7 @@ namespace DXLog.net
         //   Shift+klik na QTC (1300 DL1ABC 015, 1300-DL1ABC-015, 1300/DL1ABC/015, i víc
         //                     QTC na jednom řádku nebo zkrácený čas 05 DL1ABC 015)
         //                     -> vyplní Time, Call a Serial v okně QTC (Tab mezi poli)
+        //   Shift+klik na hlavičku série (QTC 3/10) -> pole Gr/Num okna QTC ("3/10")
         //   Shift+klik jinde  -> vynucený převod písmen na číslice (TOO -> 599)
         //   Ctrl+klik na cokoli -> přepíše obsah aktuálního pole celým slovem
         // Slovo se dělí i na znacích - = ' " ? ! atd., takže 599-015 nebo
@@ -811,6 +812,10 @@ namespace DXLog.net
         private static readonly Regex QtcFullTimeRx = new Regex(
             @"(?<![A-Z0-9/])([0-9QWERTYUIOP]{4})" + QtcSep + QtcCall + QtcSep + @"[0-9QWERTYUIOP]{1,4}(?![A-Z0-9])",
             RegexOptions.Compiled);
+        // hlavička série QTC: QTC 3/10 -> Gr/Num "3/10"
+        private static readonly Regex QtcHdrRx = new Regex(
+            @"(?<![A-Z0-9])QTC[ \t]*([0-9QWERTYUIOP]{1,3})[ \t]*/[ \t]*([0-9QWERTYUIOP]{1,2})(?![A-Z0-9])",
+            RegexOptions.Compiled);
         // návrh značky od IonoTTY " (DL1ABC)" uprostřed řádku QTC nevadí
         private static readonly Regex SuggRx = new Regex(@"\([A-Z0-9/]+\)", RegexOptions.Compiled);
         private const string TrimChars = ",.:;'\"?!=-_*()";
@@ -824,7 +829,8 @@ namespace DXLog.net
 
             // Klik do QTC, když okno QTC není aktivní: do hlavního okna nic nejde
             // (značka, čas ani číslo z QTC nesmí skončit v poli Call vstupního řádku)
-            if (QtcTarget() == null && InQtc(text, idx)) { System.Media.SystemSounds.Beep.Play(); return; }
+            if (QtcTarget() == null && (InQtc(text, idx) || QtcHdrAt(text, idx, true) != null))
+            { System.Media.SystemSounds.Beep.Play(); return; }
 
             if ((mod & Keys.Control) == Keys.Control)
             {
@@ -835,10 +841,12 @@ namespace DXLog.net
             if ((mod & Keys.Shift) == Keys.Shift)
             {
                 string[] q = QtcAt(text, idx);
-                if (q != null)
+                string hdr = q == null ? QtcHdrAt(text, idx, false) : null;
+                if (q != null || hdr != null)
                 {
-                    if (QtcTarget() != null) PutQtcLine(q[0], q[1], q[2]);
-                    else System.Media.SystemSounds.Beep.Play();   // okno QTC není aktivní: do logu nic
+                    if (QtcTarget() == null) System.Media.SystemSounds.Beep.Play();   // okno QTC není aktivní: do logu nic
+                    else if (q != null) PutQtcLine(q[0], q[1], q[2]);
+                    else PutQtcHeader(hdr);
                 }
                 else
                 {
@@ -921,6 +929,28 @@ namespace DXLog.net
             }
             else if (time.Length == 3) time = "0" + time;
             return new[] { time, best.Groups[2].Value, ToFigures(best.Groups[3].Value) };
+        }
+
+        // hlavička QTC 3/10 v řádku pod kurzorem -> "3/10"; inside: jen když na ní kurzor přímo leží
+        private static string QtcHdrAt(string text, int i, bool inside)
+        {
+            if (i < 0 || i >= text.Length || text[i] == '\n') return null;
+            int a = i == 0 ? 0 : text.LastIndexOf('\n', i - 1) + 1;
+            int b = text.IndexOf('\n', i);
+            if (b < 0) b = text.Length;
+            string line = text.Substring(a, b - a);
+            int col = i - a;
+            Match best = null;
+            int bestD = int.MaxValue;
+            for (Match m = QtcHdrRx.Match(line); m.Success; m = m.NextMatch())
+            {
+                int d = col < m.Index ? m.Index - col : col >= m.Index + m.Length ? col - (m.Index + m.Length) + 1 : 0;
+                if (d < bestD) { best = m; bestD = d; }
+            }
+            if (best == null || (inside && bestD > 0)) return null;
+            string g = ToFigures(best.Groups[1].Value).TrimStart('0'), n = ToFigures(best.Groups[2].Value).TrimStart('0');
+            if (g.Length == 0 || n.Length == 0) return null;
+            return g + "/" + n;
         }
 
         // leží znak i uvnitř QTC (čas značka číslo)?
@@ -1051,6 +1081,14 @@ namespace DXLog.net
             SendKeys.SendWait("{HOME}+{END}" + Escape(time) + "{TAB}");
             SendKeys.SendWait("{HOME}+{END}" + Escape(call) + "{TAB}");
             SendKeys.SendWait("{HOME}+{END}" + Escape(serial) + "{TAB}");
+        }
+
+        // Hlavička série do pole Gr/Num okna QTC (kurzor musí stát v Gr/Num), Tab na další pole.
+        private void PutQtcHeader(string grnum)
+        {
+            if (_main == null) return;
+            ActivateTarget();
+            SendKeys.SendWait("{HOME}+{END}" + Escape(grnum) + "{TAB}");
         }
 
         // SendKeys má speciální znaky + ^ % ~ ( ) { } [ ]
