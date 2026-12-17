@@ -4,7 +4,7 @@
 
 - New **≡ button** left of Pause opens the settings menu (colours, font, SCP, network, clear window).
 - WAE / QTC: new menu option **QTC – mouse right button** (ini `qtcright=1`, off by default). When on, a right-click on a QTC line or on the series header (`QTC 3/10`) does the same as Shift+click (fills Time, Call, Nr or Gr/Num in the QTC window; with no active QTC window it only beeps). A right-click on an unknown callsign still shows the MASTER.SCP suggestions; the settings menu then opens only with the ≡ button. When off, the right button opens the menu as before.
-- Fix: after the series header went into Gr/Num, the next QTC line overwrote Gr/Num instead of starting at Time (DXLog put the cursor back into Gr/Num when the QTC window got the focus again). The window now returns the cursor to where its last Tab left it. QTC transfers are logged to `%APPDATA%\DXLog.net\ExtDecoder_qtc.log`.
+- Fix: the second and later QTC lines went into the Gr/Num field of the next row (in DXLog's Receive QTC window every row starts with Gr/Num, and the Tab after Nr lands there). A QTC line now always starts in the Time field of the row the cursor is in. QTC transfers are logged to `%APPDATA%\DXLog.net\ExtDecoder_qtc.log`.
 - A suggested callsign picked inside a QTC goes only into the QTC window, never into the Call field.
 - IonoTTY windows only.
 

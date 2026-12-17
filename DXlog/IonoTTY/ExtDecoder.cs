@@ -1181,9 +1181,17 @@ namespace DXLog.net
             ActivateTarget();
             Control f = FocusedControl();
             QtcLog("line " + time + " " + call + " " + serial + ": focus " + Describe(f));
-            // DXLog po návratu do okna QTC vrátil kurzor do Gr/Num: zpět tam, kam ho
-            // poslal náš poslední Tab (Time dalšího řádku)
-            if (f != null && f == _qtcGrNum && Usable(_qtcNext) && _qtcNext != f)
+            DumpQtcForm(f);
+            // Okno Receive QTC (FrmQTCReceive) má v každém řádku pole txtGRNum<n> před
+            // txtQTCTime<n>; Tab za číslem skončí v txtGRNum dalšího řádku. Řádek QTC
+            // musí začít v Time téhož řádku.
+            Control t = TimeFieldFor(f);
+            if (t != null)
+            {
+                t.Focus();
+                QtcLog("  to " + Describe(FocusedControl()));
+            }
+            else if (f != null && f == _qtcGrNum && Usable(_qtcNext) && _qtcNext != f)
             {
                 _qtcNext.Focus();
                 QtcLog("  back from Gr/Num to " + Describe(FocusedControl()));
@@ -1205,6 +1213,37 @@ namespace DXLog.net
         {
             IntPtr h = GetFocus();
             return h == IntPtr.Zero ? null : Control.FromChildHandle(h);
+        }
+
+        // kurzor v txtGRNum<n>: pole txtQTCTime<n> téhož řádku, jinak null
+        private static Control TimeFieldFor(Control f)
+        {
+            if (f == null || f.Name == null || !f.Name.StartsWith("txtGRNum", StringComparison.OrdinalIgnoreCase)) return null;
+            Form form = f.FindForm();
+            if (form == null) return null;
+            Control[] c = form.Controls.Find("txtQTCTime" + f.Name.Substring("txtGRNum".Length), true);
+            return c.Length > 0 && Usable(c[0]) ? c[0] : null;
+        }
+
+        // jednou za okno QTC: seznam polí do logu (jméno, pořadí Tab)
+        private Form _qtcDumped;
+        private void DumpQtcForm(Control f)
+        {
+            Form form = f?.FindForm();
+            if (form == null || form == _qtcDumped) return;
+            _qtcDumped = form;
+            var sb = new StringBuilder("form " + form.GetType().Name + ":");
+            AppendControls(form, sb);
+            QtcLog(sb.ToString());
+        }
+        private static void AppendControls(Control p, StringBuilder sb)
+        {
+            foreach (Control c in p.Controls)
+            {
+                if (c is TextBoxBase || c is ComboBox || c is DataGridView)
+                    sb.Append(' ').Append(c.Name).Append('#').Append(c.TabIndex);
+                AppendControls(c, sb);
+            }
         }
 
         private static bool Usable(Control c)
