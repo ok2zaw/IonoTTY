@@ -2,7 +2,8 @@
 
 ## 1.4.0 (2026-12-17)
 
-- WAE / QTC: a **right-click** on a QTC line or on the series header (`QTC 3/10`) does the same as Shift+click: it fills Time, Call, Nr (or Gr/Num) in the QTC window. Elsewhere, or with no active QTC window, the right-click menu opens as before. IonoTTY windows only.
+- WAE / QTC: a **right-click** on a QTC line or on the series header (`QTC 3/10`) does the same as Shift+click: it fills Time, Call, Nr (or Gr/Num) in the QTC window. With no active QTC window it only beeps. Callsign suggestions stay on the right button: on an unknown callsign with MASTER.SCP suggestions (also inside a QTC) the menu with suggestions opens; a suggestion from a QTC goes only into the QTC window. Elsewhere the right-click menu opens as before.
+- New **≡ button** left of Pause opens the settings menu (colours, font, SCP, network, clear window). IonoTTY windows only.
 
 ## 1.3.0 (2026-12-17)
 

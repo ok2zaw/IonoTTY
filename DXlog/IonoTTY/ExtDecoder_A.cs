@@ -267,12 +267,18 @@ namespace DXLog.net
                 string w = WordAt(_rtb.Text, _rtb.GetCharIndexFromPosition(pt));
                 if (w.Length == 0 || !CallRx.IsMatch(w) || _scp.Count == 0 || _scp.Contains(w)) return;
                 var sug = Suggest(w, 8);
+                // značka z QTC jde jen do okna QTC, nikdy do pole Call vstupního řádku
+                bool inQ = InQtc(_rtb.Text, _rtb.GetCharIndexFromPosition(pt));
                 int pos = 0;
                 foreach (var c in sug)
                 {
                     string call = c;
                     var it = new ToolStripMenuItem("→ " + call) { Tag = "sug", Font = new Font(m.Font, FontStyle.Bold) };
-                    it.Click += (o2, e2) => PutCallToEntry(call);
+                    it.Click += (o2, e2) =>
+                    {
+                        if (inQ && QtcTarget() == null) System.Media.SystemSounds.Beep.Play();
+                        else PutCallToEntry(call);
+                    };
                     m.Items.Insert(pos++, it);
                 }
                 if (pos > 0) m.Items.Insert(pos, new ToolStripSeparator { Tag = "sug" });
@@ -283,6 +289,7 @@ namespace DXLog.net
             m.Items.Add(new ToolStripSeparator());
             m.Items.Add("Clear window", null, (o, e) => ClearWindow());
             _rtb.ContextMenuStrip = m;
+            _menu = m;
             _rtb.MouseWheel += (o, e) =>
             {
                 if ((ModifierKeys & Keys.Control) != Keys.Control) return;
@@ -620,6 +627,8 @@ namespace DXLog.net
         // Ovládání: tlačítko v pravém horním rohu, mezerník nebo klávesa Pause
         // v okně, položka v pravém menu.
         private PauseButton _pauseBtn;
+        private PauseButton _menuBtn;     // ≡ vedle pauzy: menu s nastavením (pravý klik je pro QTC)
+        private ContextMenuStrip _menu;
         private bool _paused;
         private readonly ToolTip _pauseTip = new ToolTip { InitialDelay = 300 };
 
@@ -629,6 +638,11 @@ namespace DXLog.net
             _pauseBtn.Click += (o, e) => TogglePause();
             Controls.Add(_pauseBtn);
             _pauseBtn.BringToFront();
+            _menuBtn = new PauseButton { IsMenu = true };
+            _menuBtn.Click += (o, e) => { _rclickIdx = -1; _menu?.Show(_menuBtn, new Point(0, _menuBtn.Height)); };
+            Controls.Add(_menuBtn);
+            _menuBtn.BringToFront();
+            _pauseTip.SetToolTip(_menuBtn, "Settings: colours, font, SCP, clear window");
             _rtb.Resize += (o, e) => PositionPauseButton();
             _rtb.KeyDown += (o, e) =>
             {
@@ -645,6 +659,8 @@ namespace DXLog.net
             // ClientSize RichTextBoxu nezahrnuje posuvník, tlačítko ho tedy nezakryje
             _pauseBtn.Location = new Point(
                 _rtb.Left + Math.Max(0, _rtb.ClientSize.Width - _pauseBtn.Width - 3), _rtb.Top + 3);
+            if (_menuBtn != null)
+                _menuBtn.Location = new Point(Math.Max(_rtb.Left, _pauseBtn.Left - _menuBtn.Width - 3), _pauseBtn.Top);
         }
 
         private void UpdatePauseButton()
@@ -666,6 +682,7 @@ namespace DXLog.net
         {
             public bool Paused;
             public int Held;
+            public bool IsMenu;        // tlačítko ≡ (menu), ne pauza
             private bool _hover;
 
             public PauseButton()
@@ -682,7 +699,7 @@ namespace DXLog.net
             protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
             protected override void OnMouseLeave(EventArgs e) { _hover = false; Invalidate(); base.OnMouseLeave(e); }
 
-            private string Label => Paused && Held > 0 ? "+" + Held : "";
+            private string Label => !IsMenu && Paused && Held > 0 ? "+" + Held : "";
 
             public int PreferredW()
             {
@@ -707,7 +724,12 @@ namespace DXLog.net
                     if (!Paused) g.DrawPath(p, path);
                 }
                 int cy = Height / 2;
-                if (Paused)
+                if (IsMenu)
+                {
+                    // tři vodorovné čárky = menu
+                    for (int k = -1; k <= 1; k++) g.FillRectangle(Brushes.White, 7, cy - 1 + 4 * k, 11, 2);
+                }
+                else if (Paused)
                 {
                     // šipka Play
                     var tri = new[] { new Point(8, cy - 5), new Point(8, cy + 5), new Point(17, cy) };
@@ -883,16 +905,28 @@ namespace DXLog.net
                 PutToCurrentField(ToFigures(word));
         }
 
-        // Pravé tlačítko: na řádku QTC nebo hlavičce QTC 3/10 (a s aktivním oknem QTC)
-        // přenese QTC jako Shift+klik, jinde (nebo bez okna QTC) otevře menu.
+        // Pravé tlačítko: na řádku QTC nebo hlavičce QTC 3/10 přenese QTC jako Shift+klik
+        // (bez aktivního okna QTC jen pípne). Na neznámé značce s návrhy z MASTER.SCP
+        // (i v QTC) a všude jinde otevře menu. Menu je i pod tlačítkem ≡.
         private int _rclickIdx = -1;
 
         private void Menu_Opening(object sender, System.ComponentModel.CancelEventArgs e)
         {
             int idx = _rclickIdx;
-            _rclickIdx = -1;                                  // klávesa Menu: vždy menu
-            if (idx < 0 || QtcTarget() == null) return;
-            if (TransferQtc(_rtb.Text, idx)) e.Cancel = true;
+            _rclickIdx = -1;                                  // tlačítko ≡ nebo klávesa Menu: vždy menu
+            if (idx < 0) return;
+            string text = _rtb.Text;
+            if (QtcAt(text, idx) == null && QtcHdrAt(text, idx, false) == null) return;   // jinde menu
+            if (HasSuggestions(WordAt(text, idx))) return;    // neznámá značka v QTC: menu s návrhy
+            e.Cancel = true;                                  // na QTC se menu nikdy neotevře
+            if (QtcTarget() == null) System.Media.SystemSounds.Beep.Play();   // okno QTC není aktivní
+            else TransferQtc(text, idx);
+        }
+
+        // má značka návrhy z MASTER.SCP (pak pravý klik otevře menu s nimi)?
+        private bool HasSuggestions(string w)
+        {
+            return w.Length > 0 && CallRx.IsMatch(w) && _scp.Count > 0 && !_scp.Contains(w) && Suggest(w, 8).Count > 0;
         }
 
         // QTC nebo hlavička série pod kurzorem do okna QTC; false = nic tu není

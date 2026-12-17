@@ -90,7 +90,7 @@ Wörter werden auch an Sonderzeichen wie `- = ' ? ! " ( )` getrennt, so lässt s
 
 Für den QTC-Empfang im WAE öffne in DXLog das QTC-Fenster (**Alt+L**) und setze den Cursor in das Feld **Time** der ersten Zeile. Dann:
 
-- **Rechtsklick** auf eine QTC-Zeile oder den Serienkopf: wie Umschalt+Klick (sonst öffnet sich das Kontextmenü).
+- **Rechtsklick** auf eine QTC-Zeile oder den Serienkopf: wie Umschalt+Klick. Auf einem unbekannten Rufzeichen mit Vorschlägen öffnet sich das Menü mit Vorschlägen, auch in einem QTC; sonst öffnet sich das Kontextmenü. Das Einstellungsmenü gibt es auch unter der Schaltfläche **≡** links von Pause.
 - **Umschalt+Klick auf den Serienkopf** `QTC 3/10` mit dem Cursor im Feld **Gr/Num**: schreibt `3/10` und Tab.
 - **Umschalt+Klick auf eine QTC-Zeile** wie `1300 DL1ABC 015`, `1300-DL1ABC-015` oder `1300/DL1ABC/015`. Klicke irgendwo auf das QTC: es wird auch mit Störzeichen in derselben Zeile gefunden, bei mehreren QTCs in einer Zeile (Umschalt+Klick auf das gewünschte) und mit verkürzter Zeit (`19 DL1ABC 015` nimmt die Stunde vom QTC darüber). Das Fenster schreibt Time, Tab, Call, Tab, Serial, Tab, DXLog springt also in die nächste QTC-Zeile. Buchstaben/Ziffern-Fehler in Zeit und Nummer werden korrigiert. Ein QTC landet nie in der Eingabezeile: ist das QTC-Fenster nicht offen (oder das Hauptfenster aktiv), piept ein Klick auf ein QTC nur.
 - Oder die Teile einzeln anklicken. Ein Rufzeichen nutzt bei offenem QTC-Fenster kein Alt+W, es füllt nur das aktuelle Feld.
