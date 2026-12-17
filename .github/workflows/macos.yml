@@ -39,6 +39,7 @@ jobs:
           ls -la out | tee -a out/build.log
           ls -la ~/Library/Logs/DiagnosticReports 2>/dev/null | tail -5 | tee -a out/build.log
           cp ~/Library/Logs/DiagnosticReports/IonoTTY* ~/Library/Logs/DiagnosticReports/engtest* out/ 2>/dev/null || true
+          true
       - name: Package
         if: always()
         run: |
@@ -57,4 +58,11 @@ jobs:
             gh release create macos-ci --prerelease --title "IonoTTY for macOS (test builds)" \
               --notes "Builds from the macos branch. Not signed: right-click the app, Open, the first time." --target "$GITHUB_SHA"
           echo "$GITHUB_SHA" > out/commit.txt
-          gh release upload macos-ci out/* --clobber
+          ls -la out
+          for f in build.log commit.txt engtest.txt app-run.log window.png window.txt ionotty-1.0.0-macos.zip; do
+            [ -f "out/$f" ] && { gh release upload macos-ci "out/$f" --clobber || echo "upload failed: $f"; }
+          done
+          for f in out/*.ips out/*.crash; do
+            [ -f "$f" ] && { cp "$f" crash.txt; gh release upload macos-ci crash.txt --clobber || true; }
+          done
+          true
