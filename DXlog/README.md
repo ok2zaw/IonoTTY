@@ -13,6 +13,8 @@ Two Custom Forms (plug-in windows) for the [DXLog.net](https://dxlog.net) contes
 
 All windows can be open at the same time.
 
+**IonoTTY on another computer (a Mac, another PC, a routed LAN):** right-click the IonoTTY window → *Receive from the network* (ini `lan=1`). The window then listens on all network interfaces, not only on `127.0.0.1`; allow the port (UDP 52060, A 52062, B 52063) for DXLog.net in the Windows firewall. In IonoTTY enter this PC's IP address as the DXLog address.
+
 ## Features
 - **Click a callsign:** clears the entry line (Alt+W) and types the callsign.
 - **Click a number** (e.g. 015): replaces the field that currently has the cursor in DXLog.

@@ -27,6 +27,8 @@ namespace DXLog.net
         // Port: výchozí 52060 (mimo 12060 = N1MM/DXlog UDP broadcast).
         // Lze změnit souborem %appdata%\DXLog.net\ExtDecoder.ini s řádkem  port=NNNNN
         private int UdpPort = 52062;
+        // lan=1: příjem i ze sítě (IonoTTY na Macu / jiném PC), jinak jen z tohoto PC
+        private bool Lan = false;
         private string WipeKey = "%w";          // Alt+W; v ini lze změnit: wipekey=...
         private Color BackCol = Color.Black;
         private Color ForeCol = Color.LightGreen;
@@ -122,7 +124,7 @@ namespace DXLog.net
         private void StartUdp()
         {
             if (_running) return;
-            try { _udp = new UdpClient(new IPEndPoint(IPAddress.Loopback, UdpPort)); }
+            try { _udp = new UdpClient(new IPEndPoint(Lan ? IPAddress.Any : IPAddress.Loopback, UdpPort)); }
             catch (SocketException)
             {
                 if (!Text.Contains("busy")) Text += " – port " + UdpPort + " is busy";   // port už používá jiný program/okno
@@ -131,6 +133,16 @@ namespace DXLog.net
             _running = true;
             _rxThread = new Thread(RxLoop) { IsBackground = true, Name = "ExtDecoderRxA" };
             _rxThread.Start();
+        }
+
+        // příjem znovu (po přepnutí "z this PC" / "ze sítě")
+        private void RestartUdp()
+        {
+            _running = false;
+            try { _udp?.Close(); } catch { }
+            try { _rxThread?.Join(500); } catch { }
+            _udp = null;
+            StartUdp();
         }
 
         private void LoadConfig()
@@ -149,6 +161,7 @@ namespace DXLog.net
                         case "port":
                             if (int.TryParse(val, out int port) && port > 1024 && port < 65536) UdpPort = port;
                             break;
+                        case "lan": Lan = val == "1"; break;
                         case "wipekey": if (val.Length > 0) WipeKey = val; break;
                         case "backcolor": BackCol = ParseColor(val, BackCol); break;
                         case "forecolor": ForeCol = ParseColor(val, ForeCol); break;
@@ -179,6 +192,7 @@ namespace DXLog.net
                 System.IO.File.WriteAllLines(IniPath, new[]
                 {
                     "port=" + UdpPort,
+                    "lan=" + (Lan ? "1" : "0"),
                     "wipekey=" + WipeKey,
                     "backcolor=" + ColorTranslator.ToHtml(BackCol),
                     "forecolor=" + ColorTranslator.ToHtml(ForeCol),
@@ -229,6 +243,9 @@ namespace DXLog.net
             m.Items.Add("Larger font (Ctrl+wheel up)", null, (o, e) => ChangeSize(+1));
             m.Items.Add("Smaller font (Ctrl+wheel down)", null, (o, e) => ChangeSize(-1));
             m.Items.Add(new ToolStripSeparator());
+            var ln = new ToolStripMenuItem("Receive from the network (IonoTTY on a Mac / another PC)") { Checked = Lan, CheckOnClick = true };
+            ln.CheckedChanged += (o, e) => { Lan = ln.Checked; SaveConfig(); RestartUdp(); };
+            m.Items.Add(ln);
             m.Items.Add(new ToolStripSeparator());
             var hl = new ToolStripMenuItem("Highlight callsigns") { Checked = Highlight, CheckOnClick = true };
             hl.CheckedChanged += (o, e) => { Highlight = hl.Checked; Rehighlight(0); SaveConfig(); };
