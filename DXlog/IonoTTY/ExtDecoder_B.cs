@@ -233,6 +233,7 @@ namespace DXLog.net
         private void BuildMenu()
         {
             var m = new ContextMenuStrip();
+            m.Opening += Menu_Opening;   // pravý klik na QTC = přenos do okna QTC místo menu
             var pp = new ToolStripMenuItem("Pause (Space)", null, (o, e) => TogglePause());
             m.Items.Add(pp);
             m.Opening += (o, e) => pp.Text = _paused ? "Play: show held text (Space)" : "Pause (Space)";
@@ -807,6 +808,7 @@ namespace DXLog.net
         //                     QTC na jednom řádku nebo zkrácený čas 05 DL1ABC 015)
         //                     -> vyplní Time, Call a Serial v okně QTC (Tab mezi poli)
         //   Shift+klik na hlavičku série (QTC 3/10) -> pole Gr/Num okna QTC ("3/10")
+        //   pravý klik na QTC nebo hlavičku = totéž co Shift+klik (jinde menu)
         //   Shift+klik jinde  -> vynucený převod písmen na číslice (TOO -> 599)
         //   Ctrl+klik na cokoli -> přepíše obsah aktuálního pole celým slovem
         // Slovo se dělí i na znacích - = ' " ? ! atd., takže 599-015 nebo
@@ -839,7 +841,8 @@ namespace DXLog.net
 
         private void Rtb_MouseDown(object sender, MouseEventArgs e)
         {
-            if (e.Button != MouseButtons.Left) return;   // pravé tlačítko = menu
+            if (e.Button == MouseButtons.Right) { _rclickIdx = _rtb.GetCharIndexFromPosition(e.Location); return; }
+            if (e.Button != MouseButtons.Left) return;
             int idx = _rtb.GetCharIndexFromPosition(e.Location);
             string text = _rtb.Text;
             Keys mod = ModifierKeys;
@@ -857,13 +860,10 @@ namespace DXLog.net
             }
             if ((mod & Keys.Shift) == Keys.Shift)
             {
-                string[] q = QtcAt(text, idx);
-                string hdr = q == null ? QtcHdrAt(text, idx, false) : null;
-                if (q != null || hdr != null)
+                if (QtcAt(text, idx) != null || QtcHdrAt(text, idx, false) != null)
                 {
                     if (QtcTarget() == null) System.Media.SystemSounds.Beep.Play();   // okno QTC není aktivní: do logu nic
-                    else if (q != null) PutQtcLine(q[0], q[1], q[2]);
-                    else PutQtcHeader(hdr);
+                    else TransferQtc(text, idx);
                 }
                 else
                 {
@@ -881,6 +881,28 @@ namespace DXLog.net
                 PutCallToEntry(word);
             else if (ShiftNumRx.IsMatch(word))
                 PutToCurrentField(ToFigures(word));
+        }
+
+        // Pravé tlačítko: na řádku QTC nebo hlavičce QTC 3/10 (a s aktivním oknem QTC)
+        // přenese QTC jako Shift+klik, jinde (nebo bez okna QTC) otevře menu.
+        private int _rclickIdx = -1;
+
+        private void Menu_Opening(object sender, System.ComponentModel.CancelEventArgs e)
+        {
+            int idx = _rclickIdx;
+            _rclickIdx = -1;                                  // klávesa Menu: vždy menu
+            if (idx < 0 || QtcTarget() == null) return;
+            if (TransferQtc(_rtb.Text, idx)) e.Cancel = true;
+        }
+
+        // QTC nebo hlavička série pod kurzorem do okna QTC; false = nic tu není
+        private bool TransferQtc(string text, int idx)
+        {
+            string[] q = QtcAt(text, idx);
+            if (q != null) { PutQtcLine(q[0], q[1], q[2]); return true; }
+            string hdr = QtcHdrAt(text, idx, false);
+            if (hdr != null) { PutQtcHeader(hdr); return true; }
+            return false;
         }
 
         // celé slovo mezi mezerami (pro Ctrl+klik)

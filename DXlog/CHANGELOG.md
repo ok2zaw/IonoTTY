@@ -1,5 +1,13 @@
 # Changelog: DXLog decoder windows
 
+## 1.4.0 (2026-12-17)
+
+- WAE / QTC: a **right-click** on a QTC line or on the series header (`QTC 3/10`) does the same as Shift+click: it fills Time, Call, Nr (or Gr/Num) in the QTC window. Elsewhere, or with no active QTC window, the right-click menu opens as before. IonoTTY windows only.
+
+## 1.3.0 (2026-12-17)
+
+- IonoTTY windows: optional receive from the network (`lan=1` in the ini or the right-click menu), for IonoTTY on a Mac or another PC.
+
 ## 1.2.0 (2026-12-17)
 
 QTC copy fixes, found with the WAE test recordings (`WAV-test/wae-qtc`).
