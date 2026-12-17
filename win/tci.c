@@ -1,7 +1,11 @@
 /* tci.c — see tci.h. Minimal RFC 6455 client over Winsock.
  * GPL-3.0-or-later. */
+#ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>
+#else
+#include "../port/plat.h"
+#endif
 #include "tci.h"
 
 #include <ctype.h>
@@ -199,7 +203,7 @@ static int recv_n(Tci *t, SOCKET s, void *p, size_t n) {
     FD_ZERO(&rd);
     FD_SET(s, &rd);
     struct timeval tv = { 0, 200000 };
-    int r = select(0, &rd, NULL, NULL, &tv);
+    int r = select((int)s + 1, &rd, NULL, NULL, &tv);
     if (*stop) return 0;
     if (t->up) tick(t);
     if (r == 0) continue;
@@ -241,14 +245,23 @@ static int connect_to(Tci *t, SOCKET s, const struct sockaddr *a, int alen) {
         FD_ZERO(&wr); FD_SET(s, &wr);
         FD_ZERO(&ex); FD_SET(s, &ex);
         struct timeval tv = { 0, 200000 };
-        r = select(0, NULL, &wr, &ex, &tv);
+        r = select((int)s + 1, NULL, &wr, &ex, &tv);
         if (r < 0) { err = WSAGetLastError(); break; }
         if (r == 0) continue;
+#ifdef _WIN32
         if (FD_ISSET(s, &ex)) {
           int e = 0, el = sizeof e;
           getsockopt(s, SOL_SOCKET, SO_ERROR, (char *)&e, &el);
           err = e ? e : WSAECONNREFUSED;
         } else err = 0;
+#else
+        {                 /* POSIX: a failed connect is writable, SO_ERROR says */
+          int e = 0;
+          socklen_t el = sizeof e;
+          getsockopt(s, SOL_SOCKET, SO_ERROR, &e, &el);
+          err = e;
+        }
+#endif
         break;
       }
     }

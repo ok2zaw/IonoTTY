@@ -1,6 +1,10 @@
 /* dxlog.c — see dxlog.h. GPL-3.0-or-later. */
+#ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>
+#else
+#include "../port/plat.h"
+#endif
 #include "dxlog.h"
 #include "tci.h"            /* tci_log(): the shared diagnostic log */
 

@@ -32,7 +32,10 @@ if(IONOTTY_DEEP)
 #error not x86
 #endif
 int main(void) { return 0; }" IONOTTY_X86)
-  if(IONOTTY_X86)
+  if(APPLE AND CMAKE_OSX_ARCHITECTURES MATCHES "x86_64" AND CMAKE_OSX_ARCHITECTURES MATCHES "arm64")
+    # a universal macOS build: AVX2 for the Intel slice only
+    target_compile_options(drtty_avx2 PRIVATE -O2 -ffp-contract=off "SHELL:-Xarch_x86_64 -mavx2" "SHELL:-Xarch_x86_64 -mfma")
+  elseif(IONOTTY_X86)
     target_compile_options(drtty_avx2 PRIVATE -O2 -mavx2 -mfma -ffp-contract=off)
   else()
     target_compile_options(drtty_avx2 PRIVATE -O2 -ffp-contract=off)  # a stub off x86
@@ -103,4 +106,36 @@ endif()
 if(NOT MSVC)
   target_link_libraries(decode_wav divcore)
   target_compile_definitions(decode_wav PRIVATE IONOTTY_DIV=1)
+endif()
+
+# macOS (and, for testing, any POSIX system): the receive engine without
+# Win32 (mac/engine.c, port/plat.c for win/tci.c and win/dxlog.c), and on
+# the Mac the Cocoa application IonoTTY.app (mac/main.m).
+if(NOT WIN32)
+  add_library(ionoeng STATIC mac/engine.c mac/scope.c port/plat.c win/tci.c win/dxlog.c)
+  target_include_directories(ionoeng PUBLIC mac core port)
+  target_link_libraries(ionoeng PUBLIC rttycore divcore)
+  target_compile_definitions(ionoeng PUBLIC IONOTTY_DIV=1)
+  if(IONOTTY_DEEP)
+    target_link_libraries(ionoeng PUBLIC drtty)
+    target_compile_definitions(ionoeng PUBLIC IONOTTY_DEEP=1)
+  endif()
+  find_package(Threads REQUIRED)
+  target_link_libraries(ionoeng PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
+  add_executable(engtest mac/tools/engtest.c)
+  target_link_libraries(engtest ionoeng)
+endif()
+
+if(APPLE)
+  enable_language(OBJC)
+  set(IONOTTY_VERSION 1.0.0)
+  configure_file(mac/Info.plist.in ${CMAKE_CURRENT_BINARY_DIR}/Info.plist @ONLY)
+  set_source_files_properties(mac/IonoTTY.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+  add_executable(IonoTTY MACOSX_BUNDLE mac/main.m mac/IonoTTY.icns)
+  set_target_properties(IonoTTY PROPERTIES
+    MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_BINARY_DIR}/Info.plist
+    OUTPUT_NAME IonoTTY)
+  target_compile_options(IonoTTY PRIVATE -fobjc-arc -Wall)
+  target_link_libraries(IonoTTY ionoeng "-framework Cocoa" "-framework CoreAudio"
+                        "-framework AudioToolbox" "-framework AudioUnit" "-framework CoreFoundation")
 endif()

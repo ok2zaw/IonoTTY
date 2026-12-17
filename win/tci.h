@@ -10,7 +10,11 @@
  */
 #ifndef TCI_H
 #define TCI_H
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include "../port/plat.h"
+#endif
 
 typedef struct Tci Tci;
 

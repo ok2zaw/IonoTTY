@@ -1,0 +1,56 @@
+# IonoTTY for macOS: a universal (Apple Silicon + Intel) IonoTTY.app,
+# checked by playing a test recording into it. The app, the build log and a
+# picture of the window go to the "macos-ci" pre-release.
+name: macOS build
+on:
+  push:
+    branches: [ macos, main ]
+    paths: [ 'mac/**', 'port/**', 'core/**', 'win/tci.*', 'win/dxlog.*', 'third_party/**', 'CMakeLists.txt', '.github/workflows/macos.yml' ]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          set -o pipefail
+          mkdir -p out
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
+                -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 2>&1 | tee out/build.log
+          cmake --build build -j 4 2>&1 | tee -a out/build.log
+      - name: Test
+        run: |
+          set -o pipefail
+          cd build && ctest --output-on-failure 2>&1 | tee -a ../out/build.log
+          lipo -info IonoTTY.app/Contents/MacOS/IonoTTY | tee -a ../out/build.log
+          time ./engtest ../WAV-test/set1/03_awgn_+6dB.wav 2>&1 | tee ../out/engtest.txt
+      - name: Run the app on a recording
+        run: |
+          codesign --force --deep -s - build/IonoTTY.app
+          build/IonoTTY.app/Contents/MacOS/IonoTTY --wav "$PWD/WAV-test/set1/03_awgn_+6dB.wav" \
+              --snapshot "$PWD/out/window.png" --snapshot-after 30 > out/app-run.log 2>&1 &
+          pid=$!
+          for i in $(seq 1 60); do kill -0 $pid 2>/dev/null || break; sleep 1; done
+          kill $pid 2>/dev/null || true
+          ls -la out
+      - name: Package
+        run: |
+          mkdir -p pkg
+          cp -R build/IonoTTY.app pkg/
+          cp mac/README-macOS.md pkg/ 2>/dev/null || true
+          cp LICENSE third_party/drtty/deeprtty.NOTICE pkg/
+          cp "WAV-test/set1/03_awgn_+6dB.wav" pkg/test-6dB.wav
+          (cd pkg && ditto -c -k --sequesterRsrc . ../out/ionotty-1.0.0-macos.zip)
+      - name: Publish
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view macos-ci >/dev/null 2>&1 || \
+            gh release create macos-ci --prerelease --title "IonoTTY for macOS (test builds)" \
+              --notes "Builds from the macos branch. Not signed: right-click the app, Open, the first time." --target "$GITHUB_SHA"
+          echo "$GITHUB_SHA" > out/commit.txt
+          gh release upload macos-ci out/* --clobber
