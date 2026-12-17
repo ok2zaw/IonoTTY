@@ -99,7 +99,11 @@ namespace DXLog.net
 
         public override void InitializeLayout()
         {
-            base.InitializeLayout(_rtb.Font);
+            // DXLog ukládá velikost písma okna jako celé číslo; se zlomkovou velikostí
+            // (např. 15,75 po výběru písma) a v novém logu padal v KForm.InitializeLayout.
+            // Proto celé číslo, a pád uvnitř DXLogu nesmí shodit celý DXLog.
+            try { base.InitializeLayout(new Font(_rtb.Font.FontFamily, (float)Math.Round(_rtb.Font.Size))); }
+            catch (Exception) { }
             ApplyLook();   // DXlog může při změně layoutu přepsat barvy/písmo
             if (_main == null)
             {
@@ -158,7 +162,7 @@ namespace DXLog.net
                         case "fontsize":
                             if (float.TryParse(val, System.Globalization.NumberStyles.Float,
                                 System.Globalization.CultureInfo.InvariantCulture, out float fs) && fs >= 6 && fs <= 48)
-                                FontSize = fs;
+                                FontSize = (float)Math.Round(fs);
                             break;
                     }
                 }
@@ -485,7 +489,7 @@ namespace DXLog.net
             using (var d = new FontDialog { Font = _rtb.Font, ShowColor = false, FontMustExist = true })
             {
                 if (d.ShowDialog(this) != DialogResult.OK) return;
-                FontName = d.Font.Name; FontSize = d.Font.Size;
+                FontName = d.Font.Name; FontSize = Math.Max(6f, (float)Math.Round(d.Font.Size));
             }
             ApplyLook(); SaveConfig();
         }
