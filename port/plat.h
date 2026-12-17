@@ -30,14 +30,20 @@ typedef uintptr_t      WPARAM;
 typedef intptr_t       LPARAM;
 typedef uintptr_t      UINT_PTR;
 typedef void          *LPVOID;
+#ifndef __OBJC__                   /* Objective-C has its own BOOL */
 typedef int            BOOL;
+#endif
 typedef struct PlatObj *HANDLE;    /* a thread or an event */
 typedef pthread_mutex_t CRITICAL_SECTION;
 
 #define WINAPI
 #define INFINITE 0xFFFFFFFFu
+#ifndef FALSE
 #define FALSE 0
+#endif
+#ifndef TRUE
 #define TRUE 1
+#endif
 
 /* the application's: deliver (msg, w, l) to hwnd on its main thread */
 int  plat_post(HWND hwnd, UINT msg, WPARAM w, LPARAM l);   /* returns 1 */
