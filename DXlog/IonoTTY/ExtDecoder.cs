@@ -36,7 +36,8 @@ namespace DXLog.net
         private float FontSize = 10f;
         // zvýraznění značek
         private bool Highlight = true;
-        private bool QtcRight = false;      // WAE: pravé tlačítko jen pro QTC, menu jen tlačítkem ≡ (ini qtcright=1)
+        private bool QtcRight = false;
+        private static bool QtcLogOn = false;   // ini qtclog=1: log přenosu QTC (ladění)      // WAE: pravé tlačítko jen pro QTC, menu jen tlačítkem ≡ (ini qtcright=1)
         private bool UseScp = true;
         private Color CallBack = Color.FromArgb(0, 70, 140);     // značka (nová / známá v SCP)
         private Color DupeBack = Color.FromArgb(110, 110, 110);  // už je v logu
@@ -168,6 +169,7 @@ namespace DXLog.net
                         case "fontname": if (val.Length > 0) FontName = val; break;
                         case "highlight": Highlight = val == "1"; break;
                         case "qtcright": QtcRight = val == "1"; break;
+                        case "qtclog": QtcLogOn = val == "1"; break;
                         case "usescp": UseScp = val == "1"; break;
                         case "callback": CallBack = ParseColor(val, CallBack); break;
                         case "dupeback": DupeBack = ParseColor(val, DupeBack); break;
@@ -201,6 +203,7 @@ namespace DXLog.net
                     "fontsize=" + FontSize.ToString(inv),
                     "highlight=" + (Highlight ? "1" : "0"),
                     "qtcright=" + (QtcRight ? "1" : "0"),
+                    "qtclog=" + (QtcLogOn ? "1" : "0"),
                     "usescp=" + (UseScp ? "1" : "0"),
                     "callback=" + ColorTranslator.ToHtml(CallBack),
                     "dupeback=" + ColorTranslator.ToHtml(DupeBack),
@@ -1258,9 +1261,10 @@ namespace DXLog.net
             return c.GetType().Name + " '" + c.Name + "' in " + (f == null ? "?" : f.GetType().Name + " '" + f.Text + "'");
         }
 
-        // diagnostika přenosu QTC: %APPDATA%\DXLog.net\ExtDecoder_qtc.log
+        // diagnostika přenosu QTC (ini qtclog=1): %APPDATA%\DXLog.net\ExtDecoder_qtc.log
         private static void QtcLog(string s)
         {
+            if (!QtcLogOn) return;
             try
             {
                 string p = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
