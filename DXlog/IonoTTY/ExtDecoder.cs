@@ -1179,9 +1179,58 @@ namespace DXLog.net
         {
             if (_main == null) return;
             ActivateTarget();
+            Control f = FocusedControl();
+            QtcLog("line " + time + " " + call + " " + serial + ": focus " + Describe(f));
+            // DXLog po návratu do okna QTC vrátil kurzor do Gr/Num: zpět tam, kam ho
+            // poslal náš poslední Tab (Time dalšího řádku)
+            if (f != null && f == _qtcGrNum && Usable(_qtcNext) && _qtcNext != f)
+            {
+                _qtcNext.Focus();
+                QtcLog("  back from Gr/Num to " + Describe(FocusedControl()));
+            }
             SendKeys.SendWait("{HOME}+{END}" + Escape(time) + "{TAB}");
             SendKeys.SendWait("{HOME}+{END}" + Escape(call) + "{TAB}");
             SendKeys.SendWait("{HOME}+{END}" + Escape(serial) + "{TAB}");
+            _qtcNext = FocusedControl();
+            QtcLog("  next " + Describe(_qtcNext));
+        }
+
+        // pole Gr/Num (kam šla hlavička) a pole, kam poslal kurzor náš poslední Tab
+        private Control _qtcGrNum, _qtcNext;
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern IntPtr GetFocus();
+
+        private static Control FocusedControl()
+        {
+            IntPtr h = GetFocus();
+            return h == IntPtr.Zero ? null : Control.FromChildHandle(h);
+        }
+
+        private static bool Usable(Control c)
+        {
+            return c != null && !c.IsDisposed && c.CanFocus;
+        }
+
+        private static string Describe(Control c)
+        {
+            if (c == null) return "(none)";
+            Form f = c.FindForm();
+            return c.GetType().Name + " '" + c.Name + "' in " + (f == null ? "?" : f.GetType().Name + " '" + f.Text + "'");
+        }
+
+        // diagnostika přenosu QTC: %APPDATA%\DXLog.net\ExtDecoder_qtc.log
+        private static void QtcLog(string s)
+        {
+            try
+            {
+                string p = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                                                  "DXLog.net", "ExtDecoder_qtc.log");
+                var fi = new System.IO.FileInfo(p);
+                if (fi.Exists && fi.Length > 200000) fi.Delete();
+                System.IO.File.AppendAllText(p, DateTime.Now.ToString("HH:mm:ss.fff") + " " + s + Environment.NewLine);
+            }
+            catch { }
         }
 
         // Hlavička série do pole Gr/Num okna QTC (kurzor musí stát v Gr/Num), Tab na další pole.
@@ -1189,7 +1238,11 @@ namespace DXLog.net
         {
             if (_main == null) return;
             ActivateTarget();
+            _qtcGrNum = FocusedControl();
+            QtcLog("header " + grnum + ": focus " + Describe(_qtcGrNum));
             SendKeys.SendWait("{HOME}+{END}" + Escape(grnum) + "{TAB}");
+            _qtcNext = FocusedControl();
+            QtcLog("  next " + Describe(_qtcNext));
         }
 
         // SendKeys má speciální znaky + ^ % ~ ( ) { } [ ]
