@@ -233,11 +233,19 @@ callsign (<code>OK2ZAW/P</code>). Elsewhere it splits too, so
 (<strong>Alt+L</strong>) and put the cursor into the
 <strong>Time</strong> field of the first line. Then:</p>
 <ul>
+<li><strong>Shift+click the series header</strong> <code>QTC 3/10</code>
+with the cursor in <strong>Gr/Num</strong>: it types <code>3/10</code>
+and Tab.</li>
 <li><strong>Shift+click a QTC line</strong> such as
 <code>1300 DL1ABC 015</code>, <code>1300-DL1ABC-015</code> or
-<code>1300/DL1ABC/015</code>. The window types Time, Tab, Call, Tab,
-Serial, Tab, so DXLog moves to the next QTC line. Letters/figures errors
-in the time and serial are fixed.</li>
+<code>1300/DL1ABC/015</code>. Click anywhere on the QTC: it is found
+even with noise on the same line, with several QTCs on one line
+(Shift+click the one you want) and with a short time
+(<code>19 DL1ABC 015</code> takes the hour from the QTC above it). The
+window types Time, Tab, Call, Tab, Serial, Tab, so DXLog moves to the
+next QTC line. Letters/figures errors in the time and serial are fixed.
+A QTC never goes into the entry line: with the QTC window closed (or the
+main window active) a click on a QTC only beeps.</li>
 <li>Or click the parts one by one. A callsign does not use Alt+W while
 the QTC window is open, it only fills the current field.</li>
 </ul>

@@ -239,11 +239,20 @@ er auch, <code>QTC 3/10</code> ergibt <code>3</code> oder
 (<strong>Alt+L</strong>) und setze den Cursor in das Feld
 <strong>Time</strong> der ersten Zeile. Dann:</p>
 <ul>
+<li><strong>Umschalt+Klick auf den Serienkopf</strong>
+<code>QTC 3/10</code> mit dem Cursor im Feld <strong>Gr/Num</strong>:
+schreibt <code>3/10</code> und Tab.</li>
 <li><strong>Umschalt+Klick auf eine QTC-Zeile</strong> wie
 <code>1300 DL1ABC 015</code>, <code>1300-DL1ABC-015</code> oder
-<code>1300/DL1ABC/015</code>. Das Fenster schreibt Time, Tab, Call, Tab,
-Serial, Tab, DXLog springt also in die nächste QTC-Zeile.
-Buchstaben/Ziffern-Fehler in Zeit und Nummer werden korrigiert.</li>
+<code>1300/DL1ABC/015</code>. Klicke irgendwo auf das QTC: es wird auch
+mit Störzeichen in derselben Zeile gefunden, bei mehreren QTCs in einer
+Zeile (Umschalt+Klick auf das gewünschte) und mit verkürzter Zeit
+(<code>19 DL1ABC 015</code> nimmt die Stunde vom QTC darüber). Das
+Fenster schreibt Time, Tab, Call, Tab, Serial, Tab, DXLog springt also
+in die nächste QTC-Zeile. Buchstaben/Ziffern-Fehler in Zeit und Nummer
+werden korrigiert. Ein QTC landet nie in der Eingabezeile: ist das
+QTC-Fenster nicht offen (oder das Hauptfenster aktiv), piept ein Klick
+auf ein QTC nur.</li>
 <li>Oder die Teile einzeln anklicken. Ein Rufzeichen nutzt bei offenem
 QTC-Fenster kein Alt+W, es füllt nur das aktuelle Feld.</li>
 </ul>

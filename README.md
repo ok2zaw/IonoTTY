@@ -443,6 +443,8 @@ shipped with the EXE).
   the decoders (Settings → Stereo RX…, `docs/STEREO-RX.md`) with LED bars
   for SNR and gain; Gold theme (light and dark, on by default) and View →
   Waterfall colours.
+  2026-12-17 rebuild (still 1.0.0): a CR without LF starts a new line in
+  the DXLog window too, so QTC lines no longer run together.
 - **0.13.0:** Settings → EasyFSK… sets the box's FSK polarity and PTT / PA
   lead and tail times (firmware 2.2.0+) and shows what the box reports;
   IonoTTY reads the box's configuration and sends a value only when it

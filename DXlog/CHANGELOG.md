@@ -1,6 +1,6 @@
 # Changelog: DXLog decoder windows
 
-## Unreleased
+## 1.2.0 (2026-12-17)
 
 QTC copy fixes, found with the WAE test recordings (`WAV-test/wae-qtc`).
 - Shift+click finds the QTC under the mouse anywhere in the line: several QTCs sent on one line, noise characters before or after, an IonoTTY suggestion ` (CALL)` in the line. 1.1.0 took only a line that held exactly one QTC and nothing else.
