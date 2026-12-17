@@ -64,6 +64,8 @@ Postup proveď na Windows PC, kde je nainstalovaný DXLog. Visual Studio není p
 | IonoTTY UDP B | UDP `127.0.0.1:52063` | Dekodér B v IonoTTY posílá na port `52063`. |
 | GRITTY | TCP `127.0.0.1:7500` | Spusť GRITTY na stejném PC. Okno se připojí samo a při výpadku se každé 3 s připojuje znovu. V titulku je vidět *connected* nebo *waiting for GRITTY*. |
 
+**IonoTTY na jiném počítači** (Mac, jiné PC, i přes routovanou LAN): pravým tlačítkem v okně zapni **Receive from the network** (`lan=1` v jeho `.ini`). Okno pak poslouchá na všech síťových rozhraních, ne jen na `127.0.0.1`. V IonoTTY zadej jako cíl pro DXLog IP adresu tohoto PC. Ve Windows firewallu povol pro DXLog.net příslušný port (UDP 52060, 52062, 52063); když jsou počítače v různých podsítích, pravidlo nesmí být omezené na místní podsíť. Každé okno se zapíná zvlášť.
+
 Okna **IonoTTY UDP A** a **B** fungují stejně jako okno IonoTTY, každé má vlastní port a vlastní soubor nastavení (`ExtDecoder_A.ini`, `ExtDecoder_B.ini`). Port je vidět v titulku okna. Jiný port nastavíš klíčem `port=` v `.ini` souboru daného okna (viz níže).
 
 ## Práce s oknem

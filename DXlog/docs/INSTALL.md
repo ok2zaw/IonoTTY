@@ -64,6 +64,8 @@ Do this on the Windows PC where DXLog is installed. Visual Studio is not needed.
 | IonoTTY UDP B | UDP `127.0.0.1:52063` | Decoder B in IonoTTY sends to port `52063`. |
 | GRITTY | TCP `127.0.0.1:7500` | Start GRITTY on the same PC. The window connects by itself and reconnects every 3 s. The title shows *connected* or *waiting for GRITTY*. |
 
+**IonoTTY on another computer** (a Mac, another PC, also across a routed LAN): right-click the window and turn on **Receive from the network** (`lan=1` in its `.ini`). The window then listens on all network interfaces instead of `127.0.0.1` only. In IonoTTY enter this PC's IP address as the DXLog target. Allow the port (UDP 52060, 52062, 52063) for DXLog.net in the Windows firewall; if the computers are in different subnets, the rule must not be limited to the local subnet. Each window is switched on separately.
+
 The windows **IonoTTY UDP A** and **B** work exactly like the IonoTTY window, each with its own port and its own settings file (`ExtDecoder_A.ini`, `ExtDecoder_B.ini`). The port is shown in the window title. A different port can be set with `port=` in the window's `.ini` file (see below).
 
 ## Working with the window

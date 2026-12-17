@@ -158,6 +158,14 @@ každé 3 s připojuje znovu. V titulku je vidět <em>connected</em> nebo
 </tr>
 </tbody>
 </table>
+<p><strong>IonoTTY na jiném počítači</strong> (Mac, jiné PC, i přes
+routovanou LAN): pravým tlačítkem v okně zapni <strong>Receive from the
+network</strong> (<code>lan=1</code> v jeho <code>.ini</code>). Okno pak
+poslouchá na všech síťových rozhraních, ne jen na
+<code>127.0.0.1</code>. V IonoTTY zadej jako cíl pro DXLog IP adresu
+tohoto PC. Ve Windows firewallu povol pro DXLog.net příslušný port (UDP
+52060, 52062, 52063); když jsou počítače v různých podsítích, pravidlo
+nesmí být omezené na místní podsíť. Každé okno se zapíná zvlášť.</p>
 <p>Okna <strong>IonoTTY UDP A</strong> a <strong>B</strong> fungují
 stejně jako okno IonoTTY, každé má vlastní port a vlastní soubor
 nastavení (<code>ExtDecoder_A.ini</code>,

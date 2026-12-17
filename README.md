@@ -1,4 +1,4 @@
-# IonoTTY by OK2ZAW (1.0.0): RTTY for Windows with an MMTTY interface
+# IonoTTY by OK2ZAW (1.0.0): RTTY for Windows with an MMTTY interface, and for macOS
 
 IonoTTY takes audio from a sound card or over TCI, decodes RTTY and passes
 the text to a logger exactly like **MMTTY in remote mode**. A logger
@@ -13,13 +13,20 @@ over TCI.
 
 ## Download
 
-**[⬇ Download folder](https://github.com/ok2zaw/IonoTTY/tree/main/download)**:
-pick the newest `ionotty-X.Y.Z-win64.zip` there (older versions stay too),
-open it and click **Download raw file** (Windows 64-bit, about 17 MB). The
-zip holds `ionotty.exe`, `decode_wav.exe`, `testhost.exe`,
-README and the user guides as PDF (Czech, English, German). Unzip it to e.g.
-`C:\IonoTTY\` and run `ionotty.exe`. For DXLog as the main decoder rename
-`ionotty.exe` to `mmtty.exe`.
+**[⬇ Download folder](https://github.com/ok2zaw/IonoTTY/tree/main/download)**, split by system:
+
+- **Windows:** [download/windows](https://github.com/ok2zaw/IonoTTY/tree/main/download/windows):
+  pick the newest `ionotty-X.Y.Z-win64.zip` there (older versions stay too),
+  open it and click **Download raw file** (Windows 64-bit, about 17 MB). The
+  zip holds `ionotty.exe`, `decode_wav.exe`, `testhost.exe`,
+  README and the user guides as PDF (Czech, English, German). Unzip it to e.g.
+  `C:\IonoTTY\` and run `ionotty.exe`. For DXLog as the main decoder rename
+  `ionotty.exe` to `mmtty.exe`.
+- **macOS** (11 or newer, Apple Silicon and Intel):
+  [download/macos](https://github.com/ok2zaw/IonoTTY/tree/main/download/macos):
+  `ionotty-X.Y.Z-macos.zip` with `IonoTTY.app`. Receive from a sound card or
+  TCI, decoders A, B and C, the text to DXLog on a Windows PC over the network.
+  No transmit and no MMTTY interface yet. See [the Mac notes](download/macos/README.md).
 
 ## User guide
 

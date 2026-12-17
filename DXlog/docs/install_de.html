@@ -170,6 +170,16 @@ eigener Einstellungsdatei (<code>ExtDecoder_A.ini</code>,
 <code>ExtDecoder_B.ini</code>). Der Port steht im Fenstertitel. Einen
 anderen Port stellst du mit <code>port=</code> in der
 <code>.ini</code>-Datei des Fensters ein (siehe unten).</p>
+<p><strong>IonoTTY auf einem anderen Rechner</strong> (Mac, anderer PC,
+auch über ein geroutetes LAN): Rechtsklick ins Fenster und
+<strong>Receive from the network</strong> einschalten
+(<code>lan=1</code> in seiner <code>.ini</code>). Das Fenster hört dann
+auf allen Netzwerkschnittstellen, nicht nur auf <code>127.0.0.1</code>.
+In IonoTTY die IP-Adresse dieses PCs als DXLog-Ziel eintragen. In der
+Windows-Firewall den Port (UDP 52060, 52062, 52063) für DXLog.net
+freigeben; liegen die Rechner in verschiedenen Subnetzen, darf die Regel
+nicht auf das lokale Subnetz beschränkt sein. Jedes Fenster wird einzeln
+eingeschaltet.</p>
 </section>
 <section id="arbeiten-mit-dem-fenster" class="level2">
 <h2>Arbeiten mit dem Fenster</h2>

@@ -160,6 +160,15 @@ for GRITTY</em>.</td>
 </tr>
 </tbody>
 </table>
+<p><strong>IonoTTY on another computer</strong> (a Mac, another PC, also
+across a routed LAN): right-click the window and turn on <strong>Receive
+from the network</strong> (<code>lan=1</code> in its <code>.ini</code>).
+The window then listens on all network interfaces instead of
+<code>127.0.0.1</code> only. In IonoTTY enter this PC's IP address as
+the DXLog target. Allow the port (UDP 52060, 52062, 52063) for DXLog.net
+in the Windows firewall; if the computers are in different subnets, the
+rule must not be limited to the local subnet. Each window is switched on
+separately.</p>
 <p>The windows <strong>IonoTTY UDP A</strong> and <strong>B</strong>
 work exactly like the IonoTTY window, each with its own port and its own
 settings file (<code>ExtDecoder_A.ini</code>,

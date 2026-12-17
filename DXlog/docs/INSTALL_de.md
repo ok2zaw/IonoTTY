@@ -66,6 +66,8 @@ Auf dem Windows-PC ausführen, auf dem DXLog installiert ist. Visual Studio wird
 
 Die Fenster **IonoTTY UDP A** und **B** arbeiten genau wie das IonoTTY-Fenster, jedes mit eigenem Port und eigener Einstellungsdatei (`ExtDecoder_A.ini`, `ExtDecoder_B.ini`). Der Port steht im Fenstertitel. Einen anderen Port stellst du mit `port=` in der `.ini`-Datei des Fensters ein (siehe unten).
 
+**IonoTTY auf einem anderen Rechner** (Mac, anderer PC, auch über ein geroutetes LAN): Rechtsklick ins Fenster und **Receive from the network** einschalten (`lan=1` in seiner `.ini`). Das Fenster hört dann auf allen Netzwerkschnittstellen, nicht nur auf `127.0.0.1`. In IonoTTY die IP-Adresse dieses PCs als DXLog-Ziel eintragen. In der Windows-Firewall den Port (UDP 52060, 52062, 52063) für DXLog.net freigeben; liegen die Rechner in verschiedenen Subnetzen, darf die Regel nicht auf das lokale Subnetz beschränkt sein. Jedes Fenster wird einzeln eingeschaltet.
+
 ## Arbeiten mit dem Fenster
 
 | Aktion | Ergebnis |
