@@ -61,7 +61,8 @@ and control it in place of MMTTY. On top of that it adds:
 
 - three decoders at once (C: DeepRTTY, A: ML, B: ATC + Bayes),
 - FSK transmit through the **EasyFSK, EasyFSK PLUS and TinyFSK** boxes, or
-  AFSK through **TCI** (ExpertSDR),
+  AFSK through **TCI** (ExpertSDR) or a **sound card** (PTT by RTS/DTR, VOX,
+  the logger or an EasyFSK box),
 - receive from a sound card or through TCI,
 - sending text to its own **“Ext RTTY decoder” window in DXLog** (UDP).
 
@@ -218,11 +219,11 @@ A decoder that is switched off disappears together with its pane.
 | Audio input | sound card for receive |
 | Channel | L+R, Left, Right (SO2R) or Stereo RX (two antennas, see below) |
 | Receive from | Sound card or TCI |
-| Transmit via | Off (receive only), TCI (AFSK), or EasyFSK / TinyFSK |
+| Transmit via | Off (receive only), TCI (AFSK), EasyFSK / TinyFSK, or Sound card (AFSK). The **Sound card…** button opens the AFSK settings (section 6.7) |
 | EasyFSK port | COM port of the box |
 | TCI server | address and port, default `localhost:40001` |
 | TCI log >> | opens the diagnostic log (TCI, DXLog UDP, decoder C warnings), with Reconnect, Copy and Clear buttons |
-| AFSK lead / tail ms | AFSK lead-in and tail when transmitting over TCI |
+| AFSK lead / tail ms | mark before the first and after the last character in AFSK (TCI and sound card) |
 | Mark / shift / baud, HAM | Mark is the preset: pick 1275, 1615 or 2125, or type your own. HAM (and the HAM button on the first decoder pane) sets preset / 170 / 45.45 |
 | DXLog UDP | Send text (on/off), IP address and port of the DXLog window |
 | Per decoder UDP | C, A, B: each decoder sends its own text to its own port (default 52061, 52062, 52063, off) |
@@ -421,6 +422,37 @@ port.
 Receive and transmit over TCI can also be used separately, for example
 receive from the sound card and transmit over TCI.
 
+### 6.7 AFSK from a sound card
+1. Put the radio in **LSB** (DIGL, LSB-D or DATA-L, depending on the radio).
+   It transmits on the receive tones: mark 2125, space 2295 Hz (or another
+   preset). High tones are better: their harmonics fall outside the SSB
+   filter. To transmit in USB, switch on **Rev** (it turns receive and
+   transmit, as in MMTTY).
+2. Settings → Transmit via: **Sound card (AFSK)**, then the **Sound card…**
+   button beside it (or Settings → Sound card AFSK…).
+3. **Audio output**: the radio's sound card (USB codec or interface).
+   **Channel**: both sides, or left / right only.
+4. **PTT**:
+   - **None**: the radio's VOX, or the logger keys PTT. N1MM: Configurer →
+     Hardware → the radio's port → Set → *PTT via Radio Command Digital Mode*.
+   - **COM port RTS / DTR / RTS + DTR**: the radio's second virtual COM port
+     (e.g. Yaesu FTdx101 “Standard”, Kenwood TS-890) or a USB-serial
+     interface. The logger must not have the port open. Icom (IC-7300,
+     IC-7610) has one COM port only, held by the logger for CAT: let the
+     logger key PTT there.
+   - **EasyFSK / TinyFSK box (PTT + PA)**: the box only keys PTT and the PA
+     sequencer. Its port is in Settings (EasyFSK port), the PTT / PA times in
+     the EasyFSK window. The tones start after the box's PA lead + PTT lead.
+     The box's FSK output need not be connected.
+5. **Level** and **Tune**: Tune sends a steady mark (15 s at most). Set the
+   level so that the radio shows no ALC, and the power with the radio's
+   power control. In Windows, turn off sound effects (enhancements) on this
+   output and keep its volume fixed.
+6. Mark before and after the text: Settings (AFSK lead / tail ms).
+7. PTT drops only once the buffered audio has played out (usually
+   50–100 ms), so the last character is not cut. Stop, or an abort from the
+   logger, drops PTT at once.
+
 ## 7. Troubleshooting
 
 | Problem | What to try |
@@ -433,6 +465,9 @@ receive from the sound card and transmit over TCI.
 | DXLog window is empty | same port in IonoTTY and in `ExtDecoder.ini`, firewall, Send text on |
 | DXLog does not use IonoTTY | rename it to `mmtty.exe` |
 | EasyFSK does not transmit | correct COM port, port not open in the logger; the box sends `cmd:` after power-up |
+| AFSK: the radio does not transmit | the status line at the bottom of the main window shows “cannot open” for the output or the PTT port; the logger must not hold the COM port |
+| AFSK: the other station reads garbage | radio in USB: switch on Rev, or put the radio in LSB |
+| AFSK: wide signal, ALC | lower the Level (Tune), turn off Windows sound effects and the radio's compressor |
 
 ## 8. Example of communication with the DXLog windows
 

@@ -60,7 +60,8 @@ a ovládat místo MMTTY. K tomu přidává:
 
 - tři dekodéry současně (C: DeepRTTY, A: ML, B: ATC + Bayes),
 - vysílání FSK přes krabičky **EasyFSK, EasyFSK PLUS a TinyFSK**, nebo AFSK
-  přes **TCI** (ExpertSDR),
+  přes **TCI** (ExpertSDR) či **zvukovou kartu** (PTT přes RTS/DTR, VOX,
+  logger nebo krabičku EasyFSK),
 - příjem ze zvukové karty nebo přes TCI,
 - posílání textu do vlastního okna **„Ext RTTY decoder“ v DXLogu** (UDP).
 
@@ -207,11 +208,11 @@ Vypnutý dekodér zmizí i se svým oknem.
 | Audio input | zvuková karta pro příjem |
 | Channel | L+R, Left, Right (SO2R), nebo Stereo RX (dvě antény, viz níže) |
 | Receive from | Sound card, nebo TCI |
-| Transmit via | Off (jen příjem), TCI (AFSK), nebo EasyFSK / TinyFSK |
+| Transmit via | Off (jen příjem), TCI (AFSK), EasyFSK / TinyFSK, nebo Sound card (AFSK). Tlačítko **Sound card…** otevře nastavení AFSK (kapitola 6.7) |
 | EasyFSK port | COM port krabičky |
 | TCI server | adresa a port, výchozí `localhost:40001` |
 | TCI log >> | rozbalí diagnostický log (TCI, DXLog UDP, varování dekodéru C), s tlačítky Reconnect, Copy a Clear |
-| AFSK lead / tail ms | náběh a doběh AFSK při vysílání přes TCI |
+| AFSK lead / tail ms | mark před prvním a po posledním znaku při AFSK (TCI i zvuková karta) |
 | Mark / shift / baud, HAM | Mark je preset: vyberte 1275, 1615 nebo 2125, nebo napište vlastní. HAM (i tlačítko HAM u prvního okna dekodéru) nastaví preset / 170 / 45,45 |
 | DXLog UDP | Send text (zap./vyp.), IP adresa a port okna v DXLogu |
 | Per decoder UDP | C, A, B: každý dekodér posílá svůj vlastní text na svůj port (výchozí 52061, 52062, 52063, vypnuto) |
@@ -402,6 +403,34 @@ vlastní okno.
 Příjem i vysílání přes TCI jde použít i zvlášť, třeba příjem ze zvukové karty
 a vysílání přes TCI.
 
+### 6.7 AFSK ze zvukové karty
+1. Rádio přepněte do **LSB** (podle rádia DIGL, LSB-D, DATA-L). Vysílá se
+   na stejných tónech jako příjem: mark 2125, space 2295 Hz (nebo jiný
+   preset). Vysoké tóny jsou lepší, jejich harmonické padnou mimo filtr SSB.
+   Kdo vysílá v USB, zapne **Rev** (otočí příjem i vysílání, jako v MMTTY).
+2. Settings → Transmit via: **Sound card (AFSK)**, pak tlačítko
+   **Sound card…** vedle (nebo Settings → Sound card AFSK…).
+3. **Audio output**: zvuková karta rádia (USB codec nebo interface).
+   **Channel**: obě strany, nebo jen levá / pravá.
+4. **PTT**:
+   - **None**: VOX rádia, nebo PTT klíčuje logger. N1MM: Configurer →
+     Hardware → port rádia → Set → *PTT via Radio Command Digital Mode*.
+   - **COM port RTS / DTR / RTS + DTR**: druhý virtuální COM rádia (např.
+     Yaesu FTdx101 „Standard“, Kenwood TS-890), nebo USB-sériový interface.
+     Port nesmí mít otevřený logger. Icom (IC-7300, IC-7610) má jen jeden
+     COM, ten drží logger kvůli CATu: tam nechte PTT na loggeru.
+   - **EasyFSK / TinyFSK box (PTT + PA)**: krabička jen klíčuje PTT a PA
+     sekvencer. Port je v Settings (EasyFSK port), časy PTT / PA v okně
+     EasyFSK. Tóny začnou až po PA lead + PTT lead krabičky. FSK výstup
+     krabičky nemusí být zapojený.
+5. **Level** a **Tune**: Tune vysílá čistý mark (nejdéle 15 s). Úroveň
+   nastavte tak, aby rádio neukazovalo ALC, výkon řiďte výkonem rádia.
+   Ve Windows na tomto výstupu vypněte zvukové efekty (vylepšení) a nechte
+   hlasitost výstupu pevnou.
+6. Mark před textem a po něm nastavíte v Settings (AFSK lead / tail ms).
+7. PTT se pustí až po dohrání zvuku z bufferu (obvykle 50–100 ms), takže se
+   poslední znak neusekne. Stop nebo abort z loggeru pustí PTT hned.
+
 ## 7. Řešení problémů
 
 | Problém | Co zkusit |
@@ -414,6 +443,9 @@ a vysílání přes TCI.
 | DXLog okno je prázdné | stejný port v IonoTTY a v `ExtDecoder.ini`, firewall, Send text zapnuto |
 | DXLog nepoužívá IonoTTY | přejmenovat na `mmtty.exe` |
 | EasyFSK nevysílá | správný COM port, port nemá otevřený logger; krabička po zapnutí pošle `cmd:` |
+| AFSK: rádio nevysílá | Sound card…: řádek stavu dole v hlavním okně ukáže „cannot open“ u výstupu nebo PTT portu; COM port nesmí držet logger |
+| AFSK: protistanice čte nesmysl | rádio v USB: zapněte Rev, nebo přepněte rádio do LSB |
+| AFSK: široký signál, ALC | snižte Level (Tune), vypněte zvukové efekty Windows, kompresor v rádiu vypnout |
 
 ## 8. Příklad komunikace s okny DXLogu
 

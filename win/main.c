@@ -6,7 +6,8 @@
  * → TXM_CHAR to the host. Parameters come from the host's RXM_* messages or
  * from the window; the spectrum goes to the shared memory's arrayFFT.
  * Transmit (0.5): RXM_PTT/RXM_CHAR drive an EasyFSK/TinyFSK box on a COM
- * port (FSK) or AFSK over TCI.
+ * port (FSK), AFSK over TCI, or AFSK to a sound card (PTT by COM RTS/DTR,
+ * the EasyFSK box, or none: VOX / the logger).
  *
  * GPL-3.0-or-later.
  */
@@ -133,7 +134,16 @@ typedef struct {
   int     fsk_pol;               /* 0 mark = HIGH ("~0"), 1 mark = LOW ("~1") */
   int     fsk_ms[4];             /* PTT lead, PTT tail, PA lead, PA tail (ms) */
   int     deep_lex;              /* C reads calls with the callsign list (1.0.0) */
+  /* AFSK from a sound card (tx_out 3) */
+  wchar_t out_device[256];       /* playback device name, "" = default     */
+  int     out_chan;              /* 0 L+R, 1 left only, 2 right only       */
+  int     out_level_db;          /* -40..0 dBFS, the tones' peak           */
+  int     afsk_ptt;              /* PTT_*                                  */
+  int     ptt_com;               /* COM port for RTS / DTR PTT             */
 } Settings;
+
+/* how AFSK from the sound card keys the radio */
+enum { PTT_NONE = 0, PTT_RTS, PTT_DTR, PTT_RTSDTR, PTT_EASYFSK, PTT_N };
 
 static Settings S = {
   L"", 0, 2125, 2295, 45.45, 1, 0, 1, 0, 300, 5, 2125, 170,
@@ -143,6 +153,12 @@ static Settings S = {
 };
 
 static wchar_t g_ini[MAX_PATH];
+
+/* we make the AFSK ourselves: over TCI (1) or to a sound card (3) */
+static int afsk_tx(void) { return S.tx_out == 1 || S.tx_out == 3; }
+/* the EasyFSK box is in use: for FSK (2), or only for PTT and the PA
+ * sequencer while the AFSK comes from the sound card (3) */
+static int fsk_box_used(void) { return S.tx_out == 2 || (S.tx_out == 3 && S.afsk_ptt == PTT_EASYFSK); }
 
 static void ini_path(void) {
   /* ionotty.ini beside the EXE, whatever the EXE is called (it may be
@@ -261,7 +277,18 @@ static void settings_load(void) {
   for (int i = 0; i < 3; i++) if (S.fsize[i] < 7 || S.fsize[i] > 36) S.fsize[i] = 11;
   S.rx_in = ini_get_i(L"rx_input", S.rx_in) ? 1 : 0;
   S.tx_out = ini_get_i(L"tx_output", S.tx_out);
-  if (S.tx_out < 0 || S.tx_out > 2) S.tx_out = 0;
+  if (S.tx_out < 0 || S.tx_out > 3) S.tx_out = 0;
+  GetPrivateProfileStringW(g_sec, L"out_device", L"", S.out_device, 256, g_ini);
+  S.out_chan = ini_get_i(L"out_channel", 0);
+  if (S.out_chan < 0 || S.out_chan > 2) S.out_chan = 0;
+  {
+    const int lv = ini_get_opt(L"out_level_db_neg", 0, 40);   /* stored as a positive number */
+    S.out_level_db = lv < 0 ? -6 : -lv;
+  }
+  S.afsk_ptt = ini_get_i(L"afsk_ptt", PTT_NONE);
+  if (S.afsk_ptt < 0 || S.afsk_ptt >= PTT_N) S.afsk_ptt = PTT_NONE;
+  S.ptt_com = ini_get_i(L"ptt_com", 1);
+  if (S.ptt_com < 1 || S.ptt_com > 32) S.ptt_com = 1;
   S.fsk_com = ini_get_i(L"fsk_com", S.fsk_com);
   S.fsk_baud = ini_get_i(L"fsk_baud", S.fsk_baud);
   S.fsk_pol = ini_get_opt(L"fsk_polarity", 0, 1);
@@ -356,6 +383,11 @@ static void settings_save(void) {
   ini_set_i(L"font_c", S.fsize[2]);
   ini_set_i(L"rx_input", S.rx_in);
   ini_set_i(L"tx_output", S.tx_out);
+  WritePrivateProfileStringW(g_sec, L"out_device", S.out_device, g_ini);
+  ini_set_i(L"out_channel", S.out_chan);
+  ini_set_i(L"out_level_db_neg", -S.out_level_db);
+  ini_set_i(L"afsk_ptt", S.afsk_ptt);
+  ini_set_i(L"ptt_com", S.ptt_com);
   ini_set_i(L"fsk_com", S.fsk_com);
   ini_set_i(L"fsk_baud", S.fsk_baud);
   ini_set_opt(L"fsk_polarity", S.fsk_pol);
@@ -1160,7 +1192,7 @@ static HMENU g_menu;
 
 static HWND h_device, h_source, h_mark, h_shift, h_baud, h_afc, h_rev, h_uos, h_sq,
             h_rx[NPANE], h_lab[NPANE], h_status, h_ham, h_clear, h_scp, h_scp2app, h_scpdl, h_toapp,
-            h_rxin, h_txout, h_com, h_efsk, h_tciaddr, h_txtext, h_txsend, h_txstop, h_txstat, h_wf,
+            h_rxin, h_txout, h_com, h_efsk, h_afsk, h_tciaddr, h_txtext, h_txsend, h_txstop, h_txstat, h_wf,
             h_lead, h_tail, h_clr[NPANE], h_fm[NPANE], h_fp[NPANE], h_paneham, h_ctlham, h_pause[NPANE], h_ctlnote,
             h_tcilog, h_tcilogbtn, h_tcilogcopy, h_tcilogclr, h_tcirecon,
             h_dxl, h_dxlhost, h_dxlport, h_dxp[3], h_dxpp[3], h_top, h_dark, h_theme;
@@ -1611,7 +1643,8 @@ static void dk_panes(void) {
   }
 }
 
-static HWND g_about_w, g_db_w, g_ef_w, g_div_w;
+static HWND g_about_w, g_db_w, g_ef_w, g_div_w, g_af_w;
+static void af_win_refresh(void);
 /* dark mode on or off, in every window there is */
 static void dk_apply(void) {
   dk_load();
@@ -1622,6 +1655,7 @@ static void dk_apply(void) {
   dk_window(g_about_w);
   dk_window(g_db_w);
   dk_window(g_ef_w);
+  dk_window(g_af_w);
   dk_window(g_div_w);
   dk_panes();
   DrawMenuBar(g_hwnd);
@@ -1729,7 +1763,7 @@ static void ui_sync(void) {
   SendMessageW(h_rxin, CB_SETCURSEL, S.rx_in, 0);
   SendMessageW(h_txout, CB_SETCURSEL, S.tx_out, 0);
   SendMessageW(h_com, CB_SETCURSEL, S.fsk_com >= 1 && S.fsk_com <= 32 ? S.fsk_com - 1 : 0, 0);
-  EnableWindow(h_com, S.tx_out == 2);
+  EnableWindow(h_com, fsk_box_used());
   EnableWindow(h_tciaddr, S.tx_out == 1 || S.rx_in == 1);
   SendMessageW(h_dxl, BM_SETCHECK, S.dxl_on ? BST_CHECKED : BST_UNCHECKED, 0);
   SendMessageW(h_top, BM_SETCHECK, S.topmost ? BST_CHECKED : BST_UNCHECKED, 0);
@@ -1777,6 +1811,7 @@ static void ui_sync(void) {
     for (int i = 0; i < NSPANS; i++) if (g_spans[i] == S.span) k = i;
     CheckMenuRadioItem(g_menu, ID_M_SPAN0, ID_M_SPAN0 + NSPANS - 1, ID_M_SPAN0 + k, MF_BYCOMMAND);
   }
+  af_win_refresh();
   g_ui_busy = 0;
   InvalidateRect(g_hwnd, &g_spec_rc, FALSE);
 }
@@ -2921,6 +2956,8 @@ static void about_show(void) {
 
 #define ID_EFSK      1113         /* Settings: the EasyFSK window              */
 #define ID_M_EFSK    1114         /* Settings → EasyFSK…                       */
+#define ID_AFSKWIN   1115         /* Settings: the sound card AFSK window      */
+#define ID_M_AFSK    1116         /* Settings → Sound card AFSK…               */
 
 /* ---- Callsign databases window (0.10.0) ------------------------------------ */
 #define ID_DB_CHK0   1000         /* + 0 SCP, 1 cty, 2 LoTW, 3 history */
@@ -3583,6 +3620,7 @@ static void menu_create(void) {
   AppendMenuW(v, MF_STRING, ID_M_THEME, L"&Gold theme");
   AppendMenuW(st, MF_STRING, ID_M_SETTINGS, L"&Audio, TCI, TX…");
   AppendMenuW(st, MF_STRING, ID_M_EFSK, L"&EasyFSK box…");
+  AppendMenuW(st, MF_STRING, ID_M_AFSK, L"Sound card &AFSK…");
   AppendMenuW(st, MF_STRING, ID_M_DB, L"&Callsign databases…");
 #ifdef IONOTTY_DIV
   AppendMenuW(st, MF_STRING, ID_M_DIV, L"&Stereo RX (two antennas)…");
@@ -3725,6 +3763,8 @@ static void ui_create(void) {
   SendMessageW(h_txout, CB_ADDSTRING, 0, (LPARAM)L"Off (receive only)");
   SendMessageW(h_txout, CB_ADDSTRING, 0, (LPARAM)L"TCI (AFSK)");
   SendMessageW(h_txout, CB_ADDSTRING, 0, (LPARAM)L"EasyFSK / TinyFSK");
+  SendMessageW(h_txout, CB_ADDSTRING, 0, (LPARAM)L"Sound card (AFSK)");
+  h_afsk = mk(L"BUTTON", L"Sound card\x2026", BS_PUSHBUTTON | WS_TABSTOP, ID_AFSKWIN);
   set_label(140, L"EasyFSK port:");
   h_com = mk(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, ID_COM);
   for (int i = 1; i <= 32; i++) {
@@ -3757,6 +3797,7 @@ static void ui_create(void) {
     MoveWindow(h_source, cx, 40, 100, 200, TRUE);
     MoveWindow(h_rxin, cx, 72, 160, 200, TRUE);
     MoveWindow(h_txout, cx, 104, 160, 200, TRUE);
+    MoveWindow(h_afsk, cx + 170, 103, 110, 24, TRUE);
     MoveWindow(h_com, cx, 136, 100, 300, TRUE);
     MoveWindow(h_efsk, cx + 110, 135, 90, 24, TRUE);
     MoveWindow(h_tciaddr, cx, 168, 180, 22, TRUE);
@@ -3930,11 +3971,13 @@ static void pick_call(int k) {
   dxl_cmd(g_dxl, "CALL", c);
   dxl_cmd(g_dxp[k], "CALL", c);
 }
-static CRITICAL_SECTION g_txlock;   /* g_rtx, g_afsk, g_tx_end (TCI thread) */
+static CRITICAL_SECTION g_txlock;   /* g_rtx, g_afsk, g_tx_end (TCI / audio thread) */
 static RttyTx *g_rtx;
 static Afsk  *g_afsk;
 static int    g_afsk_rate, g_afsk_started, g_tx_end, g_tx_done_posted;
-static volatile LONG g_tci_tx;      /* TCI thread may render               */
+static int    g_afsk_hold_ms;       /* silence before the AFSK (EasyFSK box: PA + PTT lead) */
+static int    g_afsk_hold;          /* the same in samples, counting down  */
+static volatile LONG g_tci_tx;      /* the TCI / audio thread may render   */
 /* TX timing log (TCI): where the time of a transmission goes */
 static DWORD  g_txt_ptt, g_txt_first, g_txt_char1, g_txt_charN;
 static unsigned g_txt_chrono, g_txt_frames, g_txt_chars, g_txt_len, g_txt_rate;
@@ -3948,16 +3991,226 @@ static wchar_t g_txmsg[160];
  * (Counting until the stop bit had gone out, refreshed on the 100 ms
  * tick, made DXLog's text ~2x slower than MMTTY's over TCI.) */
 static void tx_bufcount(void) {
-  if (!g_pmap || S.tx_out != 1) return;
+  if (!g_pmap || !afsk_tx()) return;
   const int q = g_rtx ? rtx_count(g_rtx) : 0;
   InterlockedExchange(&g_pmap->txBuffCount, q > 1 ? q - 1 : 0);
 }
 
 static const COLORREF TX_COLOR = RGB(150, 60, 0);
 
+/* ---- AFSK to a sound card (tx_out 3) -----------------------------------------
+ * The playback device stays open while this output is chosen and plays
+ * silence in RX: no click and no opening delay at each TX. PTT: RTS and/or
+ * DTR of a COM port, the EasyFSK box ('[' … ']', its PTT / PA sequencer),
+ * or none (VOX, or the logger keys the radio over CAT). PTT drops only
+ * once the device has played out what it holds. */
+#define WM_TXDRAIN   (WM_APP + 6)      /* audio thread: the AFSK tail has been rendered */
+#define ID_T_DRAIN   1290              /* timers: the device has played out the tail */
+#define ID_T_BOXEND  1291              /* the box did not answer ']' */
+#define ID_T_TUNE    1292              /* Tune: the longest it keys      */
+#define ID_T_TUNEOFF 1293              /* Tune: played out, PTT off      */
+#define TUNE_MAX_MS  15000
+
+static ma_context g_nctx;            /* the null backend (IONOTTY_AUDIO_NULL: tests) */
+static int        g_nctx_ok;
+static ma_device  g_odev;
+static int        g_odev_ok;
+static HANDLE     g_ptt_h = INVALID_HANDLE_VALUE;
+static int        g_ptt_on;
+static volatile LONG g_tune;         /* Tune: a steady mark          */
+static double     g_tune_ph, g_tune_env;
+static FILE      *g_txraw;           /* IONOTTY_TXRAW: what goes out (mono, level applied) as raw float32 */
+
+static double out_gain(void) { return pow(10.0, S.out_level_db / 20.0); }
+
+/* AFSK for TCI or the sound card (their threads): n mono samples. done_msg
+ * is posted to the main window once the tail has gone out. */
+static void afsk_fill(float *mono, int n, int rate, double amp, UINT done_msg, WPARAM done_w) {
+  char echo[64];
+  int ne = 0;
+  memset(mono, 0, sizeof(float) * (size_t)n);
+  EnterCriticalSection(&g_txlock);
+  if (g_tci_tx) {
+    if (!g_afsk || g_afsk_rate != rate) {
+      if (g_afsk) afsk_free(g_afsk);
+      const int rv = S.rev;
+      AfskParams ap = { rate, rv ? S.space : S.mark, rv ? S.mark : S.space, S.baud, 1.5,
+                        S.tx_lead_ms / 1000.0, S.tx_tail_ms / 1000.0, amp };
+      g_afsk = afsk_new(&ap);
+      g_afsk_rate = rate;
+      g_afsk_started = 0;
+    }
+    if (!g_afsk_started) {
+      afsk_start(g_afsk); g_afsk_started = 1;
+      g_afsk_hold = (int)((double)g_afsk_hold_ms * rate / 1000.0);
+      g_txt_first = GetTickCount(); g_txt_chrono = g_txt_frames = 0; g_txt_len = (unsigned)n; g_txt_rate = (unsigned)rate;
+      tci_log("TX: 1. TX chrono %u ms po PTT (%d Hz, %d vzorku/kanal)", (unsigned)(g_txt_first - g_txt_ptt), rate, n);
+    }
+    int k = 0;
+    if (g_afsk_hold > 0) { k = g_afsk_hold < n ? g_afsk_hold : n; g_afsk_hold -= k; }
+    const int on = afsk_render(g_afsk, g_rtx, g_tx_end, mono + k, n - k, echo, &ne, (int)sizeof echo);
+    g_txt_chrono++; g_txt_frames += (unsigned)n;
+    tx_bufcount();
+    if (ne) { if (!g_txt_char1) g_txt_char1 = GetTickCount(); g_txt_charN = GetTickCount(); g_txt_chars += (unsigned)ne; }
+    /* the echoes before "the tail has gone out": with both in one block
+     * the last character came after tx_finish and was never shown */
+    for (int i = 0; i < ne; i++) PostMessageW(g_hwnd, WM_TXUP, 2, (unsigned char)echo[i]);
+    if (!on && !g_tx_done_posted) {
+      g_tx_done_posted = 1; g_tci_tx = 0;
+      const DWORD now = GetTickCount();
+      const double wall = (now - g_txt_first) / 1000.0, aud = rate > 0 ? (double)g_txt_frames / rate : 0;
+      tci_log("TX: konec AFSK %.2f s po PTT; %u chrono za %.2f s = %.2f s zvuku (pomer %.2f), %u znaku textu "
+              "(1. za %.2f s, posledni za %.2f s po PTT)",
+              (now - g_txt_ptt) / 1000.0, g_txt_chrono, wall, aud, aud > 0 ? wall / aud : 0, g_txt_chars,
+              g_txt_char1 ? (g_txt_char1 - g_txt_ptt) / 1000.0 : -1.0, g_txt_charN ? (g_txt_charN - g_txt_ptt) / 1000.0 : -1.0);
+      PostMessageW(g_hwnd, done_msg, done_w, 0);
+    }
+  }
+  LeaveCriticalSection(&g_txlock);
+}
+
+/* the playback device wants n frames (audio thread) */
+static void out_cb(ma_device *dev, void *outp, const void *inp, ma_uint32 n) {
+  (void)inp;
+  static float mono[4096];
+  float *o = outp;
+  const int rate = (int)dev->sampleRate;
+  const float g = (float)out_gain();
+  const int ch = (int)dev->playback.channels;
+  while (n > 0) {
+    const int m = n > 4096 ? 4096 : (int)n;
+    if (g_tci_tx) afsk_fill(mono, m, rate, 1.0, WM_TXDRAIN, 0);
+    else if (g_tune || g_tune_env > 0) {        /* Tune: the mark, 5 ms ramps */
+      const double f = S.rev ? S.space : S.mark, ke = 1.0 / (0.005 * rate);
+      for (int i = 0; i < m; i++) {
+        if (g_tune) { g_tune_env += ke; if (g_tune_env > 1) g_tune_env = 1; }
+        else { g_tune_env -= ke; if (g_tune_env < 0) g_tune_env = 0; }
+        g_tune_ph += 2.0 * M_PI * f / rate;
+        if (g_tune_ph > 2.0 * M_PI) g_tune_ph -= 2.0 * M_PI;
+        mono[i] = (float)(g_tune_env * sin(g_tune_ph));
+      }
+    } else memset(mono, 0, sizeof(float) * (size_t)m);
+    for (int i = 0; i < m; i++) {
+      const float v = mono[i] *= g;
+      if (ch >= 2) {
+        o[0] = S.out_chan == 2 ? 0.0f : v;
+        o[1] = S.out_chan == 1 ? 0.0f : v;
+        for (int c = 2; c < ch; c++) o[c] = 0.0f;
+      } else o[0] = v;
+      o += ch;
+    }
+    if (g_txraw) fwrite(mono, sizeof(float), (size_t)m, g_txraw);
+    n -= (ma_uint32)m;
+  }
+}
+
+/* what the device still holds when the tail has been rendered, plus the
+ * Windows mixer and a USB codec */
+static int out_drain_ms(void) {
+  if (!g_odev_ok) return 0;
+  const double r = g_odev.playback.internalSampleRate ? g_odev.playback.internalSampleRate : 48000.0;
+  const double p = g_odev.playback.internalPeriods ? g_odev.playback.internalPeriods : 3;
+  return (int)(1000.0 * g_odev.playback.internalPeriodSizeInFrames * p / r) + 60;
+}
+
+static void out_close(void) {
+  if (g_odev_ok) { ma_device_uninit(&g_odev); g_odev_ok = 0; }
+  if (g_txraw) { fclose(g_txraw); g_txraw = NULL; }
+}
+
+static void out_open(void) {
+  out_close();
+  if (S.tx_out != 3) return;
+  ma_context *ctx = g_ctx_ok ? &g_ctx : NULL;
+  if (GetEnvironmentVariableW(L"IONOTTY_AUDIO_NULL", NULL, 0)) {   /* tests: no sound card needed */
+    if (!g_nctx_ok) {
+      ma_backend b[1] = { ma_backend_null };
+      if (ma_context_init(b, 1, NULL, &g_nctx) == MA_SUCCESS) g_nctx_ok = 1;
+    }
+    ctx = g_nctx_ok ? &g_nctx : NULL;
+  }
+  if (!ctx) { tci_log("AFSK: zadny zvukovy backend"); return; }
+  ma_device_config cfg = ma_device_config_init(ma_device_type_playback);
+  cfg.playback.format = ma_format_f32;
+  cfg.playback.channels = 2;
+  cfg.sampleRate = 48000;
+  cfg.periodSizeInMilliseconds = 10;
+  cfg.performanceProfile = ma_performance_profile_low_latency;
+  cfg.dataCallback = out_cb;
+  ma_device_info *infos = NULL;
+  ma_uint32 count = 0;
+  if (S.out_device[0] && ma_context_get_devices(ctx, &infos, &count, NULL, NULL) == MA_SUCCESS) {
+    for (ma_uint32 i = 0; i < count; i++) {
+      wchar_t w[256];
+      utf8_to_w(infos[i].name, w, 256);
+      if (!wcscmp(w, S.out_device)) { cfg.playback.pDeviceID = &infos[i].id; break; }
+    }
+  }
+  if (ma_device_init(ctx, &cfg, &g_odev) != MA_SUCCESS) { tci_log("AFSK: vystup nejde otevrit"); return; }
+  if (ma_device_start(&g_odev) != MA_SUCCESS) { ma_device_uninit(&g_odev); tci_log("AFSK: vystup nejde spustit"); return; }
+  g_odev_ok = 1;
+  {
+    wchar_t raw[MAX_PATH];
+    if (GetEnvironmentVariableW(L"IONOTTY_TXRAW", raw, MAX_PATH)) g_txraw = _wfopen(raw, L"wb");
+  }
+  tci_log("AFSK: vystup %d Hz, perioda %u x %u vzorku, doznivani %d ms", (int)g_odev.playback.internalSampleRate,
+          (unsigned)g_odev.playback.internalPeriods, (unsigned)g_odev.playback.internalPeriodSizeInFrames, out_drain_ms());
+}
+
+static int ptt_com_used(void) { return S.tx_out == 3 && S.afsk_ptt >= PTT_RTS && S.afsk_ptt <= PTT_RTSDTR; }
+
+static void ptt_close(void) {
+  if (g_ptt_h != INVALID_HANDLE_VALUE) {
+    EscapeCommFunction(g_ptt_h, CLRRTS);
+    EscapeCommFunction(g_ptt_h, CLRDTR);
+    CloseHandle(g_ptt_h);
+    g_ptt_h = INVALID_HANDLE_VALUE;
+  }
+  g_ptt_on = 0;
+}
+
+static void ptt_open(void) {
+  ptt_close();
+  if (!ptt_com_used()) return;
+  wchar_t n[32];
+  swprintf(n, 32, L"\\\\.\\COM%d", S.ptt_com);
+  g_ptt_h = CreateFileW(n, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
+  if (g_ptt_h == INVALID_HANDLE_VALUE) { tci_log("AFSK: PTT port COM%d nejde otevrit", S.ptt_com); return; }
+  DCB d = { 0 };
+  d.DCBlength = sizeof d;
+  if (GetCommState(g_ptt_h, &d)) {   /* the lines stay ours: no handshake */
+    d.fRtsControl = RTS_CONTROL_DISABLE;
+    d.fDtrControl = DTR_CONTROL_DISABLE;
+    d.fOutxCtsFlow = d.fOutxDsrFlow = FALSE;
+    SetCommState(g_ptt_h, &d);
+  }
+  EscapeCommFunction(g_ptt_h, CLRRTS);
+  EscapeCommFunction(g_ptt_h, CLRDTR);
+}
+
+/* PTT for the sound card (main thread). The box: '[' here; it drops PTT
+ * on ']' (after the text) or '\' (abort), sent by the callers. */
+static void ptt_set(int on) {
+  if (S.tx_out != 3) return;
+  if (ptt_com_used() && g_ptt_h != INVALID_HANDLE_VALUE) {
+    if (S.afsk_ptt == PTT_RTS || S.afsk_ptt == PTT_RTSDTR) EscapeCommFunction(g_ptt_h, on ? SETRTS : CLRRTS);
+    if (S.afsk_ptt == PTT_DTR || S.afsk_ptt == PTT_RTSDTR) EscapeCommFunction(g_ptt_h, on ? SETDTR : CLRDTR);
+  } else if (S.afsk_ptt == PTT_EASYFSK && on && g_fsk) fsk_write(g_fsk, "[", 1);
+  if (on != g_ptt_on) tci_log("AFSK: PTT %s", on ? "ON" : "off");
+  g_ptt_on = on;
+}
+
+/* the box's PA lead + PTT lead, as it last reported them */
+static int box_lead_ms(void) {
+  if (S.afsk_ptt != PTT_EASYFSK || !g_fsk) return 0;
+  FskCfg c;
+  fsk_cfg(g_fsk, &c);
+  return (c.pa_lead > 0 ? c.pa_lead : 0) + (c.ptt_lead > 0 ? c.ptt_lead : 0);
+}
+
 static void tx_status(void) {
   wchar_t b[200];
-  const wchar_t *st = g_txs == TXS_ON ? L"TX" : g_txs == TXS_DRAIN ? L"TX (ending)" : L"RX";
+  const wchar_t *st = g_tune ? L"TUNE" : g_txs == TXS_ON ? L"TX" : g_txs == TXS_DRAIN ? L"TX (ending)" : L"RX";
   if (S.tx_out == 2) {
     if (!g_fsk) swprintf(b, 200, L"%ls · EasyFSK COM%d: cannot open", st, S.fsk_com);
     else {
@@ -3966,6 +4219,16 @@ static void tx_status(void) {
       swprintf(b, 200, L"%ls · EasyFSK COM%d %ls %ls", st, S.fsk_com,
                fsk_ready(g_fsk) ? L"ready" : L"(waiting for the box)", bn);
     }
+  } else if (S.tx_out == 3) {
+    static const wchar_t *const LN[] = { L"", L"RTS", L"DTR", L"RTS+DTR" };
+    wchar_t pt[80];
+    if (ptt_com_used())
+      swprintf(pt, 80, L"PTT COM%d %ls%ls", S.ptt_com, LN[S.afsk_ptt], g_ptt_h == INVALID_HANDLE_VALUE ? L": cannot open" : L"");
+    else if (S.afsk_ptt == PTT_EASYFSK)
+      swprintf(pt, 80, L"PTT EasyFSK COM%d %ls", S.fsk_com, !g_fsk ? L": cannot open" : fsk_ready(g_fsk) ? L"ready" : L"(waiting for the box)");
+    else swprintf(pt, 80, L"PTT: VOX / logger");
+    swprintf(b, 200, L"%ls · AFSK %ls · %ls", st, !g_odev_ok ? L"output: cannot open" :
+             S.out_device[0] ? S.out_device : L"default output", pt);
   } else if (S.tx_out == 1 || S.rx_in == 1) {
     wchar_t sv[64];
     MultiByteToWideChar(CP_UTF8, 0, tci_server(g_tci), -1, sv, 64);
@@ -4008,46 +4271,11 @@ static void tci_audio(void *user, const float *lr, int n, int rate) {
 static void tci_txfill(void *user, float *lr, int n, int rate) {
   (void)user;
   static float mono[1 << 16];
-  char echo[64];
-  int ne = 0;
   memset(lr, 0, sizeof(float) * 2 * (size_t)n);
   if (n > (int)(sizeof mono / sizeof mono[0])) n = sizeof mono / sizeof mono[0];
-  EnterCriticalSection(&g_txlock);
-  if (g_tci_tx) {
-    if (!g_afsk || g_afsk_rate != rate) {
-      if (g_afsk) afsk_free(g_afsk);
-      const int rv = S.rev;
-      AfskParams ap = { rate, rv ? S.space : S.mark, rv ? S.mark : S.space, S.baud, 1.5,
-                        S.tx_lead_ms / 1000.0, S.tx_tail_ms / 1000.0, 0.5 };
-      g_afsk = afsk_new(&ap);
-      g_afsk_rate = rate;
-      g_afsk_started = 0;
-    }
-    if (!g_afsk_started) {
-      afsk_start(g_afsk); g_afsk_started = 1;
-      g_txt_first = GetTickCount(); g_txt_chrono = g_txt_frames = 0; g_txt_len = (unsigned)n; g_txt_rate = (unsigned)rate;
-      tci_log("TX: 1. TX chrono %u ms po PTT (%d Hz, %d vzorku/kanal)", (unsigned)(g_txt_first - g_txt_ptt), rate, n);
-    }
-    const int on = afsk_render(g_afsk, g_rtx, g_tx_end, mono, n, echo, &ne, (int)sizeof echo);
-    for (int i = 0; i < n; i++) lr[2 * i] = lr[2 * i + 1] = mono[i];
-    g_txt_chrono++; g_txt_frames += (unsigned)n;
-    tx_bufcount();
-    if (ne) { if (!g_txt_char1) g_txt_char1 = GetTickCount(); g_txt_charN = GetTickCount(); g_txt_chars += (unsigned)ne; }
-    /* the echoes before "the tail has gone out": with both in one block
-     * the last character came after tx_finish and was never shown */
-    for (int i = 0; i < ne; i++) PostMessageW(g_hwnd, WM_TXUP, 2, (unsigned char)echo[i]);
-    if (!on && !g_tx_done_posted) {
-      g_tx_done_posted = 1; g_tci_tx = 0;
-      const DWORD now = GetTickCount();
-      const double wall = (now - g_txt_first) / 1000.0, aud = rate > 0 ? (double)g_txt_frames / rate : 0;
-      tci_log("TX: konec AFSK %.2f s po PTT; %u chrono za %.2f s = %.2f s zvuku (pomer %.2f), %u znaku textu "
-              "(1. za %.2f s, posledni za %.2f s po PTT)",
-              (now - g_txt_ptt) / 1000.0, g_txt_chrono, wall, aud, aud > 0 ? wall / aud : 0, g_txt_chars,
-              g_txt_char1 ? (g_txt_char1 - g_txt_ptt) / 1000.0 : -1.0, g_txt_charN ? (g_txt_charN - g_txt_ptt) / 1000.0 : -1.0);
-      PostMessageW(g_hwnd, WM_TXUP, 1, 0);
-    }
-  }
-  LeaveCriticalSection(&g_txlock);
+  if (!g_tci_tx || S.tx_out != 1) return;
+  afsk_fill(mono, n, rate, 0.5, WM_TXUP, 1);
+  for (int i = 0; i < n; i++) lr[2 * i] = lr[2 * i + 1] = mono[i];
 }
 
 static void ef_win_refresh(void);
@@ -4056,6 +4284,8 @@ static void fsk_sync_reset(void);
 static void backends_close(void) {
   if (g_fsk) { fsk_close(g_fsk); g_fsk = NULL; }
   if (g_tci) { tci_stop(g_tci); g_tci = NULL; }
+  out_close();
+  ptt_close();
   g_tci_vfo = 0;
   if (g_tci_lsb) { g_tci_lsb = 0; spec_dir_changed(); }
 }
@@ -4063,16 +4293,19 @@ static void backends_close(void) {
 /* (Re)open what the settings ask for. */
 static void backends_open(void) {
   backends_close();
-  if (S.tx_out == 2) g_fsk = fsk_open(S.fsk_com, g_hwnd, WM_FSK);
+  if (fsk_box_used()) g_fsk = fsk_open(S.fsk_com, g_hwnd, WM_FSK);
   fsk_sync_reset();
   if (S.tx_out == 1 || S.rx_in == 1) {
     char host[256];
     WideCharToMultiByte(CP_UTF8, 0, S.tci_host, -1, host, sizeof host, NULL, NULL);
     g_tci = tci_start(host, S.tci_port, S.rx_in == 1, g_hwnd, WM_TCI, tci_audio, tci_txfill, NULL);
   } else tci_log("TCI se nepouziva: v Settings nastav 'Receive from' nebo 'Transmit via' na TCI");
+  out_open();
+  ptt_open();
   g_txmsg[0] = 0;
   tx_status();
   ef_win_refresh();
+  af_win_refresh();
 }
 
 /* What goes out on the air, in every pane (A, B and C) and to
@@ -4104,15 +4337,21 @@ static void tx_c_later(void) {
   if (!g_txc_due) g_txc_due = 1;
 }
 
+static void tune_stop(int now);
+static void tune_cancel(void);
+
 static void tx_finish(void) {
   EnterCriticalSection(&g_txlock);
   g_tci_tx = 0;
   if (g_rtx) rtx_clear(g_rtx);
   LeaveCriticalSection(&g_txlock);
+  KillTimer(g_hwnd, ID_T_DRAIN);
+  KillTimer(g_hwnd, ID_T_BOXEND);
+  if (S.tx_out == 3 && g_ptt_on && !g_tune) ptt_set(0);
   const int was = g_txs != TXS_RX;
   g_txs = TXS_RX;
   g_tx_pending = 0;
-  set_tx(0);
+  if (!g_tune) set_tx(0);
   if (was) {
     post_app(TXM_PTTEVENT, 0);
     tx_show('\r');
@@ -4122,10 +4361,40 @@ static void tx_finish(void) {
   tx_status();
 }
 
+/* the AFSK from the start: lead, then the queued text (g_txlock held) */
+static void afsk_begin_locked(int hold_ms) {
+  if (!g_rtx) g_rtx = rtx_new(TX_USOS_MMTTY);
+  rtx_begin(g_rtx);
+  g_tx_end = 0;
+  g_tx_done_posted = 0;
+  g_afsk_started = 0;
+  g_afsk_hold_ms = hold_ms;
+  g_txt_ptt = GetTickCount(); g_txt_char1 = g_txt_charN = 0; g_txt_chars = 0;
+  if (g_afsk) { afsk_free(g_afsk); g_afsk = NULL; }  /* tones and speed as now */
+  g_tci_tx = 1;
+}
+
 static void tx_begin(void) {
   if (g_txs == TXS_ON) return;
-  if (g_txs == TXS_DRAIN) { g_txs = TXS_ON; EnterCriticalSection(&g_txlock); g_tx_end = 0; LeaveCriticalSection(&g_txlock);
-                            if (S.tx_out == 2) fsk_write(g_fsk, "[", 1); return; }
+  if (g_tune) tune_stop(1);           /* the text takes over Tune's PTT */
+  if (g_txs == TXS_DRAIN) {
+    g_txs = TXS_ON;
+    EnterCriticalSection(&g_txlock);
+    g_tx_end = 0;
+    /* sound card: the tail may be out already (playing out, or the box
+     * ending): start again, PTT stays */
+    const int restart = S.tx_out == 3 && !g_tci_tx;
+    if (restart) afsk_begin_locked(0);
+    LeaveCriticalSection(&g_txlock);
+    if (restart) {
+      KillTimer(g_hwnd, ID_T_DRAIN);
+      KillTimer(g_hwnd, ID_T_BOXEND);
+      if (S.afsk_ptt == PTT_EASYFSK) ptt_set(1);   /* '[' again, in case ']' went */
+    }
+    if (S.tx_out == 2) fsk_write(g_fsk, "[", 1);
+    tx_status();
+    return;
+  }
   g_txs = TXS_ON;
   g_tx_pending = 0;
   set_tx(1);
@@ -4135,16 +4404,15 @@ static void tx_begin(void) {
     fsk_write(g_fsk, "[", 1);
   } else if (S.tx_out == 1) {
     EnterCriticalSection(&g_txlock);
-    if (!g_rtx) g_rtx = rtx_new(TX_USOS_MMTTY);
-    rtx_begin(g_rtx);
-    g_tx_end = 0;
-    g_tx_done_posted = 0;
-    g_afsk_started = 0;
-    g_txt_ptt = GetTickCount(); g_txt_char1 = g_txt_charN = 0; g_txt_chars = 0;
-    if (g_afsk) { afsk_free(g_afsk); g_afsk = NULL; }  /* tones and speed as now */
-    g_tci_tx = 1;
+    afsk_begin_locked(0);
     LeaveCriticalSection(&g_txlock);
     tci_cmd(g_tci, "TRX:0,true,tci;");
+  } else if (S.tx_out == 3) {
+    const int was_on = g_ptt_on;
+    ptt_set(1);                       /* PTT first, then the tones */
+    EnterCriticalSection(&g_txlock);
+    afsk_begin_locked(was_on ? 0 : box_lead_ms());
+    LeaveCriticalSection(&g_txlock);
   }
   tx_status();
 }
@@ -4155,7 +4423,7 @@ static void tx_char(int c) {
   if (S.tx_out == 2) {
     char b = (char)c;
     if (fsk_write(g_fsk, &b, 1) == 1) g_tx_pending++;
-  } else if (S.tx_out == 1) {
+  } else if (afsk_tx()) {
     EnterCriticalSection(&g_txlock);
     if (!g_rtx) g_rtx = rtx_new(TX_USOS_MMTTY);
     if (rtx_put(g_rtx, c)) g_tx_pending++;
@@ -4174,31 +4442,87 @@ static void tx_end(void) {
     EnterCriticalSection(&g_txlock);
     g_tx_end = 1;
     LeaveCriticalSection(&g_txlock);
-    if (!tci_up(g_tci)) tx_finish();
+    if (S.tx_out == 1 ? !tci_up(g_tci) : !g_odev_ok) tx_finish();
   }
   tx_status();
 }
 
+/* sound card: the tail has been rendered (WM_TXDRAIN), then played out
+ * (ID_T_DRAIN): PTT off, or ']' to the box, which drops PTT after its
+ * PTT / PA tail and answers "cmd:" (WM_FSK → tx_finish) */
+static void tx_drained(void) {
+  if (g_txs == TXS_RX || g_tci_tx) return;
+  if (S.afsk_ptt == PTT_EASYFSK && g_fsk) {
+    fsk_write(g_fsk, "]", 1);
+    SetTimer(g_hwnd, ID_T_BOXEND, 3000, NULL);
+  } else tx_finish();
+}
+
 static void tx_abort(void) {
+  tune_cancel();                      /* Stop, or the logger's abort, ends Tune too */
   if (S.tx_out == 2 && g_fsk) fsk_write(g_fsk, "\\", 1);
-  if (S.tx_out == 1) {
+  if (afsk_tx()) {
     EnterCriticalSection(&g_txlock);
     if (g_rtx) rtx_clear(g_rtx);
     if (g_afsk) afsk_abort(g_afsk);
     LeaveCriticalSection(&g_txlock);
-    if (g_txs != TXS_RX) tci_cmd(g_tci, "TRX:0,false;");
+    if (S.tx_out == 1 && g_txs != TXS_RX) tci_cmd(g_tci, "TRX:0,false;");
+    if (S.tx_out == 3 && g_txs != TXS_RX && S.afsk_ptt == PTT_EASYFSK && g_fsk) fsk_write(g_fsk, "\\", 1);
   }
   tx_finish();
 }
 
 static void tx_clear(void) {          /* RXM_PTT 4 */
-  if (S.tx_out == 1) {
+  if (afsk_tx()) {
     EnterCriticalSection(&g_txlock);
     if (g_rtx) { g_tx_pending -= rtx_count(g_rtx); rtx_clear(g_rtx); }
     LeaveCriticalSection(&g_txlock);
     if (g_tx_pending < 0) g_tx_pending = 0;
   }
   /* EasyFSK can only drop its text together with PTT ('\'): left alone */
+}
+
+/* Tune (sound card): a steady mark at the TX level, PTT on, for setting the
+ * radio's ALC; ends by itself after TUNE_MAX_MS. */
+static void tune_start(void) {
+  if (S.tx_out != 3 || g_txs != TXS_RX || g_tune) return;
+  set_tx(1);
+  ptt_set(1);
+  KillTimer(g_hwnd, ID_T_TUNEOFF);
+  InterlockedExchange(&g_tune, 1);
+  SetTimer(g_hwnd, ID_T_TUNE, TUNE_MAX_MS, NULL);
+  tx_status();
+  af_win_refresh();
+}
+/* now = a transmission takes over (PTT stays); else fade, play out, PTT off */
+static void tune_stop(int now) {
+  if (!g_tune) return;
+  InterlockedExchange(&g_tune, 0);
+  KillTimer(g_hwnd, ID_T_TUNE);
+  if (!now) SetTimer(g_hwnd, ID_T_TUNEOFF, out_drain_ms() + 10, NULL);
+  tx_status();
+  af_win_refresh();
+}
+/* Tune off at once: PTT off now (the output or PTT is about to change) */
+static void tune_cancel(void) {
+  if (!g_tune) return;
+  InterlockedExchange(&g_tune, 0);
+  KillTimer(g_hwnd, ID_T_TUNE);
+  KillTimer(g_hwnd, ID_T_TUNEOFF);
+  if (g_txs != TXS_RX) return;
+  if (S.afsk_ptt == PTT_EASYFSK && g_fsk) fsk_write(g_fsk, "\\", 1);
+  ptt_set(0);
+  set_tx(0);
+  tx_status();
+  af_win_refresh();
+}
+static void tune_off(void) {          /* ID_T_TUNEOFF */
+  KillTimer(g_hwnd, ID_T_TUNEOFF);
+  if (g_tune || g_txs != TXS_RX) return;
+  if (S.afsk_ptt == PTT_EASYFSK && g_fsk) fsk_write(g_fsk, "\\", 1);
+  ptt_set(0);
+  set_tx(0);
+  tx_status();
 }
 
 static void tx_echo(int c) {
@@ -4229,7 +4553,7 @@ static int fsk_send_once(int item, int value, const char *cmd) {
   return 1;
 }
 static void fsk_sync(void) {
-  if (S.tx_out != 2 || !g_fsk || !fsk_ready(g_fsk) || g_txs != TXS_RX) return;
+  if (!fsk_box_used() || !g_fsk || !fsk_ready(g_fsk) || g_txs != TXS_RX || g_tune) return;
   FskCfg c;
   fsk_cfg(g_fsk, &c);
   if (g_fsk_waiting) {   /* the answer, or 2 s */
@@ -4280,7 +4604,7 @@ static void ef_win_refresh(void) {
   wchar_t a[200], b[200];
   FskCfg c;
   fsk_cfg(g_fsk, &c);
-  if (S.tx_out != 2) swprintf(a, 200, L"Not in use: Settings \x2192 Transmit via \x2192 EasyFSK / TinyFSK.");
+  if (!fsk_box_used()) swprintf(a, 200, L"Not in use: Settings \x2192 Transmit via \x2192 EasyFSK / TinyFSK (or Sound card with EasyFSK PTT).");
   else if (!g_fsk) swprintf(a, 200, L"COM%d: cannot open the port.", S.fsk_com);
   else if (!fsk_ready(g_fsk)) swprintf(a, 200, L"COM%d: waiting for the box\x2026", S.fsk_com);
   else {
@@ -4445,10 +4769,221 @@ static void ef_show(void) {
   SetFocus(ok);
 }
 
+/* ---- Sound card AFSK window: output, level, Tune, PTT ------------------------- */
+#define ID_AF_INFO   1200
+#define ID_AF_DEV    1201
+#define ID_AF_CHAN   1202
+#define ID_AF_LEVEL  1203
+#define ID_AF_LVTXT  1204
+#define ID_AF_TUNE   1205
+#define ID_AF_PTT    1206
+#define ID_AF_COM    1207
+#define ID_AF_NOTE   1208
+#define ID_AF_TONES  1209
+
+static void af_fill_devices(void) {
+  HWND c = GetDlgItem(g_af_w, ID_AF_DEV);
+  SendMessageW(c, CB_RESETCONTENT, 0, 0);
+  SendMessageW(c, CB_ADDSTRING, 0, (LPARAM)L"(default output)");
+  int sel = 0;
+  ma_device_info *infos = NULL;
+  ma_uint32 count = 0;
+  if (g_ctx_ok && ma_context_get_devices(&g_ctx, &infos, &count, NULL, NULL) == MA_SUCCESS) {
+    for (ma_uint32 i = 0; i < count; i++) {
+      wchar_t w[256];
+      utf8_to_w(infos[i].name, w, 256);
+      const int idx = (int)SendMessageW(c, CB_ADDSTRING, 0, (LPARAM)w);
+      if (!wcscmp(w, S.out_device)) sel = idx;
+    }
+  }
+  SendMessageW(c, CB_SETCURSEL, sel, 0);
+}
+
+static void af_win_refresh(void) {
+  if (!g_af_w) return;
+  wchar_t a[200], t[120];
+  if (S.tx_out != 3) swprintf(a, 200, L"Not in use: Settings \x2192 Transmit via \x2192 Sound card (AFSK).");
+  else if (!g_odev_ok) swprintf(a, 200, L"The output cannot be opened.");
+  else swprintf(a, 200, L"Output open: %u Hz, about %d ms of audio in the buffers.",
+                (unsigned)g_odev.playback.internalSampleRate, out_drain_ms());
+  SetDlgItemTextW(g_af_w, ID_AF_INFO, a);
+  const double mk = S.rev ? S.space : S.mark, sp = S.rev ? S.mark : S.space;
+  swprintf(t, 120, L"Tones now: mark %.0f Hz, space %.0f Hz%ls (radio in LSB / DIGL; USB: Rev)",
+           mk, sp, S.rev ? L" \x00b7 Rev" : L"");
+  SetDlgItemTextW(g_af_w, ID_AF_TONES, t);
+  swprintf(t, 120, L"%d dB", S.out_level_db);
+  SetDlgItemTextW(g_af_w, ID_AF_LVTXT, t);
+  SetDlgItemTextW(g_af_w, ID_AF_TUNE, g_tune ? L"Stop tune" : L"Tune");
+  EnableWindow(GetDlgItem(g_af_w, ID_AF_TUNE), S.tx_out == 3 && g_odev_ok && (g_tune || g_txs == TXS_RX));
+  EnableWindow(GetDlgItem(g_af_w, ID_AF_COM), S.afsk_ptt >= PTT_RTS && S.afsk_ptt <= PTT_RTSDTR);
+}
+
+static LRESULT CALLBACK af_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
+  switch (msg) {
+  case WM_COMMAND: {
+    const int id = LOWORD(w), code = HIWORD(w);
+    if (id == IDOK || id == IDCANCEL) { SetFocus(h); DestroyWindow(h); return 0; }
+    if (id == ID_AF_TUNE) { if (g_tune) tune_stop(0); else tune_start(); return 0; }
+    if (code != CBN_SELCHANGE) return 0;
+    if (id == ID_AF_CHAN) {
+      S.out_chan = (int)SendDlgItemMessageW(h, ID_AF_CHAN, CB_GETCURSEL, 0, 0);
+      if (S.out_chan < 0 || S.out_chan > 2) S.out_chan = 0;
+    } else if (id == ID_AF_DEV || id == ID_AF_PTT || id == ID_AF_COM) {
+      tune_cancel();
+      tx_abort();
+      if (id == ID_AF_DEV) {
+        const int sel = (int)SendDlgItemMessageW(h, ID_AF_DEV, CB_GETCURSEL, 0, 0);
+        if (sel <= 0) S.out_device[0] = 0;
+        else SendDlgItemMessageW(h, ID_AF_DEV, CB_GETLBTEXT, sel, (LPARAM)S.out_device);
+      } else if (id == ID_AF_PTT) {
+        S.afsk_ptt = (int)SendDlgItemMessageW(h, ID_AF_PTT, CB_GETCURSEL, 0, 0);
+        if (S.afsk_ptt < 0 || S.afsk_ptt >= PTT_N) S.afsk_ptt = PTT_NONE;
+      } else {
+        S.ptt_com = (int)SendDlgItemMessageW(h, ID_AF_COM, CB_GETCURSEL, 0, 0) + 1;
+      }
+      ptt_set(0);
+      set_tx(0);
+      backends_open();
+      ui_sync();
+    }
+    settings_save();
+    af_win_refresh();
+    return 0;
+  }
+  case WM_HSCROLL:
+    if ((HWND)l == GetDlgItem(h, ID_AF_LEVEL)) {
+      S.out_level_db = (int)SendMessageW((HWND)l, TBM_GETPOS, 0, 0) - 40;
+      if (LOWORD(w) == TB_ENDTRACK) settings_save();
+      af_win_refresh();
+    }
+    return 0;
+  case WM_CTLCOLORSTATIC: {
+    const int id = GetDlgCtrlID((HWND)l);
+    HBRUSH b = dk_ctlcolor(msg, (HDC)w, (HWND)l);
+    if (b && is_class((HWND)l, L"Edit")) return (LRESULT)b;
+    SetBkMode((HDC)w, TRANSPARENT);
+    if (id == ID_AF_NOTE) SetTextColor((HDC)w, th_on() ? DK_DIM : RGB(90, 90, 90));
+    return (LRESULT)(b ? b : GetSysColorBrush(COLOR_BTNFACE));
+  }
+  case WM_CTLCOLOREDIT:
+  case WM_CTLCOLORLISTBOX:
+  case WM_CTLCOLORBTN: {
+    HBRUSH b = dk_ctlcolor(msg, (HDC)w, (HWND)l);
+    if (b) return (LRESULT)b;
+    break;
+  }
+  case WM_DRAWITEM:
+    if (dk_drawitem((const DRAWITEMSTRUCT *)l)) return TRUE;
+    break;
+  case WM_CLOSE:
+    SetFocus(h);
+    DestroyWindow(h);
+    return 0;
+  case WM_DESTROY:
+    g_af_w = NULL;
+    settings_save();
+    return 0;
+  }
+  return DefWindowProcW(h, msg, w, l);
+}
+
+static HWND af_ctl(const wchar_t *cls, const wchar_t *txt, DWORD style, int id, int x, int y, int w, int hh) {
+  HWND c = CreateWindowExW(!wcscmp(cls, L"EDIT") ? WS_EX_CLIENTEDGE : 0, cls, txt, WS_CHILD | WS_VISIBLE | style,
+                           x, y, w, hh, g_af_w, (HMENU)(INT_PTR)id, GetModuleHandleW(NULL), NULL);
+  SendMessageW(c, WM_SETFONT, (WPARAM)g_font, TRUE);
+  return c;
+}
+
+static void af_show(void) {
+  if (g_af_w) { SetForegroundWindow(g_af_w); return; }
+  static int reg;
+  if (!reg) {
+    WNDCLASSEXW wc = { sizeof wc };
+    wc.lpfnWndProc = af_proc;
+    wc.hInstance = GetModuleHandleW(NULL);
+    wc.hCursor = LoadCursor(NULL, IDC_ARROW);
+    wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
+    wc.lpszClassName = L"IonoTTYAfsk";
+    wc.hIcon = app_icon(0);
+    wc.hIconSm = app_icon(1);
+    RegisterClassExW(&wc);
+    INITCOMMONCONTROLSEX ic = { sizeof ic, ICC_BAR_CLASSES };
+    InitCommonControlsEx(&ic);
+    reg = 1;
+  }
+  const int W = 500, M = 12, LX = 130;
+  const DWORD st = WS_POPUP | WS_CAPTION | WS_SYSMENU, ex = WS_EX_DLGMODALFRAME | WS_EX_CONTROLPARENT;
+  g_af_w = CreateWindowExW(ex, L"IonoTTYAfsk", L"IonoTTY by OK2ZAW \x2014 Sound card AFSK", st, 0, 0, 100, 100,
+                           g_set && IsWindowVisible(g_set) ? g_set : g_hwnd, NULL, GetModuleHandleW(NULL), NULL);
+  const DWORD CB = CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP;
+  int y = M;
+  af_ctl(L"STATIC", L"", SS_LEFT | SS_ENDELLIPSIS, ID_AF_INFO, M, y, W - 2 * M, 18);
+  y += 28;
+  af_ctl(L"STATIC", L"Audio output:", SS_LEFT, 0, M, y + 3, LX - M, 18);
+  af_ctl(L"COMBOBOX", L"", CB, ID_AF_DEV, LX, y, W - LX - M, 300);
+  y += 32;
+  af_ctl(L"STATIC", L"Channel:", SS_LEFT, 0, M, y + 3, LX - M, 18);
+  HWND ch = af_ctl(L"COMBOBOX", L"", CB, ID_AF_CHAN, LX, y, 120, 200);
+  SendMessageW(ch, CB_ADDSTRING, 0, (LPARAM)L"Left + Right");
+  SendMessageW(ch, CB_ADDSTRING, 0, (LPARAM)L"Left only");
+  SendMessageW(ch, CB_ADDSTRING, 0, (LPARAM)L"Right only");
+  SendMessageW(ch, CB_SETCURSEL, S.out_chan, 0);
+  y += 32;
+  af_ctl(L"STATIC", L"Level:", SS_LEFT, 0, M, y + 5, LX - M, 18);
+  HWND tb = af_ctl(TRACKBAR_CLASSW, L"", TBS_HORZ | TBS_AUTOTICKS | WS_TABSTOP, ID_AF_LEVEL, LX - 4, y, 210, 28);
+  SendMessageW(tb, TBM_SETRANGE, TRUE, MAKELPARAM(0, 40));
+  SendMessageW(tb, TBM_SETTICFREQ, 5, 0);
+  SendMessageW(tb, TBM_SETPAGESIZE, 0, 3);
+  SendMessageW(tb, TBM_SETPOS, TRUE, S.out_level_db + 40);
+  af_ctl(L"STATIC", L"", SS_LEFT, ID_AF_LVTXT, LX + 212, y + 5, 50, 18);
+  af_ctl(L"BUTTON", L"Tune", BS_PUSHBUTTON | WS_TABSTOP, ID_AF_TUNE, W - M - 90, y + 1, 90, 26);
+  y += 34;
+  af_ctl(L"STATIC", L"", SS_LEFT | SS_ENDELLIPSIS, ID_AF_TONES, M, y, W - 2 * M, 18);
+  y += 30;
+  af_ctl(L"STATIC", L"PTT:", SS_LEFT, 0, M, y + 3, LX - M, 18);
+  HWND pc = af_ctl(L"COMBOBOX", L"", CB, ID_AF_PTT, LX, y, 250, 200);
+  SendMessageW(pc, CB_ADDSTRING, 0, (LPARAM)L"None (VOX, or the logger keys PTT)");
+  SendMessageW(pc, CB_ADDSTRING, 0, (LPARAM)L"COM port RTS");
+  SendMessageW(pc, CB_ADDSTRING, 0, (LPARAM)L"COM port DTR");
+  SendMessageW(pc, CB_ADDSTRING, 0, (LPARAM)L"COM port RTS + DTR");
+  SendMessageW(pc, CB_ADDSTRING, 0, (LPARAM)L"EasyFSK / TinyFSK box (PTT + PA)");
+  SendMessageW(pc, CB_SETCURSEL, S.afsk_ptt, 0);
+  HWND cc = af_ctl(L"COMBOBOX", L"", CB, ID_AF_COM, LX + 260, y, 90, 300);
+  for (int i = 1; i <= 32; i++) {
+    wchar_t b[16];
+    swprintf(b, 16, L"COM%d", i);
+    SendMessageW(cc, CB_ADDSTRING, 0, (LPARAM)b);
+  }
+  SendMessageW(cc, CB_SETCURSEL, S.ptt_com - 1, 0);
+  y += 34;
+  af_ctl(L"STATIC",
+         L"Mark before / after the text: Settings \x2192 AFSK lead / tail. The EasyFSK box uses the port "
+         L"in Settings and its own PTT / PA times (EasyFSK window); the tones wait for its leads. "
+         L"Set the level with Tune so that the radio shows no ALC, and the power with the radio's power "
+         L"control. Turn off Windows sound effects (enhancements) on this output.",
+         SS_LEFT, ID_AF_NOTE, M, y, W - 2 * M, 66);
+  y += 72;
+  HWND ok = af_ctl(L"BUTTON", L"Close", BS_PUSHBUTTON | WS_TABSTOP | BS_DEFPUSHBUTTON, IDOK, W - M - 86, y, 86, 26);
+  y += 26 + M;
+  af_fill_devices();
+  RECT r = { 0, 0, W, y };
+  AdjustWindowRectEx(&r, st, FALSE, ex);
+  RECT m;
+  GetWindowRect(g_set && IsWindowVisible(g_set) ? g_set : g_hwnd, &m);
+  int x = m.left + 40, yy = m.top + 40;
+  if (x < 0) x = 0;
+  if (yy < 0) yy = 0;
+  SetWindowPos(g_af_w, NULL, x, yy, r.right - r.left, r.bottom - r.top, SWP_NOZORDER);
+  af_win_refresh();
+  if (th_on()) dk_window(g_af_w);
+  ShowWindow(g_af_w, SW_SHOW);
+  SetFocus(ok);
+}
+
 static void tx_send_text(void) {      /* the Send button */
   wchar_t w[512];
   GetWindowTextW(h_txtext, w, 512);
-  if (S.tx_out == 0) { SetWindowTextW(h_txstat, L"choose TX: TCI or EasyFSK first"); g_txmsg[0] = 0; return; }
+  if (S.tx_out == 0) { SetWindowTextW(h_txstat, L"choose TX first: TCI, EasyFSK or sound card"); g_txmsg[0] = 0; return; }
   tx_begin();
   tx_char('\r'); tx_char('\n');
   for (wchar_t *p = w; *p; p++) if (*p < 128) tx_char(*p);
@@ -4850,6 +5385,10 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     ((MINMAXINFO *)l)->ptMinTrackSize.y = 200;
     return 0;
   case WM_TIMER:
+    if (w == ID_T_DRAIN) { KillTimer(h, ID_T_DRAIN); tx_drained(); return 0; }
+    if (w == ID_T_BOXEND) { KillTimer(h, ID_T_BOXEND); if (g_txs != TXS_RX) tx_finish(); return 0; }
+    if (w == ID_T_TUNE) { tune_stop(0); return 0; }
+    if (w == ID_T_TUNEOFF) { tune_off(); return 0; }
     on_tick();
 #ifdef IONOTTY_DIV
     div_win_refresh();
@@ -4887,7 +5426,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
   }
 #endif
   case WM_FSK:
-    if (w == FSK_EV_ECHO) { if (g_txs != TXS_RX) tx_echo((int)l); }
+    if (w == FSK_EV_ECHO) { if (g_txs != TXS_RX && S.tx_out == 2) tx_echo((int)l); }   /* 3: PTT only, no text */
     else if (w == FSK_EV_RX) { if (g_txs != TXS_RX) tx_finish(); }
     else if (w == FSK_EV_LOST) { fsk_close(g_fsk); g_fsk = NULL; tx_finish(); }
     else if (w == FSK_EV_CFG) fsk_sync();
@@ -4922,6 +5461,9 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     if (w == TCI_EV_TRX && !l && g_txs != TXS_RX && S.tx_out == 1) tx_finish();  /* dropped at the radio */
     if (w == TCI_EV_DOWN && g_txs != TXS_RX && S.tx_out == 1) tx_finish();
     tx_status();
+    return 0;
+  case WM_TXDRAIN:                   /* sound card: the tail is rendered, let it play out */
+    if (g_txs != TXS_RX && !g_tci_tx) SetTimer(h, ID_T_DRAIN, (UINT)out_drain_ms(), NULL);
     return 0;
   case WM_TXUP:
     if (w == 1) { tci_cmd(g_tci, "TRX:0,false;"); tx_finish(); }
@@ -5068,6 +5610,8 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       db_show();
     } else if (id == ID_M_EFSK || id == ID_EFSK) {
       ef_show();
+    } else if (id == ID_M_AFSK || id == ID_AFSKWIN) {
+      af_show();
 #ifdef IONOTTY_DIV
     } else if (id == ID_M_DIV) {
       div_show();
@@ -5164,14 +5708,16 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       S.scp_on = SendMessageW(h_scp, BM_GETCHECK, 0, 0) == BST_CHECKED;
       S.sugg_to_app = SendMessageW(h_scp2app, BM_GETCHECK, 0, 0) == BST_CHECKED;
     } else if ((id == ID_RXIN || id == ID_TXOUT || id == ID_COM) && code == CBN_SELCHANGE) {
+      tune_cancel();
       tx_abort();
       S.rx_in = (int)SendMessageW(h_rxin, CB_GETCURSEL, 0, 0) == 1;
       S.tx_out = (int)SendMessageW(h_txout, CB_GETCURSEL, 0, 0);
       S.fsk_com = (int)SendMessageW(h_com, CB_GETCURSEL, 0, 0) + 1;
       audio_start();
       backends_open();
-      EnableWindow(h_com, S.tx_out == 2);
+      EnableWindow(h_com, fsk_box_used());
       EnableWindow(h_tciaddr, S.tx_out == 1 || S.rx_in == 1);
+      af_win_refresh();
     } else if (id >= ID_DXP0 && id < ID_DXP0 + 3 && code == BN_CLICKED) {
       const int k = id - ID_DXP0;
       S.dxp_on[k] = SendMessageW(h_dxp[k], BM_GETCHECK, 0, 0) == BST_CHECKED;
@@ -5392,6 +5938,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
   if (!g_showoff) ShowWindow(h, show);
   if (GetEnvironmentVariableW(L"IONOTTY_SHOW_SETTINGS", NULL, 0)) settings_show();   /* screenshots */
   if (GetEnvironmentVariableW(L"IONOTTY_SHOW_EASYFSK", NULL, 0)) { settings_show(); ef_show(); }
+  if (GetEnvironmentVariableW(L"IONOTTY_SHOW_AFSK", NULL, 0)) { settings_show(); af_show(); }
 #ifdef IONOTTY_DIV
   if (GetEnvironmentVariableW(L"IONOTTY_SHOW_DIV", NULL, 0)) div_show();             /* screenshots */
 #endif
@@ -5414,12 +5961,16 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
     if (g_set && IsWindowVisible(g_set) && IsDialogMessageW(g_set, &m)) continue;
     if (g_about_w && IsDialogMessageW(g_about_w, &m)) continue;
     if (g_ef_w && IsDialogMessageW(g_ef_w, &m)) continue;
+    if (g_af_w && IsDialogMessageW(g_af_w, &m)) continue;
     if (!IsDialogMessageW(h, &m)) {
       TranslateMessage(&m);
       DispatchMessageW(&m);
     }
   }
+  tune_cancel();
   audio_stop();
+  out_close();
+  ptt_close();
   if (g_ctx_ok) ma_context_uninit(&g_ctx);
   shm_close();
   settings_save();

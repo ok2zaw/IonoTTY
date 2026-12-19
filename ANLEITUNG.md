@@ -62,7 +62,8 @@ anstelle von MMTTY starten und steuern. Zusätzlich bietet es:
 
 - drei Decoder gleichzeitig (C: DeepRTTY, A: ML, B: ATC + Bayes),
 - FSK-Senden über die Boxen **EasyFSK, EasyFSK PLUS und TinyFSK** oder
-  AFSK über **TCI** (ExpertSDR),
+  AFSK über **TCI** (ExpertSDR) oder eine **Soundkarte** (PTT über RTS/DTR,
+  VOX, den Logger oder eine EasyFSK-Box),
 - Empfang von der Soundkarte oder über TCI,
 - Senden des Textes in ein eigenes Fenster **„Ext RTTY decoder“ in DXLog**
   (UDP).
@@ -230,11 +231,11 @@ Ein ausgeschalteter Decoder verschwindet mitsamt seinem Fenster.
 | Audio input | Soundkarte für den Empfang |
 | Channel | L+R, Left, Right (SO2R) oder Stereo RX (zwei Antennen, siehe unten) |
 | Receive from | Sound card oder TCI |
-| Transmit via | Off (nur Empfang), TCI (AFSK) oder EasyFSK / TinyFSK |
+| Transmit via | Off (nur Empfang), TCI (AFSK), EasyFSK / TinyFSK oder Sound card (AFSK). Die Taste **Sound card…** öffnet die AFSK-Einstellungen (Abschnitt 6.7) |
 | EasyFSK port | COM-Port der Box |
 | TCI server | Adresse und Port, Standard `localhost:40001` |
 | TCI log >> | öffnet das Diagnose-Log (TCI, DXLog UDP, Warnungen von Decoder C) mit den Tasten Reconnect, Copy und Clear |
-| AFSK lead / tail ms | Vor- und Nachlauf von AFSK beim Senden über TCI |
+| AFSK lead / tail ms | Mark vor dem ersten und nach dem letzten Zeichen bei AFSK (TCI und Soundkarte) |
 | Mark / shift / baud, HAM | Mark ist das Preset: 1275, 1615 oder 2125 wählen oder eigenen Wert eingeben. HAM (auch die Taste HAM am ersten Decoderfenster) setzt Preset / 170 / 45,45 |
 | DXLog UDP | Send text (ein/aus), IP-Adresse und Port des DXLog-Fensters |
 | Per decoder UDP | C, A, B: jeder Decoder sendet seinen eigenen Text an seinen eigenen Port (Standard 52061, 52062, 52063, aus) |
@@ -443,6 +444,39 @@ eigenes Fenster anschließen.
 Empfang und Senden über TCI lassen sich auch getrennt nutzen, etwa Empfang
 von der Soundkarte und Senden über TCI.
 
+### 6.7 AFSK von der Soundkarte
+1. Das Funkgerät auf **LSB** stellen (je nach Gerät DIGL, LSB-D, DATA-L).
+   Gesendet wird auf den Empfangstönen: Mark 2125, Space 2295 Hz (oder ein
+   anderes Preset). Hohe Töne sind besser, ihre Oberwellen fallen aus dem
+   SSB-Filter. Wer in USB sendet, schaltet **Rev** ein (dreht Empfang und
+   Senden, wie in MMTTY).
+2. Settings → Transmit via: **Sound card (AFSK)**, dann die Taste
+   **Sound card…** daneben (oder Settings → Sound card AFSK…).
+3. **Audio output**: die Soundkarte des Funkgeräts (USB-Codec oder
+   Interface). **Channel**: beide Seiten oder nur links / rechts.
+4. **PTT**:
+   - **None**: VOX des Funkgeräts, oder der Logger tastet PTT. N1MM:
+     Configurer → Hardware → Port des Funkgeräts → Set → *PTT via Radio
+     Command Digital Mode*.
+   - **COM port RTS / DTR / RTS + DTR**: der zweite virtuelle COM-Port des
+     Funkgeräts (z. B. Yaesu FTdx101 „Standard“, Kenwood TS-890) oder ein
+     USB-Seriell-Interface. Der Logger darf den Port nicht geöffnet haben.
+     Icom (IC-7300, IC-7610) hat nur einen COM-Port, den der Logger für CAT
+     hält: dort tastet der Logger PTT.
+   - **EasyFSK / TinyFSK box (PTT + PA)**: die Box tastet nur PTT und den
+     PA-Sequenzer. Ihr Port steht in Settings (EasyFSK port), die PTT-/PA-
+     Zeiten im EasyFSK-Fenster. Die Töne beginnen nach PA lead + PTT lead
+     der Box. Der FSK-Ausgang der Box muss nicht angeschlossen sein.
+5. **Level** und **Tune**: Tune sendet einen ruhigen Mark-Ton (höchstens
+   15 s). Den Pegel so einstellen, dass das Funkgerät kein ALC zeigt, die
+   Leistung mit dem Leistungsregler des Funkgeräts. In Windows auf diesem
+   Ausgang die Soundeffekte (Verbesserungen) ausschalten und die Lautstärke
+   fest lassen.
+6. Mark vor und nach dem Text: Settings (AFSK lead / tail ms).
+7. PTT fällt erst, wenn der gepufferte Ton ausgespielt ist (meist
+   50–100 ms), das letzte Zeichen wird nicht abgeschnitten. Stop oder ein
+   Abbruch aus dem Logger lässt PTT sofort fallen.
+
 ## 7. Fehlersuche
 
 | Problem | Was versuchen |
@@ -455,6 +489,9 @@ von der Soundkarte und Senden über TCI.
 | DXLog-Fenster ist leer | gleicher Port in IonoTTY und in `ExtDecoder.ini`, Firewall, Send text eingeschaltet |
 | DXLog verwendet IonoTTY nicht | in `mmtty.exe` umbenennen |
 | EasyFSK sendet nicht | richtiger COM-Port, Port nicht im Logger geöffnet; die Box sendet nach dem Einschalten `cmd:` |
+| AFSK: Funkgerät sendet nicht | die Statuszeile unten im Hauptfenster zeigt „cannot open“ beim Ausgang oder PTT-Port; der Logger darf den COM-Port nicht halten |
+| AFSK: Gegenstation liest Unsinn | Funkgerät in USB: Rev einschalten oder auf LSB umstellen |
+| AFSK: breites Signal, ALC | Level senken (Tune), Windows-Soundeffekte und den Kompressor im Funkgerät ausschalten |
 
 ## 8. Beispiel der Kommunikation mit den DXLog-Fenstern
 

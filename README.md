@@ -57,7 +57,9 @@ troubleshooting and examples of the protocol traffic.
 - **MMTTY remote interface** for N1MM Logger+ and DXLog (text, parameters,
   spectrum, level, PTT).
 - **Transmit**: FSK through **EasyFSK, EasyFSK PLUS and TinyFSK**, or AFSK
-  over **TCI** (ExpertSDR2/3 and others). Receive from a sound card or TCI.
+  over **TCI** (ExpertSDR2/3 and others) or a **sound card** (PTT by COM
+  RTS/DTR, VOX, the logger, or an EasyFSK box as PTT/PA sequencer).
+  Receive from a sound card or TCI.
 - **DXLog “Ext RTTY decoder” window** fed over UDP, with clickable callsigns
   (see below).
 - Spectrum with waterfall, zoom FFT for narrow spans, auto AGC scale and an
@@ -283,6 +285,19 @@ in `txBuffCount` in shared memory. Decoding pauses while transmitting.
   frame is answered with `TxAudioStream` AFSK (continuous phase, Rev swaps
   the tones), and `TRX:0,false;` at the end. Mode (DIGU/DIGL) and power are
   set in the SDR software. TCI receive and transmit can be used separately.
+- **Sound card AFSK** (Settings → Transmit via → Sound card (AFSK), then
+  **Sound card…**): the playback device (miniaudio, WASAPI, 48 kS/s) stays
+  open and plays silence in RX, so a TX has no opening delay or click. The
+  same modulator as TCI (continuous phase, Rev swaps the tones; radio in
+  LSB/DIGL). Level −40…0 dBFS and a **Tune** button (steady mark, 15 s at
+  most) for setting ALC. PTT: none (VOX or the logger over CAT), RTS, DTR
+  or both on a COM port (opened with handshake off, lines low in RX), or the
+  EasyFSK box: `[` keys it, the tones wait for its PA lead + PTT lead, `]`
+  after the audio has played out, `\` on abort. PTT drops only after the
+  device's buffers have played out. ini: `out_device`, `out_channel`,
+  `out_level_db_neg`, `afsk_ptt` (0 none, 1 RTS, 2 DTR, 3 RTS+DTR, 4 EasyFSK),
+  `ptt_com`. Tests: `IONOTTY_AUDIO_NULL=1` (null output device),
+  `IONOTTY_TXRAW=file` (what goes out, raw float32 mono).
 - **TCI log >>** in Settings shows connection attempts and errors, the
   WebSocket handshake, commands to and from the server and an audio summary
   every 5 s, with Reconnect, Copy and Clear buttons.
