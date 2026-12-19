@@ -8,7 +8,7 @@
     <RootNamespace>DXLog.net</RootNamespace>
     <LangVersion>latest</LangVersion>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
-    <Version>1.5.1</Version>
+    <Version>1.5.2</Version>
     <Product>DXLog decoder windows for IonoTTY and GRITTY</Product>
     <!-- Složka s DLL/EXE DXlogu. Výchozí: podsložka lib vedle projektu.
          Jinak: dotnet build -p:DXLogDir="C:\Program Files (x86)\DXLog.net" -->
@@ -25,6 +25,10 @@
       <HintPath>$(DXLogDir)\DXLogDAL.dll</HintPath>
       <Private>false</Private>
     </Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <!-- sdílené: značky v logu podle pásma -->
+    <Compile Include="..\Common\WorkedBands.cs" Link="Common\WorkedBands.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />

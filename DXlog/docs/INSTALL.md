@@ -104,7 +104,7 @@ Every callsign in the text gets a **colored background**:
 | Background (default) | Meaning |
 |---|---|
 | **Blue** `#00468C` | New callsign (and found in MASTER.SCP when the check is on). |
-| **Gray** `#6E6E6E` | Already in the current DXLog log (any band). The window updates after every saved QSO. |
+| **Gray** `#6E6E6E` | Already in the current DXLog log **on the band you are on now** (a station worked only on another band stays blue). The window updates after every saved QSO and when you change band. |
 | **Orange** `#965000` | Not in MASTER.SCP, probably a decoding error. |
 
 In the GRITTY window, **uncertain characters** (GRITTY marks them as weak) are shown in gray text. Late corrections from GRITTY replace the characters that are already on screen.

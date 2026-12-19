@@ -104,7 +104,7 @@ Jedes Rufzeichen im Text bekommt einen **farbigen Hintergrund**:
 | Hintergrund (Standard) | Bedeutung |
 |---|---|
 | **Blau** `#00468C` | Neues Rufzeichen (und in MASTER.SCP vorhanden, wenn die Prüfung an ist). |
-| **Grau** `#6E6E6E` | Bereits im aktuellen DXLog-Log (beliebiges Band). Das Fenster aktualisiert sich nach jedem gespeicherten QSO. |
+| **Grau** `#6E6E6E` | Bereits im aktuellen DXLog-Log **auf dem Band, auf dem du gerade bist** (eine Station, die nur auf einem anderen Band gearbeitet wurde, bleibt blau). Das Fenster aktualisiert sich nach jedem gespeicherten QSO und beim Bandwechsel. |
 | **Orange** `#965000` | Nicht in MASTER.SCP, wahrscheinlich ein Dekodierfehler. |
 
 Im GRITTY-Fenster werden **unsichere Zeichen** (von GRITTY als weak markiert) in grauer Schrift angezeigt. Spätere Korrekturen von GRITTY ersetzen die Zeichen, die bereits auf dem Bildschirm stehen.
