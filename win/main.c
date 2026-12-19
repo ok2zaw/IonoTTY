@@ -4032,6 +4032,9 @@ static void tci_txfill(void *user, float *lr, int n, int rate) {
     g_txt_chrono++; g_txt_frames += (unsigned)n;
     tx_bufcount();
     if (ne) { if (!g_txt_char1) g_txt_char1 = GetTickCount(); g_txt_charN = GetTickCount(); g_txt_chars += (unsigned)ne; }
+    /* the echoes before "the tail has gone out": with both in one block
+     * the last character came after tx_finish and was never shown */
+    for (int i = 0; i < ne; i++) PostMessageW(g_hwnd, WM_TXUP, 2, (unsigned char)echo[i]);
     if (!on && !g_tx_done_posted) {
       g_tx_done_posted = 1; g_tci_tx = 0;
       const DWORD now = GetTickCount();
@@ -4044,7 +4047,6 @@ static void tci_txfill(void *user, float *lr, int n, int rate) {
     }
   }
   LeaveCriticalSection(&g_txlock);
-  for (int i = 0; i < ne; i++) PostMessageW(g_hwnd, WM_TXUP, 2, (unsigned char)echo[i]);
 }
 
 static void ef_win_refresh(void);
@@ -4072,6 +4074,35 @@ static void backends_open(void) {
   ef_win_refresh();
 }
 
+/* What goes out on the air, in every pane (A, B and C) and to
+ * every DXLog window ("TX|"); never to the MMTTY host, which shows its
+ * own text. '\r' = a new line. C prints what it heard 1.5–4 s late, so
+ * its copy waits until C has caught up after the TX (tx_c_due), else C's
+ * last received words would land in the middle of the TX text. */
+static char  g_txc[2048];
+static int   g_txc_n;
+static DWORD g_txc_due;               /* 0 = not waiting                    */
+static void tx_c_flush(void) {
+  for (int i = 0; i < g_txc_n; i++) {
+    rx_put(2, g_txc[i] == '\r' ? L'\r' : (wchar_t)g_txc[i], TX_COLOR);
+    dxl_tx_char(g_dxp[2], g_txc[i]);
+  }
+  g_txc_n = 0;
+  g_txc_due = 0;
+}
+static void tx_show(int c) {
+  for (int k = 0; k < 2; k++) rx_put(k, c == '\r' ? L'\r' : (wchar_t)c, TX_COLOR);
+  dxl_tx_char(g_dxl, c);
+  for (int k = 0; k < 2; k++) dxl_tx_char(g_dxp[k], c);
+  if (g_txc_n == (int)sizeof g_txc) tx_c_flush();
+  g_txc[g_txc_n++] = (char)c;
+}
+/* the end of a TX: C's copy goes out once C has printed what it heard */
+static void tx_c_later(void) {
+  g_txc_due = GetTickCount() + (S.deep_mode ? 4500 : 2000);
+  if (!g_txc_due) g_txc_due = 1;
+}
+
 static void tx_finish(void) {
   EnterCriticalSection(&g_txlock);
   g_tci_tx = 0;
@@ -4083,8 +4114,9 @@ static void tx_finish(void) {
   set_tx(0);
   if (was) {
     post_app(TXM_PTTEVENT, 0);
-    rx_put(0, L'\r', TX_COLOR);
-    rx_flush(0);
+    tx_show('\r');
+    tx_c_later();
+    for (int k = 0; k < NPANE; k++) rx_flush(k);
   }
   tx_status();
 }
@@ -4097,7 +4129,7 @@ static void tx_begin(void) {
   g_tx_pending = 0;
   set_tx(1);
   post_app(TXM_PTTEVENT, 1);
-  rx_put(0, L'\r', TX_COLOR);
+  tx_show('\r');
   if (S.tx_out == 2) {
     fsk_write(g_fsk, "[", 1);
   } else if (S.tx_out == 1) {
@@ -4171,7 +4203,7 @@ static void tx_clear(void) {          /* RXM_PTT 4 */
 static void tx_echo(int c) {
   if (g_tx_pending > 0) g_tx_pending--;
   if (c == '\r') return;
-  rx_put(0, c == '\n' ? L'\r' : (wchar_t)c, TX_COLOR);
+  tx_show(c == '\n' ? '\r' : c);
 }
 
 /* EasyFSK: bring the box to the settings, one command at a time and only
@@ -4738,6 +4770,7 @@ static void on_tick(void) {
   /* 0.9.0: "Logger: C" while C can't run (off, not 45.45/170, no network):
    * A goes to the logger instead */
   if (live == 2 && g_deep_state != 1) live = 0;
+  if (g_txc_due && g_txs == TXS_RX && (int)(GetTickCount() - g_txc_due) >= 0) tx_c_flush();
   for (int k = 0; k < NPANE; k++) {
     /* MMTTY's SQ; not on C, whose text is seconds behind the level */
     if (k < NDEC && n[k] && S.sq && g_level < S.sqlvl) n[k] = 0;

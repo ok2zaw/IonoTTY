@@ -232,6 +232,7 @@ namespace DXLog.net
             _rtb.SelectAll();
             _rtb.SelectionColor = ForeCol;
             _rtb.SelectionFont = _rtb.Font;
+            RecolorTx();
             _rtb.Select(ss, sl);
         }
 
@@ -273,6 +274,7 @@ namespace DXLog.net
                     if ((m.Items[i].Tag as string) == "sug") m.Items.RemoveAt(i);
                 var pt = _rtb.PointToClient(Cursor.Position);
                 if (!_rtb.ClientRectangle.Contains(pt)) return;   // menu z tlačítka ≡: bez návrhů
+                if (IsTxAt(_rtb.GetCharIndexFromPosition(pt))) return;   // vlastní vysílání: bez návrhů
                 string w = WordAt(_rtb.Text, _rtb.GetCharIndexFromPosition(pt));
                 if (w.Length == 0 || !CallRx.IsMatch(w) || _scp.Count == 0 || _scp.Contains(w)) return;
                 var sug = Suggest(w, 8);
@@ -424,7 +426,7 @@ namespace DXLog.net
         private void Rtb_MouseMove(object sender, MouseEventArgs e)
         {
             int idx = _rtb.GetCharIndexFromPosition(e.Location);
-            string w = WordAt(_rtb.Text, idx);
+            string w = IsTxAt(idx) ? "" : WordAt(_rtb.Text, idx);
             if (w.Length == 0 || !CallRx.IsMatch(w)) { if (_tipWord != "") { _tip.Hide(_rtb); _tipWord = ""; } return; }
             if (w == _tipWord) return;
             _tipWord = w;
@@ -499,6 +501,7 @@ namespace DXLog.net
                     string text = _rtb.Text;
                     foreach (Match mt in CallRx.Matches(text, start))
                     {
+                        if (IsTxAt(mt.Index)) continue;   // vlastní vysílání se nebarví
                         Color? c = HlColorFor(mt.Value);
                         if (c == null) continue;
                         _rtb.Select(mt.Index, mt.Length);
@@ -561,6 +564,7 @@ namespace DXLog.net
         // Jedna zpráva = jeden řádek zakončený \n.
         //   TXT|<text>        dekódovaný text k připsání do okna (\n v textu se kóduje jako \\n)
         //   CALL|<značka>     program sám poslal značku -> rovnou do logu
+        //   TX|<text>         text, který IonoTTY vysílá (jiná barva, neklikací)
         //   CLR|              smazat okno
         private void HandleMessage(string msg)
         {
@@ -571,6 +575,7 @@ namespace DXLog.net
             switch (cmd)
             {
                 case "TXT": AppendText(arg.Replace("\\n", "\n")); break;
+                case "TX": AppendText(arg.Replace("\\n", "\n"), true); break;   // vlastní vysílaný text
                 case "HELLO": Text = "Ext RTTY decoder (IonoTTY) – " + arg; break;
                 case "CALL": PutCallFromDecoder(arg.Trim().ToUpperInvariant()); break;
                 case "CLR": ClearWindow(); break;
@@ -583,16 +588,19 @@ namespace DXLog.net
 
         private void ClearWindow()
         {
-            _held.Clear();
+            _held.Clear(); _heldN = 0;
+            _tx.Clear();
             UpdatePauseButton();
             _rtb.Clear();
             _rtb.AppendText(Tail);
         }
 
-        private void AppendText(string s)
+        private void AppendText(string s) { AppendText(s, false); }
+
+        private void AppendText(string s, bool tx)
         {
             if (string.IsNullOrEmpty(s)) return;
-            if (_paused) { Hold(s); return; }   // pauza: text jen do bufferu
+            if (_paused) { Hold(s, tx); return; }   // pauza: text jen do bufferu
             bool follow = IsAtBottom();          // posouvat jen když uživatel neodscrolloval nahoru
             Point keep = GetScrollPos();
             BeginUpdate();
@@ -607,6 +615,11 @@ namespace DXLog.net
 
                 _rtb.Select(insertAt, 0);
                 _rtb.SelectedText = s.ToUpperInvariant();
+                // vložený text přebírá barvu znaku před sebou: barvu vždy nastavit
+                int len = _rtb.TextLength - Tail.Length - insertAt;
+                _rtb.Select(insertAt, len);
+                _rtb.SelectionColor = tx ? TxCol : ForeCol;
+                if (tx) AddTx(insertAt, insertAt + len);
 
                 if (_rtb.TextLength > MaxChars)
                 {
@@ -617,6 +630,7 @@ namespace DXLog.net
                     _rtb.Select(0, cut);
                     _rtb.SelectedText = "";
                     from = Math.Max(0, from - cut);
+                    ShiftTx(cut);
                 }
                 Rehighlight(from, false);
                 _rtb.Select(_rtb.TextLength, 0);
@@ -767,24 +781,81 @@ namespace DXLog.net
             }
         }
 
-        private readonly StringBuilder _held = new StringBuilder();   // text přijatý během pauzy
-        private int HeldCount() { return _held.Length; }
+        // text přijatý během pauzy, po úsecích; Value = vysílaný text (TX|)
+        private readonly System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, bool>> _held =
+            new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, bool>>();
+        private int _heldN;
+        private int HeldCount() { return _heldN; }
 
-        private void Hold(string s)
+        private void Hold(string s, bool tx)
         {
-            _held.Append(s);
-            if (_held.Length > MaxChars) _held.Remove(0, _held.Length - MaxChars);
+            int last = _held.Count - 1;
+            if (last >= 0 && _held[last].Value == tx)
+                _held[last] = new System.Collections.Generic.KeyValuePair<string, bool>(_held[last].Key + s, tx);
+            else
+                _held.Add(new System.Collections.Generic.KeyValuePair<string, bool>(s, tx));
+            _heldN += s.Length;
+            while (_heldN > MaxChars && _held.Count > 0)
+            {
+                int over = _heldN - MaxChars, n = _held[0].Key.Length;
+                if (n <= over) { _held.RemoveAt(0); _heldN -= n; }
+                else { _held[0] = new System.Collections.Generic.KeyValuePair<string, bool>(_held[0].Key.Substring(over), _held[0].Value); _heldN -= over; }
+            }
             UpdatePauseButton();
+        }
+
+        // ================= Vysílaný text (TX|) =================
+        // Text, který IonoTTY vysílá, je v okně jinou barvou a jen na čtení:
+        // značky v něm se nebarví, klik ani návrhy na něm nic nedělají.
+        private readonly System.Collections.Generic.List<int[]> _tx = new System.Collections.Generic.List<int[]>();   // [od, do)
+
+        private Color TxCol
+        {
+            get { return BackCol.GetBrightness() < 0.5f ? Color.FromArgb(255, 150, 60) : Color.FromArgb(170, 70, 0); }
+        }
+
+        private void AddTx(int from, int to)
+        {
+            if (to <= from) return;
+            int last = _tx.Count - 1;
+            if (last >= 0 && _tx[last][1] == from) _tx[last][1] = to;   // navazuje na předchozí dávku
+            else _tx.Add(new[] { from, to });
+        }
+
+        private void ShiftTx(int cut)
+        {
+            for (int i = _tx.Count - 1; i >= 0; i--)
+            {
+                _tx[i][0] -= cut; _tx[i][1] -= cut;
+                if (_tx[i][1] <= 0) _tx.RemoveAt(i);
+                else if (_tx[i][0] < 0) _tx[i][0] = 0;
+            }
+        }
+
+        private bool IsTxAt(int i)
+        {
+            foreach (var r in _tx) if (i >= r[0] && i < r[1]) return true;
+            return false;
+        }
+
+        private void RecolorTx()
+        {
+            foreach (var r in _tx)
+            {
+                if (r[1] > _rtb.TextLength) continue;
+                _rtb.Select(r[0], r[1] - r[0]);
+                _rtb.SelectionColor = TxCol;
+            }
         }
 
         private void TogglePause()
         {
             _paused = !_paused;
             if (_paused) { UpdatePauseButton(); return; }
-            string h = _held.ToString();
-            _held.Clear();
+            var h = _held.ToArray();
+            _held.Clear(); _heldN = 0;
             UpdatePauseButton();
-            if (h.Length > 0) AppendText(h);
+            foreach (var seg in h) AppendText(seg.Key, seg.Value);
             ScrollToBottom();
         }
 
@@ -876,6 +947,7 @@ namespace DXLog.net
             if (e.Button == MouseButtons.Right) { _rclickIdx = _rtb.GetCharIndexFromPosition(e.Location); return; }
             if (e.Button != MouseButtons.Left) return;
             int idx = _rtb.GetCharIndexFromPosition(e.Location);
+            if (IsTxAt(idx)) return;   // vlastní vysílaný text: klik nic nepřenáší
             string text = _rtb.Text;
             Keys mod = ModifierKeys;
 
@@ -927,6 +999,7 @@ namespace DXLog.net
             _rclickIdx = -1;                                  // tlačítko ≡ nebo klávesa Menu: vždy menu
             if (idx < 0 || !QtcRight) return;                 // volba vypnutá: pravé tlačítko jako dřív
             e.Cancel = true;                                  // volba zapnutá: menu s nastavením jen tlačítkem ≡
+            if (IsTxAt(idx)) return;                          // vlastní vysílaný text
             string text = _rtb.Text;
             string w = WordAt(text, idx);
             if (HasSuggestions(w)) { ShowSuggestions(w, InQtc(text, idx)); return; }   // návrhy zůstávají

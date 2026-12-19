@@ -134,7 +134,8 @@ automatic size; View → Reset pane sizes resets them all.
 The colour of a character shows how sure the decoder is: black is a sure
 character, grey an unsure one. **A blue call in brackets** (e.g.
 `(OK2ZAW)`) is a suggestion from the merged callsign databases (MASTER.SCP, LoTW, call history). Transmitted text is shown in
-brown in pane A.
+brown in every pane (A, B and C); in pane C a moment after the end of the transmission, once C has
+printed what it heard before it. It also goes to the DXLog windows (1.5.0 or later), in its own colour.
 
 **Double-clicking a call** in any pane sends it to the DXLog window
 (`CALL|…`, see chapter 8).
@@ -455,7 +456,9 @@ time     datagram (what arrives on UDP port 52060)
 (`↵` is the LF byte that ends the message.)
 
 The DXLog window appends the text, `\n` starts a new line, `CALL` puts the
-call into the log entry line and `CLR` clears the window.
+call into the log entry line and `CLR` clears the window. `TX|…` carries the
+transmitted text (coded like `TXT`); windows 1.5.0 or later show it in another
+colour, older ones ignore it.
 
 Check without DXLog: close the window in DXLog and run
 

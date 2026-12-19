@@ -36,6 +36,7 @@ struct Dxl {
   volatile LONG sent;
   int    last_err;
   int    last_cr;               /* the previous character was CR          */
+  int    tx;                    /* the waiting text is transmitted text   */
 };
 
 /* with d->lk held: append one message, dropping the oldest when full */
@@ -49,7 +50,7 @@ static void q_push(Dxl *d, const char *m) {
 static void txt_to_q(Dxl *d) {
   if (!d->ntxt) return;
   char m[MSGMAX];
-  snprintf(m, sizeof m, "TXT|%.*s\n", d->ntxt, d->txt);
+  snprintf(m, sizeof m, "%s|%.*s\n", d->tx ? "TX" : "TXT", d->ntxt, d->txt);
   q_push(d, m);
   d->ntxt = d->nchars = 0;
 }
@@ -160,7 +161,7 @@ void dxl_stop(Dxl *d) {
   free(d);
 }
 
-void dxl_char(Dxl *d, int c) {
+static void add_char(Dxl *d, int c, int tx) {
   if (!d) return;
   /* CR LF → one new line; CR alone (LF lost in QRN, or a sender that
    * sends CR only) is a new line too, as in the IonoTTY pane (rx_char).
@@ -170,6 +171,7 @@ void dxl_char(Dxl *d, int c) {
   else d->last_cr = 0;
   if (c != '\n' && (c < 32 || c > 126)) return;  /* ASCII only          */
   EnterCriticalSection(&d->lk);
+  if (d->tx != tx) { txt_to_q(d); d->tx = tx; }  /* RX and TX apart      */
   int wake = d->ntxt == 0;                       /* the thread was idle  */
   if (wake) d->t_first = GetTickCount();
   if (c == '\n') { d->txt[d->ntxt++] = '\\'; d->txt[d->ntxt++] = 'n'; d->flush_now = 1; }
@@ -182,6 +184,9 @@ void dxl_char(Dxl *d, int c) {
   LeaveCriticalSection(&d->lk);
   if (wake) SetEvent(d->ev);
 }
+
+void dxl_char(Dxl *d, int c) { add_char(d, c, 0); }
+void dxl_tx_char(Dxl *d, int c) { add_char(d, c, 1); }
 
 void dxl_cmd(Dxl *d, const char *cmd, const char *data) {
   if (!d) return;

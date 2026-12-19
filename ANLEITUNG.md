@@ -141,7 +141,8 @@ die automatische Größe wieder her, View → Reset pane sizes alle auf einmal.
 Die Farbe eines Zeichens zeigt, wie sicher der Decoder ist: Schwarz ist ein
 sicheres Zeichen, Grau ein unsicheres. **Ein blaues Rufzeichen in Klammern**
 (z. B. `(OK2ZAW)`) ist ein Vorschlag aus den zusammengeführten Rufzeichendatenbanken (MASTER.SCP, LoTW, Call history). Gesendeter Text
-erscheint im Fenster A braun.
+erscheint in allen Fenstern (A, B und C) braun; im Fenster C kurz nach dem Ende der Sendung, wenn C
+fertig geschrieben hat, was es davor gehört hat. Er geht auch an die DXLog-Fenster (ab 1.5.0), in eigener Farbe.
 
 **Ein Doppelklick auf ein Rufzeichen** in einem beliebigen Fenster schickt
 es an das DXLog-Fenster (`CALL|…`, siehe Kapitel 8).
@@ -478,7 +479,8 @@ Zeit     Datagramm (was auf UDP-Port 52060 ankommt)
 
 Das Fenster in DXLog hängt den Text an, `\n` bricht die Zeile um, `CALL`
 setzt das Rufzeichen in die Eingabezeile des Logs und `CLR` löscht das
-Fenster.
+Fenster. `TX|…` trägt den gesendeten Text (kodiert wie `TXT`); Fenster ab 1.5.0
+zeigen ihn in anderer Farbe, ältere ignorieren ihn.
 
 Test ohne DXLog: das Fenster in DXLog schließen und ausführen
 

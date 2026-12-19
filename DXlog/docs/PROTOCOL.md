@@ -8,6 +8,7 @@
 |---|---|---|
 | `HELLO|<name version>` | at start | `HELLO|IonoTTY 1.2` |
 | `TXT|<text>` | decoded text | `TXT|CQ TEST OK2ZAW OK2ZAW\n` |
+| `TX|<text>` | text IonoTTY transmits (DXLog windows 1.5.0+ show it in another colour, older ones ignore it) | `TX|\nDL1ABC 599 001\n` |
 | `CALL|<callsign>` | optional, put a call directly into the log | `CALL|DL1ABC` |
 | `CLR|` | clear the window | `CLR|` |
 

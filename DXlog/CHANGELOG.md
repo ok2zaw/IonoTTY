@@ -1,5 +1,11 @@
 # Changelog: DXLog decoder windows
 
+## 1.5.0 (2026-12-19)
+
+- The text IonoTTY transmits now shows in every IonoTTY window too (main window, UDP A, UDP B), in its own colour (orange on a dark background, brown on a light one), on lines of its own. Needs IonoTTY built on 2026-12-19 or later, which sends it as `TX|…`.
+- Transmitted text is for reading only: callsigns in it are not highlighted, and a click, a tooltip or the SCP suggestions do nothing on it, so your own call can't end up in the log.
+- IonoTTY windows only.
+
 ## 1.4.0 (2026-12-17)
 
 - New **≡ button** left of Pause opens the settings menu (colours, font, SCP, network, clear window).

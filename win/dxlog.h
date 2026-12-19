@@ -5,6 +5,8 @@
  *   HELLO|IonoTTY 0.8.0   at start and when switched on
  *   TXT|<text>            decoded text; a new line inside is the two
  *                         characters '\' 'n'
+ *   TX|<text>             the text IonoTTY transmits, coded as
+ *                         TXT; DXLog windows from 1.5.0 show it in colour
  *   CALL|<call>           a call the user picked in IonoTTY
  *   CLR|                  the window was cleared
  * Text is batched: sent after a space or a line end, 150 ms after the
@@ -20,6 +22,7 @@ typedef struct Dxl Dxl;
 Dxl  *dxl_start(const char *host, int port, const char *hello);
 void  dxl_stop(Dxl *d);                  /* flushes what waits, closes   */
 void  dxl_char(Dxl *d, int c);           /* one decoded character        */
+void  dxl_tx_char(Dxl *d, int c);        /* one transmitted character    */
 void  dxl_cmd(Dxl *d, const char *cmd, const char *data);  /* CALL, CLR… */
 unsigned dxl_sent(const Dxl *d);         /* datagrams sent               */
 
