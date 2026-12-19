@@ -48,7 +48,8 @@ jobs:
           cp mac/README-macOS.md pkg/ 2>/dev/null || true
           cp LICENSE third_party/drtty/deeprtty.NOTICE pkg/
           cp "WAV-test/set1/03_awgn_+6dB.wav" pkg/test-6dB.wav
-          (cd pkg && ditto -c -k --sequesterRsrc . ../out/ionotty-1.0.0-macos.zip)
+          V=$(sed -n 's/.*set(IONOTTY_VERSION \([0-9.]*\)).*/\1/p' CMakeLists.txt)
+          (cd pkg && ditto -c -k --sequesterRsrc . "../out/ionotty-${V}-macos.zip")
       - name: Publish
         if: always()
         env:
@@ -59,7 +60,7 @@ jobs:
               --notes "Builds from the macos branch. Not signed: right-click the app, Open, the first time." --target "$GITHUB_SHA"
           echo "$GITHUB_SHA" > out/commit.txt
           ls -la out
-          for f in build.log commit.txt engtest.txt app-run.log window.png window.txt ionotty-1.0.0-macos.zip; do
+          for f in build.log commit.txt engtest.txt app-run.log window.png window.txt $(cd out && ls ionotty-*-macos.zip 2>/dev/null); do
             [ -f "out/$f" ] && { gh release upload macos-ci "out/$f" --clobber || echo "upload failed: $f"; }
           done
           for f in out/*.ips out/*.crash; do
