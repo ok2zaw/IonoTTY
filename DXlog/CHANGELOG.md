@@ -1,5 +1,11 @@
 # Changelog: DXLog decoder windows
 
+## 1.5.3 (2026-12-19)
+
+- Fix: clicking a callsign could still keep the previous callsign in the DXLog Call field, now after the new one (`OK2XYZDL1ABC`). When DXLog misses Alt+W, the window now selects the whole Call field directly (no Shift+End keystroke, which DXLog sometimes missed too), so the new callsign replaces the old one. A number click fills the current field the same way.
+- With `qtclog=1` the log also notes which DXLog field had the cursor when a callsign was sent.
+- All windows (IonoTTY, UDP A/B, GRITTY; GRITTY DLL 1.2.2).
+
 ## 1.5.2 (2026-12-19)
 
 - A callsign is now gray ("already in log") only if it is in the log **on the band you are on now**. A station worked only on another band stays blue, so you can see it is a new QSO here. The tooltip says "already in log on this band".

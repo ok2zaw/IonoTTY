@@ -1189,9 +1189,24 @@ namespace DXLog.net
             if (QtcTarget() != null) { PutToCurrentField(call); return; }   // okno QTC: jen aktuální pole
             _main.Activate();
             SendKeys.SendWait(WipeKey);        // Alt+W: vymaže vstupní řádek, kurzor skočí do Callsign
-            // Home + Shift+End: kdyby Alt+W nezabral, starou značku v poli přepíše
-            // (nová se nepřipíše za ni); po vymazání nevadí
-            SendKeys.SendWait("{HOME}+{END}" + Escape(call));
+            // Kdyby Alt+W nezabral, stará značka v poli zůstane: označíme celé pole přímo
+            // (SelectAll), takže ji nová značka přepíše. Shift+End se na to nedá použít,
+            // DXlog modifikátory od SendKeys občas nezachytí (1.5.1: nová značka skončila
+            // před starou). Po vymazání nevadí.
+            SelectCurrentField("{END}{BS 24}");
+            SendKeys.SendWait(Escape(call));
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "GetFocus")]
+        private static extern IntPtr GetFocusHwnd();
+
+        // Označí celý obsah pole s kurzorem přímo (TextBox.SelectAll), bez kláves
+        // s modifikátorem. Není-li fokus v textovém poli, pošle náhradní klávesy.
+        private static void SelectCurrentField(string fallbackKeys)
+        {
+            var tb = Control.FromHandle(GetFocusHwnd()) as TextBoxBase;
+            if (tb != null) tb.SelectAll();
+            else SendKeys.SendWait(fallbackKeys);
         }
 
         // Přepíše obsah pole, ve kterém v DXlogu právě stojí kurzor.
@@ -1199,7 +1214,7 @@ namespace DXLog.net
         {
             if (_main == null || string.IsNullOrEmpty(text)) return;
             ActivateTarget();
-            SendKeys.SendWait("{HOME}+{END}"); // označí obsah pole
+            SelectCurrentField("{HOME}+{END}"); // označí obsah pole
             SendKeys.SendWait(Escape(text));   // napsaný text ho nahradí
         }
 
