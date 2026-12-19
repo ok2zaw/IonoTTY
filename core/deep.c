@@ -74,7 +74,7 @@ DeepDec *deep_new(double fs, double mark, double space, int rev, double hop_s) {
     sum += s * w;
   }
   for (int i = 0; i < NTAP; i++) d->tap[i] = (float)(d->tap[i] / sum);
-  if (hop_s < 0.5) hop_s = 0.5;
+  if (hop_s < 0.1) hop_s = 0.1;
   if (hop_s > 10) hop_s = 10;
   d->win = DEEP_WINDOW;
   d->hop = (int64_t)llround(hop_s * DEEP_RATE / SKIM_DRTTY_OUT_HOP) * SKIM_DRTTY_OUT_HOP;

@@ -177,11 +177,11 @@ viz kapitola 8).
 
 ### Decode
 - **C: DeepRTTY (neural)**: neuronová síť. Nejlépe čte slabé a rušené
-  signály, ale umí jen 45,45 Bd / 170 Hz a text má asi 1,5 s zpoždění.
+  signály, ale umí jen 45,45 Bd / 170 Hz a text má asi 1 s zpoždění.
 - **A: ML decoder**: silný v šumu, v QRM a při pomalém úniku.
 - **B: ATC + Bayes decoder**: silný ve flutteru a při vícecestném šíření.
 - **C: low CPU**: C počítá méně často. Zpoždění je asi 4 s, zátěž CPU asi
-  2 % místo 8 %. Hodí se pro slabší PC. Když C na vašem PC nestíhá, objeví
+  2 % místo 15 %. Hodí se pro slabší PC. Když C na vašem PC nestíhá, objeví
   se varování v logu v Settings.
 - **C: read calls with the callsign list** (výchozí zapnuto): když C přečte
   slovo, které vypadá jako značka, ale není v seznamu značek (MASTER.SCP,

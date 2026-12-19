@@ -199,11 +199,11 @@ es an das DXLog-Fenster (`CALL|…`, siehe Kapitel 8).
 ### Decode
 - **C: DeepRTTY (neural)**: neuronales Netz. Liest schwache und gestörte
   Signale am besten, kann aber nur 45,45 Bd / 170 Hz, und der Text kommt
-  etwa 1,5 s verzögert.
+  etwa 1 s verzögert.
 - **A: ML decoder**: stark bei Rauschen, QRM und langsamem Fading.
 - **B: ATC + Bayes decoder**: stark bei Flutter und Mehrwegeausbreitung.
 - **C: low CPU**: C rechnet seltener. Die Verzögerung beträgt etwa 4 s, die
-  CPU-Last etwa 2 % statt 8 %. Geeignet für schwächere PCs. Kommt C auf
+  CPU-Last etwa 2 % statt 15 %. Geeignet für schwächere PCs. Kommt C auf
   Ihrem PC nicht hinterher, erscheint eine Warnung im Log unter Settings.
 - **C: read calls with the callsign list** (standardmäßig an): liest C ein
   Wort, das wie ein Rufzeichen aussieht, aber nicht in der Rufzeichenliste

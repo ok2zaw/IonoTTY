@@ -24,7 +24,7 @@ typedef struct DeepTokens DeepTokens;
 /* NULL message = the network is ready (loaded once, shared). */
 const char *deep_net_error(void);
 /* fs: input rate; mark/space: the tuned tones (Hz); rev: polarity flipped;
- * hop_s: seconds between windows (4..10). */
+ * hop_s: seconds between windows (0.1..10). */
 DeepDec *deep_new(double fs, double mark, double space, int rev, double hop_s);
 /* the window (s, 4..12) and the merger's edge guard (s); before any take */
 void     deep_set_window(DeepDec *d, double win_s, double guard_s);

@@ -588,7 +588,7 @@ static NSColor *conf_color(int conf) {
     if (p.k == 2)
       t = g_deep_state == 2 ? @"C: DeepRTTY reads 45.45 Bd / 170 Hz only"
         : g_deep_state == 3 ? @"C: DeepRTTY not available"
-        : S.deep_mode ? @"C: DeepRTTY (neural, ~4 s late)" : @"C: DeepRTTY (neural, ~1.5 s late)";
+        : S.deep_mode ? @"C: DeepRTTY (neural, ~4 s late)" : @"C: DeepRTTY (neural, ~1 s late)";
     if (S.dxl_on && p.k == S.to_app) t = [t stringByAppendingString:@"   → DXLog"];
     p.label.stringValue = t;
   }

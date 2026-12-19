@@ -96,7 +96,7 @@ typedef struct {
   int     span;          /* spectrum span around the pair, Hz; 0 = 0..3 kHz */
   int     agc;           /* auto scale of the spectrum, 1..20 dB/div (0.5.3) */
   int     deep_on;       /* decoder C (DeepRTTY) and its window (0.6.0)      */
-  int     deep_mode;     /* C: 0 fast (6-s windows every 0.5 s), 1 low CPU   */
+  int     deep_mode;     /* C: 0 fast (6-s windows every 0.25 s), 1 low CPU  */
   int     fsize[3];      /* the panes' font size, pt (0.6.1)                 */
   /* 0.7.0: a compact window */
   int     show_tx, show_ctl, show_spec;  /* TX bar, controls bar, spectrum  */
@@ -530,11 +530,12 @@ static void dsp_rebuild_locked(void) {
     if (deep_net_error()) g_deep_state = 3;
     else if (fabs(S.baud - 45.45) > 3.0 || fabs(shift - 170.0) > 15.0) g_deep_state = 2;
     else {
-      /* fast: 6-s windows every 0.5 s, text ~1.5 s late, ~8 % of a core
-       * with AVX2; low CPU: 8-s windows every 2 s, ~4 s late, ~2 %. The
-       * same copy on the test sets (0.6.1); 0.6.0 had 12 s every 4 s. */
-      g_deep = deep_new(AUDIO_FS, S.mark, S.space, S.rev, S.deep_mode ? 2.0 : 0.5);
-      if (g_deep) deep_set_window(g_deep, S.deep_mode ? 8.0 : 6.0, 0.5);
+      /* fast: 6-s windows every 0.25 s, edge guard 0.25 s, text ~0.9 s
+       * late, ~15 % of a core with AVX2; low CPU: 8-s windows every 2 s,
+       * ~3.6 s late, ~2 %. 1.0.1: was 0.5 s / 0.5 s (~1.45 s): set1 the
+       * same copy, set2 CER 14.0 -> 14.4 %, calls 177/270 both. */
+      g_deep = deep_new(AUDIO_FS, S.mark, S.space, S.rev, S.deep_mode ? 2.0 : 0.25);
+      if (g_deep) deep_set_window(g_deep, S.deep_mode ? 8.0 : 6.0, 0.25);
       deep_lex_apply();
       g_deep_state = g_deep ? 1 : 3;
     }
@@ -591,14 +592,14 @@ static DWORD WINAPI deep_thread(LPVOID arg) {
     EnterCriticalSection(&g_lock);
     if (g_deep && deep_take(g_deep, win, &start, &idx)) { got = 1; gen = g_deep_gen; wl = deep_window_len(g_deep); }
     LeaveCriticalSection(&g_lock);
-    if (!got) { Sleep(50); continue; }
+    if (!got) { Sleep(10); continue; }
     const DWORD t0 = GetTickCount();
     DeepTokens *t = deep_infer(win, wl, start, idx);
     {                     /* 0.8.2: does this PC keep up? (to the Settings log) */
       static DWORD sum, n, t_log;
       sum += GetTickCount() - t0;
       if (++n >= 20) {
-        const DWORD hop_ms = S.deep_mode ? 2000 : 500, avg = sum / n, now = GetTickCount();
+        const DWORD hop_ms = S.deep_mode ? 2000 : 250, avg = sum / n, now = GetTickCount();
         if (avg > hop_ms * 9 / 10 && now - t_log > 30000) {
           tci_log("! Dekoder C nestiha: okno trva %lu ms, krok je %lu ms. Text C pak chodi pozde a po davkach."
                   " Zkus Decode -> C low CPU.", (unsigned long)avg, (unsigned long)hop_ms);
@@ -4099,7 +4100,7 @@ static void tx_show(int c) {
 }
 /* the end of a TX: C's copy goes out once C has printed what it heard */
 static void tx_c_later(void) {
-  g_txc_due = GetTickCount() + (S.deep_mode ? 4500 : 2000);
+  g_txc_due = GetTickCount() + (S.deep_mode ? 4500 : 1500);
   if (!g_txc_due) g_txc_due = 1;
 }
 
@@ -4760,7 +4761,7 @@ static void on_tick(void) {
       SetWindowTextW(h_lab[2], g_deep_state == 2 ? L"C: DeepRTTY reads 45.45 Bd / 170 Hz only"
                              : g_deep_state == 3 ? L"C: DeepRTTY not available (network)"
                              : S.deep_mode ? L"C: DeepRTTY (neural, ~4 s late)"
-                             : L"C: DeepRTTY (neural, ~1.5 s late)");
+                             : L"C: DeepRTTY (neural, ~1 s late)");
     }
   }
   /* to the logger: one window live (A, B or C), or with "A+C"/"B+C" the

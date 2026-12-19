@@ -163,8 +163,8 @@ static void dsp_rebuild_locked(void) {
     if (deep_net_error()) g_deep_state = 3;
     else if (fabs(P.baud - 45.45) > 3.0 || fabs(shift - 170.0) > 15.0) g_deep_state = 2;
     else {
-      g_deep = deep_new(ENG_FS, P.mark, P.space, P.rev, P.deep_mode ? 2.0 : 0.5);
-      if (g_deep) deep_set_window(g_deep, P.deep_mode ? 8.0 : 6.0, 0.5);
+      g_deep = deep_new(ENG_FS, P.mark, P.space, P.rev, P.deep_mode ? 2.0 : 0.25);
+      if (g_deep) deep_set_window(g_deep, P.deep_mode ? 8.0 : 6.0, 0.25);
       deep_lex_apply();
       g_deep_state = g_deep ? 1 : 3;
     }
@@ -192,14 +192,14 @@ static DWORD deep_thread(LPVOID arg) {
     EnterCriticalSection(&g_lock);
     if (g_deep && deep_take(g_deep, win, &start, &idx)) { got = 1; gen = g_deep_gen; wl = deep_window_len(g_deep); }
     LeaveCriticalSection(&g_lock);
-    if (!got) { Sleep(50); continue; }
+    if (!got) { Sleep(10); continue; }
     const DWORD t0 = GetTickCount();
     DeepTokens *t = deep_infer(win, wl, start, idx);
     {
       static DWORD sum, n, t_log;
       sum += GetTickCount() - t0;
       if (++n >= 20) {
-        const DWORD hop_ms = P.deep_mode ? 2000 : 500, avg = sum / n, now = GetTickCount();
+        const DWORD hop_ms = P.deep_mode ? 2000 : 250, avg = sum / n, now = GetTickCount();
         if (avg > hop_ms * 9 / 10 && now - t_log > 30000) {
           tci_log("! Dekoder C nestiha: okno trva %lu ms, krok je %lu ms. Zkus C low CPU.",
                   (unsigned long)avg, (unsigned long)hop_ms);

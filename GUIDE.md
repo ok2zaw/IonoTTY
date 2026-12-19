@@ -188,11 +188,11 @@ printed what it heard before it. It also goes to the DXLog windows (1.5.0 or lat
 
 ### Decode
 - **C: DeepRTTY (neural)**: neural network. Best on weak and disturbed
-  signals, but only 45.45 Bd / 170 Hz, and the text is about 1.5 s late.
+  signals, but only 45.45 Bd / 170 Hz, and the text is about 1 s late.
 - **A: ML decoder**: strong in noise, QRM and slow fading.
 - **B: ATC + Bayes decoder**: strong in flutter and multipath.
 - **C: low CPU**: C runs less often. Delay is about 4 s, CPU load about 2 %
-  instead of 8 %. Good for slower PCs. When C cannot keep up on your PC, a
+  instead of 15 %. Good for slower PCs. When C cannot keep up on your PC, a
   warning appears in the log in Settings.
 - **C: read calls with the callsign list** (on by default): when C reads a
   word that looks like a call but is not in the callsign list (MASTER.SCP,
