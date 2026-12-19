@@ -106,6 +106,7 @@ namespace DXLog.net
                 HideSelection = false
             };
             _rtb.MouseDown += Rtb_MouseDown;
+            _rtb.MouseUp += Rtb_MouseUp;
             _rtb.MouseMove += Rtb_MouseMove;
             Controls.Add(_rtb);
             LoadConfig();
@@ -1016,10 +1017,34 @@ namespace DXLog.net
 
         private void Rtb_MouseDown(object sender, MouseEventArgs e)
         {
-            if (e.Button != MouseButtons.Left) return;   // pravé tlačítko = menu
-            int idx = _rtb.GetCharIndexFromPosition(e.Location);
+            _downLeft = e.Button == MouseButtons.Left;   // pravé tlačítko = menu
+            if (!_downLeft) return;
+            _downPt = e.Location;
+            _downMod = ModifierKeys;
+        }
+
+        // Přenos až po puštění tlačítka. Dřív se posílalo už při stisku: RichTextBox
+        // tou dobou ještě bral fokus a držel myš, DXlog pak občas nedostal Alt+W
+        // (nevymazal řádek) a nová značka se připsala za předchozí v poli Callsign.
+        // Tažení myší (výběr textu) nic nepřenáší.
+        private Point _downPt;
+        private Keys _downMod;
+        private bool _downLeft;
+
+        private void Rtb_MouseUp(object sender, MouseEventArgs e)
+        {
+            if (e.Button != MouseButtons.Left || !_downLeft) return;
+            _downLeft = false;
+            Size d = SystemInformation.DragSize;
+            if (Math.Abs(e.X - _downPt.X) > d.Width || Math.Abs(e.Y - _downPt.Y) > d.Height) return;
+            int idx = _rtb.GetCharIndexFromPosition(_downPt);
+            Keys mod = _downMod;
+            BeginInvoke((Action)(() => LeftClick(idx, mod)));
+        }
+
+        private void LeftClick(int idx, Keys mod)
+        {
             string text = _rtb.Text;
-            Keys mod = ModifierKeys;
 
             if ((mod & Keys.Control) == Keys.Control)
             {
@@ -1156,7 +1181,9 @@ namespace DXLog.net
             if (QtcTarget() != null) { PutToCurrentField(call); return; }   // okno QTC: jen aktuální pole
             _main.Activate();
             SendKeys.SendWait(WipeKey);        // Alt+W: vymaže vstupní řádek, kurzor skočí do Callsign
-            SendKeys.SendWait(Escape(call));
+            // Home + Shift+End: kdyby Alt+W nezabral, starou značku v poli přepíše
+            // (nová se nepřipíše za ni); po vymazání nevadí
+            SendKeys.SendWait("{HOME}+{END}" + Escape(call));
         }
 
         // Přepíše obsah pole, ve kterém v DXlogu právě stojí kurzor.

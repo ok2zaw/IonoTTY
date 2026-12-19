@@ -1,5 +1,11 @@
 # Changelog: DXLog decoder windows
 
+## 1.5.1 (2026-12-19)
+
+- Fix: clicking a callsign sometimes added it after the previous one in the DXLog Call field (`DL1ABCOK2XYZ`), and a second click was needed. The click is now sent when the mouse button is released, and the Call field is selected before typing, so the new callsign replaces whatever is there even if DXLog missed Alt+W.
+- Dragging the mouse to select text no longer sends anything to DXLog.
+- All windows (IonoTTY, UDP A/B, GRITTY).
+
 ## 1.5.0 (2026-12-19)
 
 - The text IonoTTY transmits now shows in every IonoTTY window too (main window, UDP A, UDP B), in its own colour (orange on a dark background, brown on a light one), on lines of its own. Needs IonoTTY built on 2026-12-19 or later, which sends it as `TX|…`.
