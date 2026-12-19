@@ -1,11 +1,17 @@
 # IonoTTY by OK2ZAW: Anleitung
 
-Programmversion 1.0.0. Die Anleitung beschreibt, was IonoTTY kann und wie
+Programmversion 1.0.1. Die Anleitung beschreibt, was IonoTTY kann und wie
 man es mit Logger und Funkgerät verbindet. Am Ende zeigt sie, wie die
 Kommunikation mit den DXLog-Fenstern und mit der EasyFSK/TinyFSK-Box
 aussieht.
 
 Andere Sprachen: [Čeština](NAVOD.md) · [English](GUIDE.md)
+
+**Neu in 1.0.1:**
+
+- **Decoder C schreibt schneller**: der Text kommt etwa 1 s statt 1,5 s
+  verzögert. Die Genauigkeit auf den Testaufnahmen ist fast gleich, die
+  CPU-Last etwa 15 % eines Kerns statt 8 % (C: low CPU bleibt bei 2 %).
 
 **Neu in 1.0.0:**
 

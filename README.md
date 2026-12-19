@@ -1,4 +1,4 @@
-# IonoTTY by OK2ZAW (1.0.0): RTTY for Windows with an MMTTY interface, and for macOS
+# IonoTTY by OK2ZAW (1.0.1): RTTY for Windows with an MMTTY interface, and for macOS
 
 IonoTTY takes audio from a sound card or over TCI, decodes RTTY and passes
 the text to a logger exactly like **MMTTY in remote mode**. A logger
@@ -442,6 +442,11 @@ shipped with the EXE).
 
 ## Changelog
 
+- **1.0.1:** decoder C prints its text sooner: about 0.9 s after the
+  signal instead of 1.5 s (6-s windows every 0.25 s, edge guard 0.25 s;
+  test sets: same copy on set1, CER 14.0 → 14.4 % on the hard set2, the
+  same calls). C now takes about 15 % of a core instead of 8 %; C: low CPU
+  stays at about 2 %.
 - **1.0.0:** decoder C reads call-like words again with the callsign list
   (MASTER.SCP / call history) and the calls already copied twice on the
   channel, by the network's own CTC likelihood (Decode → C: read calls with

@@ -8,12 +8,19 @@
 </head><body>
 <section id="ionotty-by-ok2zaw-anleitung" class="level1">
 <h1>IonoTTY by OK2ZAW: Anleitung</h1>
-<p>Programmversion 1.0.0. Die Anleitung beschreibt, was IonoTTY kann und
+<p>Programmversion 1.0.1. Die Anleitung beschreibt, was IonoTTY kann und
 wie man es mit Logger und Funkgerät verbindet. Am Ende zeigt sie, wie
 die Kommunikation mit den DXLog-Fenstern und mit der EasyFSK/TinyFSK-Box
 aussieht.</p>
 <p>Andere Sprachen: <a href="navod.html">Čeština</a> · <a
 href="guide.html">English</a></p>
+<p><strong>Neu in 1.0.1:</strong></p>
+<ul>
+<li><strong>Decoder C schreibt schneller</strong>: der Text kommt etwa 1
+s statt 1,5 s verzögert. Die Genauigkeit auf den Testaufnahmen ist fast
+gleich, die CPU-Last etwa 15 % eines Kerns statt 8 % (C: low CPU bleibt
+bei 2 %).</li>
+</ul>
 <p><strong>Neu in 1.0.0:</strong></p>
 <ul>
 <li><strong>Decoder C liest Rufzeichen mit der Rufzeichenliste</strong>
@@ -163,7 +170,10 @@ auf einmal.</p>
 ist ein sicheres Zeichen, Grau ein unsicheres. <strong>Ein blaues
 Rufzeichen in Klammern</strong> (z. B. <code>(OK2ZAW)</code>) ist ein
 Vorschlag aus den zusammengeführten Rufzeichendatenbanken (MASTER.SCP,
-LoTW, Call history). Gesendeter Text erscheint im Fenster A braun.</p>
+LoTW, Call history). Gesendeter Text erscheint in allen Fenstern (A, B
+und C) braun; im Fenster C kurz nach dem Ende der Sendung, wenn C fertig
+geschrieben hat, was es davor gehört hat. Er geht auch an die
+DXLog-Fenster (ab 1.5.0), in eigener Farbe.</p>
 <p><strong>Ein Doppelklick auf ein Rufzeichen</strong> in einem
 beliebigen Fenster schickt es an das DXLog-Fenster (<code>CALL|…</code>,
 siehe Kapitel 8).</p>
@@ -234,13 +244,13 @@ Ocean.</li>
 <ul>
 <li><strong>C: DeepRTTY (neural)</strong>: neuronales Netz. Liest
 schwache und gestörte Signale am besten, kann aber nur 45,45 Bd / 170
-Hz, und der Text kommt etwa 1,5 s verzögert.</li>
+Hz, und der Text kommt etwa 1 s verzögert.</li>
 <li><strong>A: ML decoder</strong>: stark bei Rauschen, QRM und
 langsamem Fading.</li>
 <li><strong>B: ATC + Bayes decoder</strong>: stark bei Flutter und
 Mehrwegeausbreitung.</li>
 <li><strong>C: low CPU</strong>: C rechnet seltener. Die Verzögerung
-beträgt etwa 4 s, die CPU-Last etwa 2 % statt 8 %. Geeignet für
+beträgt etwa 4 s, die CPU-Last etwa 2 % statt 15 %. Geeignet für
 schwächere PCs. Kommt C auf Ihrem PC nicht hinterher, erscheint eine
 Warnung im Log unter Settings.</li>
 <li><strong>C: read calls with the callsign list</strong> (standardmäßig
@@ -699,7 +709,9 @@ löscht:</p>
 <p>(<code>↵</code> ist das LF-Byte, das die Nachricht abschließt.)</p>
 <p>Das Fenster in DXLog hängt den Text an, <code>\n</code> bricht die
 Zeile um, <code>CALL</code> setzt das Rufzeichen in die Eingabezeile des
-Logs und <code>CLR</code> löscht das Fenster.</p>
+Logs und <code>CLR</code> löscht das Fenster. <code>TX|…</code> trägt
+den gesendeten Text (kodiert wie <code>TXT</code>); Fenster ab 1.5.0
+zeigen ihn in anderer Farbe, ältere ignorieren ihn.</p>
 <p>Test ohne DXLog: das Fenster in DXLog schließen und ausführen</p>
 <pre><code>python -c &quot;import socket;s=socket.socket(2,2);s.bind((&#39;127.0.0.1&#39;,52060));[print(s.recv(2000)) for _ in iter(int,1)]&quot;</code></pre>
 <p>Ausgegeben wird z. B. <code>b'HELLO|IonoTTY 0.10.0\n'</code>,

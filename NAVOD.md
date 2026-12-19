@@ -1,10 +1,16 @@
 # IonoTTY by OK2ZAW: návod
 
-Verze programu 1.0.0. Návod popisuje, co IonoTTY umí, jak ho zapojit
+Verze programu 1.0.1. Návod popisuje, co IonoTTY umí, jak ho zapojit
 s loggerem a rádiem, a na konci ukazuje, jak vypadá komunikace s okny
 DXLogu a s krabičkou EasyFSK/TinyFSK.
 
 Další jazyky: [English](GUIDE.md) · [Deutsch](ANLEITUNG.md)
+
+**Novinky ve verzi 1.0.1:**
+
+- **Dekodér C píše rychleji**: text má asi 1 s zpoždění místo 1,5 s.
+  Přesnost je na testovacích nahrávkách skoro stejná, zátěž CPU asi
+  15 % jádra místo 8 % (C: low CPU zůstává na 2 %).
 
 **Novinky ve verzi 1.0.0:**
 

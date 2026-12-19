@@ -8,11 +8,17 @@
 </head><body>
 <section id="ionotty-by-ok2zaw-návod" class="level1">
 <h1>IonoTTY by OK2ZAW: návod</h1>
-<p>Verze programu 1.0.0. Návod popisuje, co IonoTTY umí, jak ho zapojit
+<p>Verze programu 1.0.1. Návod popisuje, co IonoTTY umí, jak ho zapojit
 s loggerem a rádiem, a na konci ukazuje, jak vypadá komunikace s okny
 DXLogu a s krabičkou EasyFSK/TinyFSK.</p>
 <p>Další jazyky: <a href="guide.html">English</a> · <a
 href="anleitung.html">Deutsch</a></p>
+<p><strong>Novinky ve verzi 1.0.1:</strong></p>
+<ul>
+<li><strong>Dekodér C píše rychleji</strong>: text má asi 1 s zpoždění
+místo 1,5 s. Přesnost je na testovacích nahrávkách skoro stejná, zátěž
+CPU asi 15 % jádra místo 8 % (C: low CPU zůstává na 2 %).</li>
+</ul>
 <p><strong>Novinky ve verzi 1.0.0:</strong></p>
 <ul>
 <li><strong>Dekodér C čte značky se seznamem značek</strong> (Decode →
@@ -151,8 +157,10 @@ Dvojklik na táhlo vrátí automatickou velikost, všechno naráz vrátí View
 <p>Barva znaku v okně ukazuje jistotu dekodéru: černá je jistý znak,
 šedá nejistý. <strong>Modrá značka v závorce</strong> (např.
 <code>(OK2ZAW)</code>) je návrh ze sloučených databází značek
-(MASTER.SCP, LoTW, call history). Hnědě se v okně A ukazuje odvysílaný
-text.</p>
+(MASTER.SCP, LoTW, call history). Hnědě se ve všech oknech (A, B i C)
+ukazuje odvysílaný text; v okně C až chvíli po konci vysílání, až C
+dopíše, co slyšel před ním. Do oken v DXLogu (od verze 1.5.0) jde také,
+jinou barvou.</p>
 <p><strong>Dvojklik na značku</strong> v kterémkoli okně ji pošle do
 okna DXLogu (<code>CALL|…</code>, viz kapitola 8).</p>
 </section>
@@ -219,14 +227,14 @@ Ocean.</li>
 <h3>Decode</h3>
 <ul>
 <li><strong>C: DeepRTTY (neural)</strong>: neuronová síť. Nejlépe čte
-slabé a rušené signály, ale umí jen 45,45 Bd / 170 Hz a text má asi 1,5
-s zpoždění.</li>
+slabé a rušené signály, ale umí jen 45,45 Bd / 170 Hz a text má asi 1 s
+zpoždění.</li>
 <li><strong>A: ML decoder</strong>: silný v šumu, v QRM a při pomalém
 úniku.</li>
 <li><strong>B: ATC + Bayes decoder</strong>: silný ve flutteru a při
 vícecestném šíření.</li>
 <li><strong>C: low CPU</strong>: C počítá méně často. Zpoždění je asi 4
-s, zátěž CPU asi 2 % místo 8 %. Hodí se pro slabší PC. Když C na vašem
+s, zátěž CPU asi 2 % místo 15 %. Hodí se pro slabší PC. Když C na vašem
 PC nestíhá, objeví se varování v logu v Settings.</li>
 <li><strong>C: read calls with the callsign list</strong> (výchozí
 zapnuto): když C přečte slovo, které vypadá jako značka, ale není v
@@ -657,7 +665,9 @@ uživatel dvojklikne na značku a pak smaže okno:</p>
 <p>(<code>↵</code> je bajt LF, který zprávu ukončuje.)</p>
 <p>Okno v DXLogu text skládá za sebe, <code>\n</code> zalomí řádek,
 <code>CALL</code> vloží značku do logovacího řádku a <code>CLR</code>
-smaže okno.</p>
+smaže okno. <code>TX|…</code> nese odvysílaný text (kódovaný stejně jako
+<code>TXT</code>); okna od verze 1.5.0 ho píší jinou barvou, starší ho
+ignorují.</p>
 <p>Kontrola bez DXLogu: zavřete okno v DXLogu a spusťte</p>
 <pre><code>python -c &quot;import socket;s=socket.socket(2,2);s.bind((&#39;127.0.0.1&#39;,52060));[print(s.recv(2000)) for _ in iter(int,1)]&quot;</code></pre>
 <p>Vypíše se např. <code>b'HELLO|IonoTTY 0.10.0\n'</code>,

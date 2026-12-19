@@ -60,8 +60,8 @@
 #include "mmtty_proto.h"
 
 #define APP_NAME    L"IonoTTY by OK2ZAW"
-#define APP_VERSION "1.0.0"
-#define APP_VERSION_W L"1.0.0"
+#define APP_VERSION "1.0.1"
+#define APP_VERSION_W L"1.0.1"
 #define VERID       "Ver1.70"        /* what hosts read from verMMTTY      */
 #define AUDIO_FS    11025.0
 #define TICK_MS     100

@@ -8,12 +8,19 @@
 </head><body>
 <section id="ionotty-by-ok2zaw-user-guide" class="level1">
 <h1>IonoTTY by OK2ZAW: user guide</h1>
-<p>Program version 1.0.0. This guide describes what IonoTTY can do and
+<p>Program version 1.0.1. This guide describes what IonoTTY can do and
 how to connect it to a logger and a radio. At the end it shows what the
 communication with the DXLog windows and with the EasyFSK/TinyFSK box
 looks like.</p>
 <p>Other languages: <a href="navod.html">Čeština</a> · <a
 href="anleitung.html">Deutsch</a></p>
+<p><strong>New in 1.0.1:</strong></p>
+<ul>
+<li><strong>Decoder C prints sooner</strong>: the text is about 1 s late
+instead of 1.5 s. The copy on the test recordings is almost the same;
+CPU load is about 15 % of a core instead of 8 % (C: low CPU stays at 2
+%).</li>
+</ul>
 <p><strong>New in 1.0.0:</strong></p>
 <ul>
 <li><strong>Decoder C reads calls with the callsign list</strong>
@@ -156,7 +163,10 @@ Reset pane sizes resets them all.</p>
 sure character, grey an unsure one. <strong>A blue call in
 brackets</strong> (e.g. <code>(OK2ZAW)</code>) is a suggestion from the
 merged callsign databases (MASTER.SCP, LoTW, call history). Transmitted
-text is shown in brown in pane A.</p>
+text is shown in brown in every pane (A, B and C); in pane C a moment
+after the end of the transmission, once C has printed what it heard
+before it. It also goes to the DXLog windows (1.5.0 or later), in its
+own colour.</p>
 <p><strong>Double-clicking a call</strong> in any pane sends it to the
 DXLog window (<code>CALL|…</code>, see chapter 8).</p>
 </section>
@@ -223,13 +233,13 @@ Gold, Grey, Inferno, Viridis, Green phosphor, Ocean.</li>
 <ul>
 <li><strong>C: DeepRTTY (neural)</strong>: neural network. Best on weak
 and disturbed signals, but only 45.45 Bd / 170 Hz, and the text is about
-1.5 s late.</li>
+1 s late.</li>
 <li><strong>A: ML decoder</strong>: strong in noise, QRM and slow
 fading.</li>
 <li><strong>B: ATC + Bayes decoder</strong>: strong in flutter and
 multipath.</li>
 <li><strong>C: low CPU</strong>: C runs less often. Delay is about 4 s,
-CPU load about 2 % instead of 8 %. Good for slower PCs. When C cannot
+CPU load about 2 % instead of 15 %. Good for slower PCs. When C cannot
 keep up on your PC, a warning appears in the log in Settings.</li>
 <li><strong>C: read calls with the callsign list</strong> (on by
 default): when C reads a word that looks like a call but is not in the
@@ -678,7 +688,9 @@ the user double-clicks the call and then clears the pane:</p>
 <p>(<code>↵</code> is the LF byte that ends the message.)</p>
 <p>The DXLog window appends the text, <code>\n</code> starts a new line,
 <code>CALL</code> puts the call into the log entry line and
-<code>CLR</code> clears the window.</p>
+<code>CLR</code> clears the window. <code>TX|…</code> carries the
+transmitted text (coded like <code>TXT</code>); windows 1.5.0 or later
+show it in another colour, older ones ignore it.</p>
 <p>Check without DXLog: close the window in DXLog and run</p>
 <pre><code>python -c &quot;import socket;s=socket.socket(2,2);s.bind((&#39;127.0.0.1&#39;,52060));[print(s.recv(2000)) for _ in iter(int,1)]&quot;</code></pre>
 <p>It prints e.g. <code>b'HELLO|IonoTTY 0.10.0\n'</code>,
