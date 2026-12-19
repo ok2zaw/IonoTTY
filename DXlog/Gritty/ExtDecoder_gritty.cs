@@ -60,8 +60,9 @@ namespace DXLog.net
         private string ScpFile = "";
         private readonly System.Collections.Generic.HashSet<string> _scp =
             new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        private readonly System.Collections.Generic.HashSet<string> _worked =
-            new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // značky v logu DXlogu i s pásmem; podbarví se jen ty z aktuálního pásma
+        private readonly IonoWorkedBands _worked = new IonoWorkedBands();
+        private int _curBand = IonoWorkedBands.Unknown;
 
         private static string IniPath => System.IO.Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -130,6 +131,7 @@ namespace DXLog.net
                 if (_main != null)
                     _main.NewQSOSaved += new FrmMain.NewQSOSavedEvent(MainForm_NewQSOSaved);
                 LoadWorked();
+                _curBand = IonoWorkedBands.CurrentBand(_cdata);
                 LoadScp();
                 StartFocusWatch();
                 Rehighlight(0);
@@ -338,7 +340,7 @@ namespace DXLog.net
         }
 
         // ================= kontrola značek =================
-        // Značky už uložené v aktuálním logu DXlogu (bez ohledu na pásmo).
+        // Značky už uložené v aktuálním logu DXlogu, s pásmem každého QSO.
         private void LoadWorked()
         {
             _worked.Clear();
@@ -346,7 +348,10 @@ namespace DXLog.net
             {
                 if (_cdata?.QSOList == null) return;
                 for (int i = 0; i < _cdata.QSOList.Count; i++)
-                    _worked.Add(_cdata.QSOList[i].Callsign);
+                {
+                    var q = _cdata.QSOList[i];
+                    _worked.AddQso(q, q.Callsign);
+                }
             }
             catch { }
         }
@@ -354,7 +359,7 @@ namespace DXLog.net
         private void MainForm_NewQSOSaved(DXQSO qso)
         {
             if (InvokeRequired) { BeginInvoke((Action)(() => MainForm_NewQSOSaved(qso))); return; }
-            if (qso != null && !string.IsNullOrEmpty(qso.Callsign)) _worked.Add(qso.Callsign);
+            if (qso != null && !string.IsNullOrEmpty(qso.Callsign)) _worked.AddQso(qso, qso.Callsign);
             Rehighlight(0);
         }
 
@@ -433,7 +438,7 @@ namespace DXLog.net
         private string CallInfo(string call)
         {
             var sb = new StringBuilder(call);
-            if (_worked.Contains(call)) sb.Append(" – already in log");
+            if (_worked.Contains(call, _curBand)) sb.Append(" – already in log on this band");
             if (!UseScp || _scp.Count == 0) { sb.Append(_scp.Count == 0 && UseScp ? " (MASTER.SCP not loaded)" : ""); return sb.ToString(); }
             if (_scp.Contains(call)) { sb.Append(" – in MASTER.SCP"); return sb.ToString(); }
             sb.Append(" – NOT in MASTER.SCP");
@@ -472,7 +477,7 @@ namespace DXLog.net
 
         private Color? HlColorFor(string call)
         {
-            if (_worked.Contains(call)) return DupeBack;
+            if (_worked.Contains(call, _curBand)) return DupeBack;
             if (UseScp && _scp.Count > 0 && !_scp.Contains(call)) return UnknownBack;
             return CallBack;
         }
@@ -1141,6 +1146,9 @@ namespace DXLog.net
             _focusTimer = new System.Windows.Forms.Timer { Interval = 250 };
             _focusTimer.Tick += (s, e) =>
             {
+                // přepnutí pásma v DXlogu -> přebarvit značky
+                int band = IonoWorkedBands.CurrentBand(_cdata);
+                if (band != _curBand) { _curBand = band; Rehighlight(0); }
                 Form f = Form.ActiveForm;
                 if (f == null || f == this) return;
                 if (f == _main) _qtcForm = null;

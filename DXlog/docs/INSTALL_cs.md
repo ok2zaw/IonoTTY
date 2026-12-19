@@ -104,7 +104,7 @@ Každá značka v textu dostane **barevné pozadí**:
 | Pozadí (výchozí) | Význam |
 |---|---|
 | **Modrá** `#00468C` | Nová značka (a je v MASTER.SCP, pokud je kontrola zapnutá). |
-| **Šedá** `#6E6E6E` | Značka už je v aktuálním logu DXLogu (na kterémkoli pásmu). Okno se aktualizuje po každém uloženém spojení. |
+| **Šedá** `#6E6E6E` | Značka už je v aktuálním logu DXLogu **na pásmu, na kterém právě jsi** (stanice spojená jen na jiném pásmu zůstane modrá). Okno se aktualizuje po každém uloženém spojení a po přepnutí pásma. |
 | **Oranžová** `#965000` | Značka není v MASTER.SCP, nejspíš jde o chybu dekódování. |
 
 V okně GRITTY jsou **nejisté znaky** (GRITTY je označuje jako weak) zobrazené šedým písmem. Dodatečné opravy z GRITTY přepisují znaky, které už jsou na obrazovce.

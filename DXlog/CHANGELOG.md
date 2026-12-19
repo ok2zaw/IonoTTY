@@ -1,5 +1,12 @@
 # Changelog: DXLog decoder windows
 
+## 1.5.2 (2026-12-19)
+
+- A callsign is now gray ("already in log") only if it is in the log **on the band you are on now**. A station worked only on another band stays blue, so you can see it is a new QSO here. The tooltip says "already in log on this band".
+- The colours change as soon as you switch band in DXLog (the focused radio; in SO2V VFO A or B).
+- If DXLog gives no frequency (e.g. no band set yet), the window falls back to the old behaviour: in the log on any band = gray.
+- All windows (IonoTTY, UDP A/B, GRITTY; GRITTY DLL 1.2.1).
+
 ## 1.5.1 (2026-12-19)
 
 - Fix: clicking a callsign sometimes added it after the previous one in the DXLog Call field (`DL1ABCOK2XYZ`), and a second click was needed. The click is now sent when the mouse button is released, and the Call field is selected before typing, so the new callsign replaces whatever is there even if DXLog missed Alt+W.
