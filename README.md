@@ -298,7 +298,9 @@ in `txBuffCount` in shared memory. Decoding pauses while transmitting.
   after the audio has played out, `\` on abort. PTT drops only after the
   device's buffers have played out. ini: `out_device`, `out_channel`,
   `out_level_db_neg`, `afsk_ptt` (0 none, 1 RTS, 2 DTR, 3 RTS+DTR, 4 EasyFSK),
-  `ptt_com`. Tests: `IONOTTY_AUDIO_NULL=1` (null output device),
+  `ptt_com`, `out_latency_ms` (audio held by a virtual cable / SDR driver:
+  PTT stays that much longer, also after an abort, which otherwise fades the
+  tones and drops PTT after the device has played out). Tests: `IONOTTY_AUDIO_NULL=1` (null output device),
   `IONOTTY_TXRAW=file` (what goes out, raw float32 mono).
 - **TCI log >>** in Settings shows connection attempts and errors, the
   WebSocket handshake, commands to and from the server and an audio summary

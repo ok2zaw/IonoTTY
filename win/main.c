@@ -140,6 +140,9 @@ typedef struct {
   int     out_level_db;          /* -40..0 dBFS, the tones' peak           */
   int     afsk_ptt;              /* PTT_*                                  */
   int     ptt_com;               /* COM port for RTS / DTR PTT             */
+  int     out_latency_ms;        /* audio held outside IonoTTY (virtual cable,
+                                  * SDR driver): PTT stays on so long after the
+                                  * last tone, also after an abort            */
 } Settings;
 
 /* how AFSK from the sound card keys the radio */
@@ -288,6 +291,8 @@ static void settings_load(void) {
   S.afsk_ptt = ini_get_i(L"afsk_ptt", PTT_NONE);
   if (S.afsk_ptt < 0 || S.afsk_ptt >= PTT_N) S.afsk_ptt = PTT_NONE;
   S.ptt_com = ini_get_i(L"ptt_com", 1);
+  S.out_latency_ms = ini_get_i(L"out_latency_ms", 0);
+  if (S.out_latency_ms < 0 || S.out_latency_ms > 3000) S.out_latency_ms = 0;
   if (S.ptt_com < 1 || S.ptt_com > 32) S.ptt_com = 1;
   S.fsk_com = ini_get_i(L"fsk_com", S.fsk_com);
   S.fsk_baud = ini_get_i(L"fsk_baud", S.fsk_baud);
@@ -388,6 +393,7 @@ static void settings_save(void) {
   ini_set_i(L"out_level_db_neg", -S.out_level_db);
   ini_set_i(L"afsk_ptt", S.afsk_ptt);
   ini_set_i(L"ptt_com", S.ptt_com);
+  ini_set_i(L"out_latency_ms", S.out_latency_ms);
   ini_set_i(L"fsk_com", S.fsk_com);
   ini_set_i(L"fsk_baud", S.fsk_baud);
   ini_set_opt(L"fsk_polarity", S.fsk_pol);
@@ -4115,7 +4121,7 @@ static int out_drain_ms(void) {
   if (!g_odev_ok) return 0;
   const double r = g_odev.playback.internalSampleRate ? g_odev.playback.internalSampleRate : 48000.0;
   const double p = g_odev.playback.internalPeriods ? g_odev.playback.internalPeriods : 3;
-  return (int)(1000.0 * g_odev.playback.internalPeriodSizeInFrames * p / r) + 60;
+  return (int)(1000.0 * g_odev.playback.internalPeriodSizeInFrames * p / r) + 60 + S.out_latency_ms;
 }
 
 static void out_close(void) {
@@ -4476,6 +4482,22 @@ static void tx_abort(void) {
     if (S.tx_out == 1 && g_txs != TXS_RX) tci_cmd(g_tci, "TRX:0,false;");
     if (S.tx_out == 3 && g_txs != TXS_RX && S.afsk_ptt == PTT_EASYFSK && g_fsk) fsk_write(g_fsk, "\\", 1);
   }
+  /* sound card with PTT of its own: the tones fade out at once, but PTT
+   * stays until what the output holds has played out (WM_TXDRAIN, then
+   * ID_T_DRAIN). Dropped earlier, the rest of the text waited in a virtual
+   * cable / SDR driver and went out at the start of the next TX. */
+  if (S.tx_out == 3 && g_txs != TXS_RX && S.afsk_ptt != PTT_EASYFSK && g_odev_ok) {
+    EnterCriticalSection(&g_txlock);
+    g_tx_end = 1;
+    const int rendering = g_tci_tx && g_afsk && g_afsk_started;
+    if (!rendering) g_tci_tx = 0;
+    LeaveCriticalSection(&g_txlock);
+    g_txs = TXS_DRAIN;
+    if (!rendering) SetTimer(g_hwnd, ID_T_DRAIN, (UINT)out_drain_ms(), NULL);
+    tci_log("AFSK: abort, PTT po dohrani (%d ms)", out_drain_ms());
+    tx_status();
+    return;
+  }
   tx_finish();
 }
 
@@ -4787,6 +4809,7 @@ static void ef_show(void) {
 #define ID_AF_COM    1207
 #define ID_AF_NOTE   1208
 #define ID_AF_TONES  1209
+#define ID_AF_LAT    1210
 
 static void af_fill_devices(void) {
   HWND c = GetDlgItem(g_af_w, ID_AF_DEV);
@@ -4831,6 +4854,19 @@ static LRESULT CALLBACK af_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     const int id = LOWORD(w), code = HIWORD(w);
     if (id == IDOK || id == IDCANCEL) { SetFocus(h); DestroyWindow(h); return 0; }
     if (id == ID_AF_TUNE) { if (g_tune) tune_stop(0); else tune_start(); return 0; }
+    if (id == ID_AF_LAT && code == EN_KILLFOCUS) {
+      wchar_t b[16];
+      GetDlgItemTextW(h, ID_AF_LAT, b, 16);
+      int v = _wtoi(b);
+      if (v < 0) v = 0;
+      if (v > 3000) v = 3000;
+      S.out_latency_ms = v;
+      swprintf(b, 16, L"%d", v);
+      SetDlgItemTextW(h, ID_AF_LAT, b);
+      settings_save();
+      af_win_refresh();
+      return 0;
+    }
     if (code != CBN_SELCHANGE) return 0;
     if (id == ID_AF_CHAN) {
       S.out_chan = (int)SendDlgItemMessageW(h, ID_AF_CHAN, CB_GETCURSEL, 0, 0);
@@ -4935,6 +4971,12 @@ static void af_show(void) {
   SendMessageW(ch, CB_ADDSTRING, 0, (LPARAM)L"Left only");
   SendMessageW(ch, CB_ADDSTRING, 0, (LPARAM)L"Right only");
   SendMessageW(ch, CB_SETCURSEL, S.out_chan, 0);
+  af_ctl(L"STATIC", L"Extra latency, ms:", SS_LEFT, 0, LX + 140, y + 3, 120, 18);
+  {
+    wchar_t b[16];
+    swprintf(b, 16, L"%d", S.out_latency_ms);
+    af_ctl(L"EDIT", b, ES_NUMBER | WS_TABSTOP, ID_AF_LAT, LX + 262, y, 60, 22);
+  }
   y += 32;
   af_ctl(L"STATIC", L"Level:", SS_LEFT, 0, M, y + 5, LX - M, 18);
   HWND tb = af_ctl(TRACKBAR_CLASSW, L"", TBS_HORZ | TBS_AUTOTICKS | WS_TABSTOP, ID_AF_LEVEL, LX - 4, y, 210, 28);
@@ -4967,9 +5009,10 @@ static void af_show(void) {
          L"Silence with PTT on before / after the tones: Settings \x2192 PTT lead / tail. The EasyFSK box uses the port "
          L"in Settings and its own PTT / PA times (EasyFSK window); the tones wait for its leads. "
          L"Set the level with Tune so that the radio shows no ALC, and the power with the radio's power "
-         L"control. Turn off Windows sound effects (enhancements) on this output.",
-         SS_LEFT, ID_AF_NOTE, M, y, W - 2 * M, 66);
-  y += 72;
+         L"control. Turn off Windows sound effects (enhancements) on this output. Extra latency: audio a "
+         L"virtual cable or SDR driver still holds; PTT stays on that much longer, also after Stop / Esc.",
+         SS_LEFT, ID_AF_NOTE, M, y, W - 2 * M, 80);
+  y += 86;
   HWND ok = af_ctl(L"BUTTON", L"Close", BS_PUSHBUTTON | WS_TABSTOP | BS_DEFPUSHBUTTON, IDOK, W - M - 86, y, 86, 26);
   y += 26 + M;
   af_fill_devices();

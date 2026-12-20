@@ -430,7 +430,13 @@ a vysílání přes TCI.
 6. Ticho s PTT před tóny a po nich nastavíte v Settings (PTT lead / tail ms).
    Tón začne hned zarážkou (1,5 bitu mark) a skončí posledním stop bitem.
 7. PTT se pustí až po dohrání zvuku z bufferu (obvykle 50–100 ms), takže se
-   poslední znak neusekne. Stop nebo abort z loggeru pustí PTT hned.
+   poslední znak neusekne. Stop nebo Esc z loggeru utne tóny hned a PTT
+   pustí po dohrání bufferu.
+8. **Extra latency, ms**: když jde zvuk přes virtuální kabel nebo ovladač
+   SDR (např. VAC do ExpertSDR), drží ještě kus zvuku mimo IonoTTY. Když
+   začátek dalšího vysílání přehrává zbytek předchozího textu, nastavte sem
+   zpoždění toho řetězce (typicky 200–1000 ms). O tolik déle zůstane PTT
+   po posledním tónu i po Stop / Esc. U skutečné zvukové karty nechte 0.
 
 ## 7. Řešení problémů
 

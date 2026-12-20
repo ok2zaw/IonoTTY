@@ -452,8 +452,14 @@ receive from the sound card and transmit over TCI.
    ms). The tone starts with one stop bit (1.5 bits of mark) and ends with
    the last stop bit.
 7. PTT drops only once the buffered audio has played out (usually
-   50–100 ms), so the last character is not cut. Stop, or an abort from the
-   logger, drops PTT at once.
+   50–100 ms), so the last character is not cut. Stop, or Esc in the
+   logger, cuts the tones at once and drops PTT once the buffers have
+   played out.
+8. **Extra latency, ms**: a virtual cable or an SDR driver (e.g. VAC into
+   ExpertSDR) still holds some audio outside IonoTTY. If the next
+   transmission starts with the rest of the previous text, enter that
+   chain's delay here (typically 200–1000 ms). PTT stays on that much longer
+   after the last tone, also after Stop / Esc. Leave 0 for a real sound card.
 
 ## 7. Troubleshooting
 

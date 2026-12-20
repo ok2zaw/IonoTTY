@@ -476,8 +476,14 @@ von der Soundkarte und Senden über TCI.
    Der Ton beginnt mit einem Stoppbit (1,5 Bit Mark) und endet mit dem
    letzten Stoppbit.
 7. PTT fällt erst, wenn der gepufferte Ton ausgespielt ist (meist
-   50–100 ms), das letzte Zeichen wird nicht abgeschnitten. Stop oder ein
-   Abbruch aus dem Logger lässt PTT sofort fallen.
+   50–100 ms), das letzte Zeichen wird nicht abgeschnitten. Stop oder Esc
+   im Logger bricht die Töne sofort ab, PTT fällt nach dem Ausspielen der
+   Puffer.
+8. **Extra latency, ms**: ein virtuelles Kabel oder ein SDR-Treiber (z. B.
+   VAC zu ExpertSDR) hält noch Ton außerhalb von IonoTTY. Beginnt die
+   nächste Sendung mit dem Rest des vorigen Textes, hier die Verzögerung
+   dieser Kette eintragen (typisch 200–1000 ms). PTT bleibt so viel länger
+   nach dem letzten Ton, auch nach Stop / Esc. Bei einer echten Soundkarte 0.
 
 ## 7. Fehlersuche
 
