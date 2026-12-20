@@ -66,6 +66,7 @@
 #define VERID       "Ver1.70"        /* what hosts read from verMMTTY      */
 #define AUDIO_FS    11025.0
 #define TICK_MS     100
+#define TX_LEADTAIL_MIN 30           /* ms: PTT lead / tail never shorter */
 
 /* ---- settings ------------------------------------------------------------ */
 
@@ -302,6 +303,11 @@ static void settings_load(void) {
   S.tci_port = ini_get_i(L"tci_port", S.tci_port);
   S.tx_lead_ms = ini_get_i(L"tx_lead_ms", S.tx_lead_ms);
   S.tx_tail_ms = ini_get_i(L"tx_tail_ms", S.tx_tail_ms);
+  /* PTT lead / tail: at least 30 ms of silence (the relays switch without RF) */
+  if (S.tx_lead_ms < TX_LEADTAIL_MIN) S.tx_lead_ms = TX_LEADTAIL_MIN;
+  if (S.tx_tail_ms < TX_LEADTAIL_MIN) S.tx_tail_ms = TX_LEADTAIL_MIN;
+  if (S.tx_lead_ms > 3000) S.tx_lead_ms = 3000;
+  if (S.tx_tail_ms > 3000) S.tx_tail_ms = 3000;
   S.db_scp = ini_get_i(L"db_scp", 1) != 0;
   S.db_cty = ini_get_i(L"db_cty", 1) != 0;
   S.db_lotw = ini_get_i(L"db_lotw", 0) != 0;
@@ -5754,9 +5760,11 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       wchar_t b[32];
       GetWindowTextW(id == ID_LEAD ? h_lead : h_tail, b, 32);
       int v = _wtoi(b);
-      if (v < 0) v = 0;
+      if (v < TX_LEADTAIL_MIN) v = TX_LEADTAIL_MIN;   /* PTT lead / tail: 30 ms at least */
       if (v > 3000) v = 3000;
       if (id == ID_LEAD) S.tx_lead_ms = v; else S.tx_tail_ms = v;
+      swprintf(b, 32, L"%d", v);               /* a clamped value shows */
+      SetWindowTextW(id == ID_LEAD ? h_lead : h_tail, b);
     } else if ((id == ID_SCP || id == ID_SCP2APP) && code == BN_CLICKED) {
       S.scp_on = SendMessageW(h_scp, BM_GETCHECK, 0, 0) == BST_CHECKED;
       S.sugg_to_app = SendMessageW(h_scp2app, BM_GETCHECK, 0, 0) == BST_CHECKED;

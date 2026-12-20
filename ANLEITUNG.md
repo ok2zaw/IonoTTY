@@ -235,7 +235,7 @@ Ein ausgeschalteter Decoder verschwindet mitsamt seinem Fenster.
 | EasyFSK port | COM-Port der Box |
 | TCI server | Adresse und Port, Standard `localhost:40001` |
 | TCI log >> | öffnet das Diagnose-Log (TCI, DXLog UDP, Warnungen von Decoder C) mit den Tasten Reconnect, Copy und Clear |
-| PTT lead / tail ms | AFSK (TCI und Soundkarte): Stille mit PTT vor dem ersten und nach dem letzten Ton. Das Funkgerät schaltet um und beruhigt sich ohne HF; kein Träger vor oder nach dem Text (Standard 150 / 50 ms) |
+| PTT lead / tail ms | AFSK (TCI und Soundkarte): Stille mit PTT vor dem ersten und nach dem letzten Ton. Das Funkgerät schaltet um und beruhigt sich ohne HF; kein Träger vor oder nach dem Text (Standard 150 / 50 ms, mindestens 30 ms) |
 | Mark / shift / baud, HAM | Mark ist das Preset: 1275, 1615 oder 2125 wählen oder eigenen Wert eingeben. HAM (auch die Taste HAM am ersten Decoderfenster) setzt Preset / 170 / 45,45 |
 | DXLog UDP | Send text (ein/aus), IP-Adresse und Port des DXLog-Fensters |
 | Per decoder UDP | C, A, B: jeder Decoder sendet seinen eigenen Text an seinen eigenen Port (Standard 52061, 52062, 52063, aus) |
