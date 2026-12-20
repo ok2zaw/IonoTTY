@@ -235,7 +235,7 @@ Ein ausgeschalteter Decoder verschwindet mitsamt seinem Fenster.
 | EasyFSK port | COM-Port der Box |
 | TCI server | Adresse und Port, Standard `localhost:40001` |
 | TCI log >> | öffnet das Diagnose-Log (TCI, DXLog UDP, Warnungen von Decoder C) mit den Tasten Reconnect, Copy und Clear |
-| AFSK lead / tail ms | Mark vor dem ersten und nach dem letzten Zeichen bei AFSK (TCI und Soundkarte) |
+| PTT lead / tail ms | AFSK (TCI und Soundkarte): Stille mit PTT vor dem ersten und nach dem letzten Ton. Das Funkgerät schaltet um und beruhigt sich ohne HF; kein Träger vor oder nach dem Text (Standard 150 / 50 ms) |
 | Mark / shift / baud, HAM | Mark ist das Preset: 1275, 1615 oder 2125 wählen oder eigenen Wert eingeben. HAM (auch die Taste HAM am ersten Decoderfenster) setzt Preset / 170 / 45,45 |
 | DXLog UDP | Send text (ein/aus), IP-Adresse und Port des DXLog-Fensters |
 | Per decoder UDP | C, A, B: jeder Decoder sendet seinen eigenen Text an seinen eigenen Port (Standard 52061, 52062, 52063, aus) |
@@ -472,7 +472,9 @@ von der Soundkarte und Senden über TCI.
    Leistung mit dem Leistungsregler des Funkgeräts. In Windows auf diesem
    Ausgang die Soundeffekte (Verbesserungen) ausschalten und die Lautstärke
    fest lassen.
-6. Mark vor und nach dem Text: Settings (AFSK lead / tail ms).
+6. Stille mit PTT vor und nach den Tönen: Settings (PTT lead / tail ms).
+   Der Ton beginnt mit einem Stoppbit (1,5 Bit Mark) und endet mit dem
+   letzten Stoppbit.
 7. PTT fällt erst, wenn der gepufferte Ton ausgespielt ist (meist
    50–100 ms), das letzte Zeichen wird nicht abgeschnitten. Stop oder ein
    Abbruch aus dem Logger lässt PTT sofort fallen.

@@ -96,7 +96,7 @@ int rtx_next_code(RttyTx *t, int end, int *ascii) {
 
 /* ---- AFSK ------------------------------------------------------------------- */
 
-enum { A_IDLE = 0, A_LEAD, A_CHAR, A_TAIL, A_FADE };
+enum { A_IDLE = 0, A_LEAD, A_CHAR, A_TAIL, A_FADE, A_QLEAD, A_QTAIL };
 
 struct Afsk {
   AfskParams p;
@@ -108,6 +108,7 @@ struct Afsk {
   double f1, f2;      /* frequency smoothing (two one-pole stages)        */
   double kf;
   double env, kenv;   /* envelope 0..1, its ramp per sample               */
+  int    aborted;     /* no quiet tail after an abort                     */
 };
 
 Afsk *afsk_new(const AfskParams *p) {
@@ -126,12 +127,18 @@ Afsk *afsk_new(const AfskParams *p) {
 void afsk_free(Afsk *a) { free(a); }
 
 void afsk_start(Afsk *a) {
-  a->state = A_LEAD;
+  a->state = a->p.quiet_lead_s > 0 ? A_QLEAD : A_LEAD;
+  a->aborted = 0;
+  a->phase = 0;
   a->t = 0;
   a->env = 0;
   a->f1 = a->f2 = a->p.mark;
 }
-void afsk_abort(Afsk *a) { if (a->state != A_IDLE) a->state = A_FADE; }
+void afsk_abort(Afsk *a) {
+  if (a->state == A_IDLE) return;
+  a->aborted = 1;
+  a->state = a->state == A_QLEAD || a->state == A_QTAIL ? A_IDLE : A_FADE;
+}
 int  afsk_active(const Afsk *a) { return a->state != A_IDLE; }
 
 /* mark (1) or space (0) at sample t of a character */
@@ -149,6 +156,14 @@ int afsk_render(Afsk *a, RttyTx *t, int end, float *out, int n,
     switch (a->state) {
     case A_IDLE:
       out[i] = 0.0f;
+      continue;
+    case A_QLEAD:                                 /* PTT on, no tone yet    */
+      out[i] = 0.0f;
+      if (++a->t >= a->p.quiet_lead_s * a->p.rate) { a->state = A_LEAD; a->t = 0; }
+      continue;
+    case A_QTAIL:                                 /* tone ended, PTT still on */
+      out[i] = 0.0f;
+      if (++a->t >= a->p.quiet_tail_s * a->p.rate) a->state = A_IDLE;
       continue;
     case A_LEAD:
       if (a->t >= a->p.lead_s * a->p.rate) {
@@ -181,7 +196,11 @@ int afsk_render(Afsk *a, RttyTx *t, int end, float *out, int n,
     if (a->phase > 2.0 * M_PI) a->phase -= 2.0 * M_PI;
     if (a->state == A_FADE) {
       a->env -= a->kenv;
-      if (a->env <= 0) { a->env = 0; a->state = A_IDLE; }
+      if (a->env <= 0) {
+        a->env = 0;
+        a->state = !a->aborted && a->p.quiet_tail_s > 0 ? A_QTAIL : A_IDLE;
+        a->t = 0;
+      }
     } else if (a->env < 1.0) {
       a->env += a->kenv;
       if (a->env > 1.0) a->env = 1.0;

@@ -92,7 +92,7 @@ typedef struct {
   int     fsk_baud;      /* the speed last set in the box (×100, 0 = never) */
   wchar_t tci_host[128];
   int     tci_port;
-  int     tx_lead_ms, tx_tail_ms;   /* AFSK (TCI): mark before / after   */
+  int     tx_lead_ms, tx_tail_ms;   /* AFSK: silence with PTT on before / after the tones */
   int     wf;            /* waterfall under the spectrum (0.5.1/0.5.2)       */
   int     span;          /* spectrum span around the pair, Hz; 0 = 0..3 kHz */
   int     agc;           /* auto scale of the spectrum, 1..20 dB/div (0.5.3) */
@@ -3784,7 +3784,7 @@ static void ui_create(void) {
   h_tcirecon = mk(L"BUTTON", L"Reconnect", BS_PUSHBUTTON | WS_TABSTOP, ID_TCIRECON);
   h_tcilogcopy = mk(L"BUTTON", L"Copy", BS_PUSHBUTTON | WS_TABSTOP, ID_TCILOGCOPY);
   h_tcilogclr = mk(L"BUTTON", L"Clear", BS_PUSHBUTTON | WS_TABSTOP, ID_TCILOGCLR);
-  set_label(204, L"AFSK lead / tail ms:");
+  set_label(204, L"PTT lead / tail ms:");
   h_lead = mk(L"EDIT", L"", ES_NUMBER | WS_TABSTOP, ID_LEAD);
   h_tail = mk(L"EDIT", L"", ES_NUMBER | WS_TABSTOP, ID_TAIL);
   HWND hc = mk(L"BUTTON", L"Close", BS_DEFPUSHBUTTON | WS_TABSTOP, ID_SETCLOSE);
@@ -4034,8 +4034,12 @@ static void afsk_fill(float *mono, int n, int rate, double amp, UINT done_msg, W
     if (!g_afsk || g_afsk_rate != rate) {
       if (g_afsk) afsk_free(g_afsk);
       const int rv = S.rev;
+      /* lead / tail: silence with PTT on (no tone before the text or after
+       * it); the tone starts with one stop bit's worth of mark, so the
+       * first start bit has an edge, and ends with the last stop bit */
+      const double bd = S.baud > 0 ? S.baud : 45.45;
       AfskParams ap = { rate, rv ? S.space : S.mark, rv ? S.mark : S.space, S.baud, 1.5,
-                        S.tx_lead_ms / 1000.0, S.tx_tail_ms / 1000.0, amp };
+                        1.5 / bd, 0.0, amp, S.tx_lead_ms / 1000.0, S.tx_tail_ms / 1000.0 };
       g_afsk = afsk_new(&ap);
       g_afsk_rate = rate;
       g_afsk_started = 0;
@@ -4957,7 +4961,7 @@ static void af_show(void) {
   SendMessageW(cc, CB_SETCURSEL, S.ptt_com - 1, 0);
   y += 34;
   af_ctl(L"STATIC",
-         L"Mark before / after the text: Settings \x2192 AFSK lead / tail. The EasyFSK box uses the port "
+         L"Silence with PTT on before / after the tones: Settings \x2192 PTT lead / tail. The EasyFSK box uses the port "
          L"in Settings and its own PTT / PA times (EasyFSK window); the tones wait for its leads. "
          L"Set the level with Tune so that the radio shows no ALC, and the power with the radio's power "
          L"control. Turn off Windows sound effects (enhancements) on this output.",

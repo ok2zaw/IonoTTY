@@ -223,7 +223,7 @@ A decoder that is switched off disappears together with its pane.
 | EasyFSK port | COM port of the box |
 | TCI server | address and port, default `localhost:40001` |
 | TCI log >> | opens the diagnostic log (TCI, DXLog UDP, decoder C warnings), with Reconnect, Copy and Clear buttons |
-| AFSK lead / tail ms | mark before the first and after the last character in AFSK (TCI and sound card) |
+| PTT lead / tail ms | AFSK (TCI and sound card): silence with PTT on before the first tone and after the last. The radio switches and settles without RF; no carrier before or after the text (default 150 / 50 ms) |
 | Mark / shift / baud, HAM | Mark is the preset: pick 1275, 1615 or 2125, or type your own. HAM (and the HAM button on the first decoder pane) sets preset / 170 / 45.45 |
 | DXLog UDP | Send text (on/off), IP address and port of the DXLog window |
 | Per decoder UDP | C, A, B: each decoder sends its own text to its own port (default 52061, 52062, 52063, off) |
@@ -448,7 +448,9 @@ receive from the sound card and transmit over TCI.
    level so that the radio shows no ALC, and the power with the radio's
    power control. In Windows, turn off sound effects (enhancements) on this
    output and keep its volume fixed.
-6. Mark before and after the text: Settings (AFSK lead / tail ms).
+6. Silence with PTT on before and after the tones: Settings (PTT lead / tail
+   ms). The tone starts with one stop bit (1.5 bits of mark) and ends with
+   the last stop bit.
 7. PTT drops only once the buffered audio has played out (usually
    50–100 ms), so the last character is not cut. Stop, or an abort from the
    logger, drops PTT at once.

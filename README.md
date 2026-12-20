@@ -289,7 +289,9 @@ in `txBuffCount` in shared memory. Decoding pauses while transmitting.
   **Sound card…**): the playback device (miniaudio, WASAPI, 48 kS/s) stays
   open and plays silence in RX, so a TX has no opening delay or click. The
   same modulator as TCI (continuous phase, Rev swaps the tones; radio in
-  LSB/DIGL). Level −40…0 dBFS and a **Tune** button (steady mark, 15 s at
+  LSB/DIGL). PTT lead / tail (ini `tx_lead_ms`, `tx_tail_ms`, also for TCI)
+  are silence with PTT on: no tone before the first stop bit or after the
+  last. Level −40…0 dBFS and a **Tune** button (steady mark, 15 s at
   most) for setting ALC. PTT: none (VOX or the logger over CAT), RTS, DTR
   or both on a COM port (opened with handshake off, lines low in RX), or the
   EasyFSK box: `[` keys it, the tones wait for its PA lead + PTT lead, `]`

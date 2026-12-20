@@ -212,7 +212,7 @@ Vypnutý dekodér zmizí i se svým oknem.
 | EasyFSK port | COM port krabičky |
 | TCI server | adresa a port, výchozí `localhost:40001` |
 | TCI log >> | rozbalí diagnostický log (TCI, DXLog UDP, varování dekodéru C), s tlačítky Reconnect, Copy a Clear |
-| AFSK lead / tail ms | mark před prvním a po posledním znaku při AFSK (TCI i zvuková karta) |
+| PTT lead / tail ms | AFSK (TCI i zvuková karta): ticho s PTT před prvním tónem a po posledním. Rádio se přepne a ustálí bez RF, nosná nikdy nejde před ani po textu (výchozí 150 / 50 ms) |
 | Mark / shift / baud, HAM | Mark je preset: vyberte 1275, 1615 nebo 2125, nebo napište vlastní. HAM (i tlačítko HAM u prvního okna dekodéru) nastaví preset / 170 / 45,45 |
 | DXLog UDP | Send text (zap./vyp.), IP adresa a port okna v DXLogu |
 | Per decoder UDP | C, A, B: každý dekodér posílá svůj vlastní text na svůj port (výchozí 52061, 52062, 52063, vypnuto) |
@@ -427,7 +427,8 @@ a vysílání přes TCI.
    nastavte tak, aby rádio neukazovalo ALC, výkon řiďte výkonem rádia.
    Ve Windows na tomto výstupu vypněte zvukové efekty (vylepšení) a nechte
    hlasitost výstupu pevnou.
-6. Mark před textem a po něm nastavíte v Settings (AFSK lead / tail ms).
+6. Ticho s PTT před tóny a po nich nastavíte v Settings (PTT lead / tail ms).
+   Tón začne hned zarážkou (1,5 bitu mark) a skončí posledním stop bitem.
 7. PTT se pustí až po dohrání zvuku z bufferu (obvykle 50–100 ms), takže se
    poslední znak neusekne. Stop nebo abort z loggeru pustí PTT hned.
 

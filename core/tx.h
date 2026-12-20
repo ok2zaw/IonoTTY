@@ -49,6 +49,11 @@ typedef struct {
   double lead_s;      /* mark before the first start bit                   */
   double tail_s;      /* mark after the last stop bit                      */
   double amp;         /* peak amplitude, 0..1                               */
+  /* silence (no tone) with PTT on: before the lead and after the tail, so
+   * the radio is keyed and settled before any RF and the tone ends before
+   * PTT drops. 0 = none. */
+  double quiet_lead_s;
+  double quiet_tail_s;
 } AfskParams;
 
 typedef struct Afsk Afsk;
@@ -60,10 +65,10 @@ void  afsk_start(Afsk *a);
 /* Render n samples. end = finish once t is empty (else idle on). Text
  * characters whose stop bit has gone out are appended to echo (up to
  * echocap, *necho counts them). Returns 1 while transmitting, 0 once the
- * tail has gone out (the rest of out is silence). */
+ * tail (and the quiet tail) has gone out (the rest of out is silence). */
 int   afsk_render(Afsk *a, RttyTx *t, int end, float *out, int n,
                   char *echo, int *necho, int echocap);
-/* Stop at once (abort): a 5 ms fade, then silence. */
+/* Stop at once (abort): a 5 ms fade, then silence (no quiet tail). */
 void  afsk_abort(Afsk *a);
 int   afsk_active(const Afsk *a);
 
