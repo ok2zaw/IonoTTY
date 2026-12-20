@@ -160,6 +160,12 @@ viz kapitola 8).
   automatické (od 0.11.0).
 - **Click in spectrum tunes**: kliknutí do spektra mění kmitočet. Vypnutím
   se spektrum jen zobrazuje a omylem ho nepřeladíte (od 0.11.0).
+- **Show the TX signal in spectrum and waterfall** (výchozí zapnuto): při
+  vysílání ukazuje spektrum, vodopád, zoom i XY to, co vysíláte, místo
+  (obvykle umlčeného) příjmu; vpravo nahoře je „TX signal“. U TCI a zvukovky
+  (AFSK, i Tune) je to přesně vysílaný zvuk. U EasyFSK krabičky, která
+  klíčuje FSK sama, IonoTTY stejný text souběžně namoduluje jen pro
+  zobrazení (po náběhu PA + PTT krabičky). Stupnice a šum zůstávají z příjmu.
 - **Spectrum direction**: v LSB / DIGL je zvuk z rádia vůči RF zrcadlově
   obrácený (vyšší kmitočet na pásmu = nižší tón). **Auto** (výchozí) podle
   módu, který hlásí TCI, spektrum i vodopád otočí, takže vypadají jako

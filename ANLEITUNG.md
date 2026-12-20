@@ -179,6 +179,13 @@ es an das DXLog-Fenster (`CALL|…`, siehe Kapitel 8).
 - **Click in spectrum tunes**: ein Klick ins Spektrum ändert die Frequenz.
   Ausgeschaltet zeigt das Spektrum nur an und lässt sich nicht versehentlich
   verstimmen (seit 0.11.0).
+- **Show the TX signal in spectrum and waterfall** (standardmäßig an):
+  beim Senden zeigen Spektrum, Wasserfall, Zoom und XY das gesendete Signal
+  statt des (meist stummen) Empfangs; oben rechts steht „TX signal“. Bei TCI
+  und Soundkarte (AFSK, auch Tune) ist es genau der ausgegebene Ton. Bei der
+  EasyFSK-Box, die FSK selbst tastet, moduliert IonoTTY denselben Text nur
+  für die Anzeige mit (nach dem PA- + PTT-Vorlauf der Box). Skala und
+  Rauschboden bleiben wie beim Empfang.
 - **Spectrum direction**: in LSB / DIGL ist der Ton des Funkgeräts
   gegenüber HF gespiegelt (höher im Band = tieferer Ton). **Auto**
   (Standard) dreht Spektrum und Wasserfall, wenn TCI LSB oder DIGL meldet,

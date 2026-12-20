@@ -123,6 +123,7 @@ typedef struct {
   int     spec_h[2], pane_h[3], pane_w[3];
   int     mark_preset;           /* HAM returns the mark here (1275, 1615, 2125 or own) */
   int     click_tune;            /* a click in the spectrum tunes          */
+  int     tx_spec;               /* in TX the spectrum shows what goes out */
   /* STEREO RX: two antennas on L and R of one clock (core/diversity.c) */
   int     div_mode;              /* 0 Auto, 1 MRC, 2 Null, 3 Manual, 4 L+R, 5 A, 6 B, 7 Other */
   double  div_phase, div_ratio;  /* Manual: B against A, degrees and dB    */
@@ -326,6 +327,7 @@ static void settings_load(void) {
   S.mark_preset = ini_get_i(L"mark_preset", (int)(S.mark + 0.5));
   if (S.mark_preset <= 100 || S.mark_preset >= 3000) S.mark_preset = 2125;
   S.click_tune = ini_get_i(L"click_tune", 1) != 0;
+  S.tx_spec = ini_get_i(L"tx_spectrum", 1) != 0;
   S.div_mode = ini_get_i(L"div_mode", 0);
   if (S.div_mode < 0 || S.div_mode > 7) S.div_mode = 0;
   S.div_phase = ini_get_d(L"div_phase", 0.0);
@@ -422,6 +424,7 @@ static void settings_save(void) {
   ini_set_i(L"waterfall_palette", S.wf_pal);
   ini_set_i(L"mark_preset", S.mark_preset);
   ini_set_i(L"click_tune", S.click_tune);
+  ini_set_i(L"tx_spectrum", S.tx_spec);
   ini_set_i(L"div_mode", S.div_mode);
   ini_set_d(L"div_phase", S.div_phase);
   ini_set_d(L"div_ratio", S.div_ratio);
@@ -458,6 +461,9 @@ static RttyChar  g_ring[NPANE][4096];
 static unsigned  g_rhead[NPANE], g_rtail[NPANE];
 static float     g_peak;
 static int       g_tx;              /* host keyed "TX": decoding paused  */
+/* TX on the spectrum: while set, the spectrum, waterfall, zoom and XY
+ * scope are fed what we transmit (txmon_push), not the receiver */
+static volatile LONG g_txmon;
 static int       g_overflow;
 /* XY tuning scope (0.5.1): the audio through a mark and a space band-pass
  * (two cascaded RBJ biquads each); X = mark, Y = space, like MMTTY's
@@ -665,6 +671,84 @@ static DWORD WINAPI deep_thread(LPVOID arg) {
 }
 #endif
 
+/* the spectrum, the zoom and the XY scope get m samples at AUDIO_FS (g_lock held) */
+static void vis_feed(const float *mono, int m) {
+  for (int i = 0; i < m; i++) {
+    g_xy[g_xyhead][0] = bp_run(&g_bpm, mono[i]);
+    g_xy[g_xyhead][1] = bp_run(&g_bps, mono[i]);
+    g_xy[g_xyhead][2] = bp_run(&g_bpr, mono[i]);
+    g_xyhead = (g_xyhead + 1) % XY_N;
+  }
+  g_xycnt += (unsigned)m;
+  if (g_zoom && zoom_feed(g_zoom, mono, m)) {
+    int zn;
+    const float *zb = zoom_bins(g_zoom, &zn, &g_zb_f0, &g_zb_df);
+    if (zn > ZB_MAX) zn = ZB_MAX;
+    memcpy(g_zb, zb, sizeof(float) * zn);
+    g_zb_n = zn;
+    g_zb_new = 1;
+  }
+  if (g_spec && spectrum_feed(g_spec, mono, m)) {
+    memcpy(g_bins, spectrum_bins(g_spec), sizeof g_bins);
+    g_bins_new = 1;
+  }
+}
+
+/* What we transmit, to the spectrum (the TX threads, or the main thread
+ * for EasyFSK): n mono samples at rate, times scale, taken to AUDIO_FS by
+ * a windowed sinc (16 taps). Linear interpolation folded the tones'
+ * images (12 kS/s - 2125 Hz …) back in as ghosts near 1.2 kHz. One source
+ * sends at a time; st keeps the resampler's place (TXM_H samples late). */
+#define TXM_H 8
+typedef struct { double pos; float hist[2 * TXM_H]; } TxMon;
+static void txmon_out(const float *y, int o) {
+  EnterCriticalSection(&g_lock);
+  if (g_txmon) vis_feed(y, o);
+  LeaveCriticalSection(&g_lock);
+}
+static void txmon_push(TxMon *st, const float *x, int n, int rate, float scale) {
+  if (!g_txmon || n <= 0 || rate <= 0) return;
+  float y[1024];
+  int o = 0;
+  if (rate == (int)AUDIO_FS) {
+    for (int i = 0; i < n; i++) {
+      y[o++] = x[i] * scale;
+      if (o == 1024) { txmon_out(y, o); o = 0; }
+    }
+    if (o) txmon_out(y, o);
+    return;
+  }
+  const double step = rate / AUDIO_FS;
+  const double fc = (step > 1.0 ? 1.0 / step : 1.0) * 0.95;
+  float b[2 * TXM_H + 2048];
+  while (n > 0) {
+    const int len = n > 2048 ? 2048 : n;
+    memcpy(b, st->hist, sizeof st->hist);
+    for (int i = 0; i < len; i++) b[2 * TXM_H + i] = x[i] * scale;
+    /* b[2H + i] is x[i]; an output at pos needs x[floor(pos) - H + 1 … floor(pos) + H] */
+    while (st->pos < len - TXM_H) {
+      const int i0 = (int)floor(st->pos);
+      const double fr = st->pos - i0;
+      double acc = 0;
+      for (int k = -TXM_H + 1; k <= TXM_H; k++) {
+        const double t = k - fr;                      /* the tap's distance from pos */
+        const double a = M_PI * fc * t;
+        const double sn = fabs(a) < 1e-9 ? 1.0 : sin(a) / a;
+        const double wn = 0.5 + 0.5 * cos(M_PI * t / TXM_H);
+        acc += b[2 * TXM_H + i0 + k] * fc * sn * wn;
+      }
+      y[o++] = (float)acc;
+      if (o == 1024) { txmon_out(y, o); o = 0; }
+      st->pos += step;
+    }
+    st->pos -= len;
+    memcpy(st->hist, b + len, sizeof st->hist);
+    x += len;
+    n -= len;
+  }
+  if (o) txmon_out(y, o);
+}
+
 static void on_audio(ma_device *dev, void *out, const void *in, ma_uint32 n) {
   (void)dev; (void)out;
   const float *x = (const float *)in;
@@ -719,25 +803,7 @@ static void on_audio(ma_device *dev, void *out, const void *in, ma_uint32 n) {
 #endif
       }
     }
-    for (ma_uint32 i = 0; i < m; i++) {
-      g_xy[g_xyhead][0] = bp_run(&g_bpm, mono[i]);
-      g_xy[g_xyhead][1] = bp_run(&g_bps, mono[i]);
-      g_xy[g_xyhead][2] = bp_run(&g_bpr, mono[i]);
-      g_xyhead = (g_xyhead + 1) % XY_N;
-    }
-    g_xycnt += m;
-    if (g_zoom && zoom_feed(g_zoom, mono, (int)m)) {
-      int zn;
-      const float *zb = zoom_bins(g_zoom, &zn, &g_zb_f0, &g_zb_df);
-      if (zn > ZB_MAX) zn = ZB_MAX;
-      memcpy(g_zb, zb, sizeof(float) * zn);
-      g_zb_n = zn;
-      g_zb_new = 1;
-    }
-    if (g_spec && spectrum_feed(g_spec, mono, (int)m)) {
-      memcpy(g_bins, spectrum_bins(g_spec), sizeof g_bins);
-      g_bins_new = 1;
-    }
+    if (!g_txmon) vis_feed(mono, (int)m);
     LeaveCriticalSection(&g_lock);
     x += 2 * m;
     n -= m;
@@ -1190,7 +1256,7 @@ enum {
   ID_PAUSE = 290,                     /* + pane: pause / play the text */
   /* menu (0.5.2) */
   ID_M_EXIT = 300, ID_M_WF, ID_M_SETTINGS, ID_M_SCPDL, ID_M_ABOUT, ID_M_CLEAR, ID_M_AGC, ID_M_DEEP, ID_M_DEEPLOW, ID_M_DECA, ID_M_DECB, ID_M_TXBAR, ID_M_CTLBAR, ID_M_SPEC, ID_M_DB, ID_M_TOP, ID_M_DARK, ID_M_THEME, ID_M_RESETSZ, ID_M_CLICKTUNE,
-  ID_M_RFSCALE = 335, ID_M_CONFCOL = 336, ID_M_DEEPLEX = 337,
+  ID_M_RFSCALE = 335, ID_M_CONFCOL = 336, ID_M_DEEPLEX = 337, ID_M_TXSPEC = 338,
   ID_M_DIR0 = 330,                    /* + 0 auto, 1 normal, 2 mirrored */
   ID_M_WFP0 = 350,                    /* + 0 as the theme, 1..7 the palettes */
   ID_M_DIV = 340, ID_M_DIVNULL, ID_M_DIVAUTO, ID_M_DIVOTHER,   /* STEREO RX (clear of ID_M_SPAN0..) */
@@ -1803,6 +1869,7 @@ static void ui_sync(void) {
   if (g_menu) {
     CheckMenuItem(g_menu, ID_M_WF, S.wf ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(g_menu, ID_M_CLICKTUNE, S.click_tune ? MF_CHECKED : MF_UNCHECKED);
+    CheckMenuItem(g_menu, ID_M_TXSPEC, S.tx_spec ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(g_menu, ID_M_RFSCALE, S.rf_scale ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(g_menu, ID_M_CONFCOL, S.conf_col ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuRadioItem(g_menu, ID_M_DIR0, ID_M_DIR0 + 2, ID_M_DIR0 + S.spec_dir, MF_BYCOMMAND);
@@ -2251,8 +2318,9 @@ static void draw_spec(HDC mem, int w, int h, int small) {
     TextOutW(mem, 2, y - 14, t, (int)wcslen(t));
   }
   {
-    wchar_t t[32];
-    swprintf(t, 32, S.agc ? L"%lsAGC %g dB/div" : L"%ls%g dB/div", spec_mirrored() ? L"LSB mirrored · " : L"", g_sc_div);
+    wchar_t t[64];
+    swprintf(t, 64, S.agc ? L"%ls%lsAGC %g dB/div" : L"%ls%ls%g dB/div", g_txmon ? L"TX signal · " : L"",
+             spec_mirrored() ? L"LSB mirrored · " : L"", g_sc_div);
     SIZE sz;
     GetTextExtentPoint32W(mem, t, (int)wcslen(t), &sz);
     TextOutW(mem, w - sz.cx - 4, 1, t, (int)wcslen(t));
@@ -3622,6 +3690,7 @@ static void menu_create(void) {
   AppendMenuW(v, MF_STRING, ID_M_CTLBAR, L"C&ontrols bar");
   AppendMenuW(v, MF_STRING, ID_M_RESETSZ, L"&Reset pane sizes");
   AppendMenuW(v, MF_STRING, ID_M_CLICKTUNE, L"Click in spectrum t&unes");
+  AppendMenuW(v, MF_STRING, ID_M_TXSPEC, L"Show the T&X signal in spectrum and waterfall");
   AppendMenuW(v, MF_STRING, ID_M_RFSCALE, L"RF &frequencies under the audio scale (TCI)");
   AppendMenuW(v, MF_SEPARATOR, 0, NULL);
   AppendMenuW(v, MF_STRING, ID_M_CONFCOL, L"C&olour letters by confidence");
@@ -3907,6 +3976,7 @@ static void set_tx(int tx) {
   EnterCriticalSection(&g_lock);
   if (g_tx && !tx) for (int i = 0; i < NDEC; i++) if (g_dec[i]) rtty_resync(g_dec[i]);
   g_tx = tx;
+  InterlockedExchange(&g_txmon, tx && S.tx_spec && S.tx_out != 0);
   LeaveCriticalSection(&g_lock);
 }
 
@@ -4108,6 +4178,10 @@ static void out_cb(ma_device *dev, void *outp, const void *inp, ma_uint32 n) {
         mono[i] = (float)(g_tune_env * sin(g_tune_ph));
       }
     } else memset(mono, 0, sizeof(float) * (size_t)m);
+    {
+      static TxMon tm;
+      txmon_push(&tm, mono, m, rate, 0.25f);    /* before the level: -12 dBFS on the spectrum */
+    }
     for (int i = 0; i < m; i++) {
       const float v = mono[i] *= g;
       if (ch >= 2) {
@@ -4294,6 +4368,9 @@ static void tci_txfill(void *user, float *lr, int n, int rate) {
   if (!g_tci_tx || S.tx_out != 1) return;
   afsk_fill(mono, n, rate, 0.5, WM_TXUP, 1);
   for (int i = 0; i < n; i++) lr[2 * i] = lr[2 * i + 1] = mono[i];
+  static TxMon tm;
+  txmon_push(&tm, mono, n, rate, 0.5f);
+
 }
 
 static void ef_win_refresh(void);
@@ -4358,7 +4435,64 @@ static void tx_c_later(void) {
 static void tune_stop(int now);
 static void tune_cancel(void);
 
+/* EasyFSK on the spectrum: the box keys the radio itself and sends us no
+ * audio, so the spectrum gets the same text keyed by our own modulator,
+ * paced by the clock: started with '[' after the box's PA + PTT lead, fed
+ * as the text goes to the box, ended with ']' (main thread, on_tick). */
+static Afsk   *g_mafsk;
+static RttyTx *g_mrtx;
+static int     g_mon_on, g_mon_end, g_mon_hold;
+static DWORD   g_mon_t0;
+static long long g_mon_done;          /* samples rendered since g_mon_t0 */
+
+static void fskmon_begin(void) {
+  if (S.tx_out != 2 || !S.tx_spec) return;
+  if (g_mon_on) { g_mon_end = 0; return; }
+  if (!g_mrtx) g_mrtx = rtx_new(TX_USOS_MMTTY);
+  if (!g_mrtx) return;
+  rtx_begin(g_mrtx);
+  if (g_mafsk) afsk_free(g_mafsk);
+  const int rv = S.rev;
+  AfskParams ap = { AUDIO_FS, rv ? S.space : S.mark, rv ? S.mark : S.space, S.baud, 1.5, 0.02, 0.02, 0.25 };
+  g_mafsk = afsk_new(&ap);
+  if (!g_mafsk) return;
+  afsk_start(g_mafsk);
+  FskCfg c;
+  fsk_cfg(g_fsk, &c);
+  const int lead = (c.pa_lead > 0 ? c.pa_lead : 0) + (c.ptt_lead > 0 ? c.ptt_lead : 0);
+  g_mon_hold = (int)(lead * AUDIO_FS / 1000.0);
+  g_mon_t0 = GetTickCount();
+  g_mon_done = 0;
+  g_mon_end = 0;
+  g_mon_on = 1;
+}
+static void fskmon_char(int c) { if (g_mon_on) rtx_put(g_mrtx, c); }
+static void fskmon_end(void) { g_mon_end = 1; }
+static void fskmon_stop(void) { g_mon_on = 0; }
+static void fskmon_tick(void) {
+  if (!g_mon_on || !g_mafsk) return;
+  long long due = (long long)((GetTickCount() - g_mon_t0) * AUDIO_FS / 1000.0) - g_mon_done;
+  if (due > (long long)AUDIO_FS) {    /* the window was held up: skip, keep in step */
+    g_mon_done += due - (long long)AUDIO_FS;
+    due = (long long)AUDIO_FS;
+  }
+  static TxMon tm;
+  float buf[1024];
+  char echo[64];
+  while (due > 0 && g_mon_on) {
+    const int k = due > 1024 ? 1024 : (int)due;
+    int ne = 0, h = g_mon_hold < k ? g_mon_hold : k;
+    memset(buf, 0, sizeof buf);
+    g_mon_hold -= h;
+    if (!afsk_render(g_mafsk, g_mrtx, g_mon_end, buf + h, k - h, echo, &ne, (int)sizeof echo)) g_mon_on = 0;
+    txmon_push(&tm, buf, k, (int)AUDIO_FS, 1.0f);
+    g_mon_done += k;
+    due -= k;
+  }
+}
+
 static void tx_finish(void) {
+  fskmon_stop();
   EnterCriticalSection(&g_txlock);
   g_tci_tx = 0;
   if (g_rtx) rtx_clear(g_rtx);
@@ -4411,7 +4545,7 @@ static void tx_begin(void) {
       KillTimer(g_hwnd, ID_T_BOXEND);
       if (S.afsk_ptt == PTT_EASYFSK) ptt_set(1);   /* '[' again, in case ']' went */
     }
-    if (S.tx_out == 2) fsk_write(g_fsk, "[", 1);
+    if (S.tx_out == 2) { fsk_write(g_fsk, "[", 1); fskmon_begin(); }
     tx_status();
     return;
   }
@@ -4422,6 +4556,7 @@ static void tx_begin(void) {
   tx_show('\r');
   if (S.tx_out == 2) {
     fsk_write(g_fsk, "[", 1);
+    fskmon_begin();
   } else if (S.tx_out == 1) {
     EnterCriticalSection(&g_txlock);
     afsk_begin_locked(0);
@@ -4442,7 +4577,7 @@ static void tx_char(int c) {
   if (!rtx_sendable(c)) return;
   if (S.tx_out == 2) {
     char b = (char)c;
-    if (fsk_write(g_fsk, &b, 1) == 1) g_tx_pending++;
+    if (fsk_write(g_fsk, &b, 1) == 1) { g_tx_pending++; fskmon_char(c); }
   } else if (afsk_tx()) {
     EnterCriticalSection(&g_txlock);
     if (!g_rtx) g_rtx = rtx_new(TX_USOS_MMTTY);
@@ -4457,7 +4592,7 @@ static void tx_end(void) {
   if (g_txs == TXS_RX) return;
   if (S.tx_out == 0) { tx_finish(); return; }
   g_txs = TXS_DRAIN;
-  if (S.tx_out == 2) fsk_write(g_fsk, "]", 1);
+  if (S.tx_out == 2) { fsk_write(g_fsk, "]", 1); fskmon_end(); }
   else {
     EnterCriticalSection(&g_txlock);
     g_tx_end = 1;
@@ -4481,6 +4616,7 @@ static void tx_drained(void) {
 static void tx_abort(void) {
   tune_cancel();                      /* Stop, or the logger's abort, ends Tune too */
   if (S.tx_out == 2 && g_fsk) fsk_write(g_fsk, "\\", 1);
+  fskmon_stop();
   if (afsk_tx()) {
     EnterCriticalSection(&g_txlock);
     if (g_rtx) rtx_clear(g_rtx);
@@ -5294,6 +5430,7 @@ static void on_tick(void) {
   }
   tx_status();
 
+  fskmon_tick();
   static RttyChar text[NPANE][4096];
   int n[NPANE] = { 0, 0, 0 };
   float bins[SPEC_N / 2];
@@ -5400,7 +5537,7 @@ static void on_tick(void) {
   }
   /* the view's frames: the zoom FFT when it runs, else the full one */
   if (S.span && g_zd_n > 2 ? have_z : have_bins) {
-    spec_floor_update();
+    if (!g_txmon) spec_floor_update();  /* the TX signal has no noise: keep RX's floor and scale */
     wf_push();
     if (IsWindowVisible(g_hwnd)) InvalidateRect(g_hwnd, &g_spec_rc, FALSE);
   }
@@ -5698,6 +5835,11 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       InvalidateRect(h, &g_spec_rc, FALSE);
     } else if (id == ID_M_CLICKTUNE) {
       S.click_tune = !S.click_tune;
+      ui_sync();
+      settings_save();
+    } else if (id == ID_M_TXSPEC) {
+      S.tx_spec = !S.tx_spec;
+      set_tx(g_tx);                   /* g_txmon follows */
       ui_sync();
       settings_save();
     } else if (id == ID_M_RESETSZ) {

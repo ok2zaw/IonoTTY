@@ -171,6 +171,13 @@ printed what it heard before it. It also goes to the DXLog windows (1.5.0 or lat
 - **Click in spectrum tunes**: a click in the spectrum changes the
   frequency. Off, the spectrum only shows and cannot be retuned by mistake
   (since 0.11.0).
+- **Show the TX signal in spectrum and waterfall** (on by default): while
+  transmitting, the spectrum, waterfall, zoom and XY scope show what you
+  send instead of the (usually muted) receiver; "TX signal" at the top
+  right. With TCI and the sound card (AFSK, Tune too) it is the very audio
+  that goes out. With the EasyFSK box, which keys FSK itself, IonoTTY
+  modulates the same text alongside for the display only (after the box's
+  PA + PTT lead). The scale and noise floor stay as in receive.
 - **Spectrum direction**: in LSB / DIGL the radio's audio is mirrored
   against RF (higher on the band = lower tone). **Auto** (default) flips
   the spectrum and waterfall when TCI reports LSB or DIGL, so they look like
