@@ -2139,6 +2139,41 @@ static void spec_scale_update(const float *t, int n, float peak) {
   g_sc_lo = g_floor - d * SPEC_DB;
   fl = g_floor;
 }
+/* TX on the spectrum (g_txmon): a scale of its own, 10 dB/div with the
+ * strongest tone half a division under the top, and the waterfall's floor
+ * 45 dB under it, so the tones are not burnt out against the receiver's
+ * floor; the receive floor, scale and AGC come back after. Main thread,
+ * before spec_floor_update. */
+static void spec_tx_scale(void) {
+  static int on, sv_ndiv;
+  static float sv_floor;
+  static double sv_lo, sv_div, sv_agc, pk;
+  if (g_txmon && !on) {
+    sv_floor = g_floor; sv_lo = g_sc_lo; sv_div = g_sc_div; sv_ndiv = g_sc_ndiv; sv_agc = g_agc_db;
+    on = 1; pk = -1;
+  } else if (!g_txmon && on) {
+    g_floor = sv_floor; g_sc_lo = sv_lo; g_sc_div = sv_div; g_sc_ndiv = sv_ndiv; g_agc_db = sv_agc;
+    on = 0;
+  }
+  if (!on) return;
+  float peak = -1e9f;
+  const double f0 = view_f0(), f1 = view_f0() + view_bw();
+  if (S.span && g_zd_n > 2) {
+    for (int i = 0; i < g_zd_n; i++) {
+      const double f = g_zd_f0 + i * g_zd_df;
+      if (f >= f0 && f <= f1 && g_zd[i] > peak) peak = g_zd[i];
+    }
+  } else {
+    const double df = AUDIO_FS / SPEC_N;
+    for (int i = (int)(f0 / df); i <= (int)(f1 / df) + 1 && i < SPEC_N / 2; i++)
+      if (i >= 0 && g_disp[i] > peak) peak = g_disp[i];
+  }
+  if (peak <= 0) return;              /* nothing out yet (PTT lead): keep the last */
+  pk = pk < 0 || peak > pk ? peak : pk + 0.1 * (peak - pk);
+  g_sc_div = 10.0; g_sc_ndiv = 6;
+  g_sc_lo = pk - 55.0 * SPEC_DB;
+  g_floor = (float)(pk - 45.0 * SPEC_DB);
+}
 static double spec_lo(void) { return g_sc_lo; }
 static double spec_span(void) { return g_sc_div * g_sc_ndiv * SPEC_DB; }
 
@@ -5537,6 +5572,7 @@ static void on_tick(void) {
   }
   /* the view's frames: the zoom FFT when it runs, else the full one */
   if (S.span && g_zd_n > 2 ? have_z : have_bins) {
+    spec_tx_scale();
     if (!g_txmon) spec_floor_update();  /* the TX signal has no noise: keep RX's floor and scale */
     wf_push();
     if (IsWindowVisible(g_hwnd)) InvalidateRect(g_hwnd, &g_spec_rc, FALSE);
