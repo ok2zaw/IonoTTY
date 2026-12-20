@@ -2141,7 +2141,7 @@ static void spec_scale_update(const float *t, int n, float peak) {
 }
 /* TX on the spectrum (g_txmon): a scale of its own, 10 dB/div with the
  * strongest tone half a division under the top, and the waterfall's floor
- * 45 dB under it, so the tones are not burnt out against the receiver's
+ * 32 dB under it, so the tones are not burnt out against the receiver's
  * floor; the receive floor, scale and AGC come back after. Main thread,
  * before spec_floor_update. */
 static void spec_tx_scale(void) {
@@ -2172,7 +2172,7 @@ static void spec_tx_scale(void) {
   pk = pk < 0 || peak > pk ? peak : pk + 0.1 * (peak - pk);
   g_sc_div = 10.0; g_sc_ndiv = 6;
   g_sc_lo = pk - 55.0 * SPEC_DB;
-  g_floor = (float)(pk - 45.0 * SPEC_DB);
+  g_floor = (float)(pk - 32.0 * SPEC_DB);   /* the tones ~3/4 up the colours */
 }
 static double spec_lo(void) { return g_sc_lo; }
 static double spec_span(void) { return g_sc_div * g_sc_ndiv * SPEC_DB; }
