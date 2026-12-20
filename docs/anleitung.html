@@ -8,12 +8,30 @@
 </head><body>
 <section id="ionotty-by-ok2zaw-anleitung" class="level1">
 <h1>IonoTTY by OK2ZAW: Anleitung</h1>
-<p>Programmversion 1.0.1. Die Anleitung beschreibt, was IonoTTY kann und
+<p>Programmversion 1.1.0. Die Anleitung beschreibt, was IonoTTY kann und
 wie man es mit Logger und Funkgerät verbindet. Am Ende zeigt sie, wie
 die Kommunikation mit den DXLog-Fenstern und mit der EasyFSK/TinyFSK-Box
 aussieht.</p>
 <p>Andere Sprachen: <a href="navod.html">Čeština</a> · <a
 href="guide.html">English</a></p>
+<p><strong>Neu in 1.1.0:</strong></p>
+<ul>
+<li><strong>AFSK über die Soundkarte</strong> (Settings → Transmit via →
+Sound card (AFSK), Fenster Sound card…): Ausgabegerät und Kanal, Pegel,
+Tune, PTT über COM RTS / DTR, VOX / Logger oder eine EasyFSK-Box als
+PTT- und PA-Sequenzer, dazu <strong>Using VAC</strong> für ein
+virtuelles Kabel zum SDR (Kapitel 6.7).</li>
+<li><strong>Vor- und Nachlauf als Stille mit PTT</strong> (TCI und
+Soundkarte): kein Träger vor oder nach dem Text, mindestens 30 ms. Stop
+/ Esc schneidet die Töne sofort ab, PTT fällt erst nach dem Ausspielen
+des Puffers; über TCI geht TRX erst aus, wenn der Puffer des SDR
+ausgespielt ist, damit kein Textrest in die nächste Sendung
+rutscht.</li>
+<li><strong>Das eigene Signal in Spektrum und Wasserfall</strong> beim
+Senden (View → Show the TX signal in spectrum and waterfall,
+standardmäßig an): TCI, Soundkarte und EasyFSK, mit eigener Skala (10
+dB/Teilung); danach kommt die Empfangs-AGC zurück.</li>
+</ul>
 <p><strong>Neu in 1.0.1:</strong></p>
 <ul>
 <li><strong>Decoder C schreibt schneller</strong>: der Text kommt etwa 1
@@ -80,7 +98,9 @@ Zusätzlich bietet es:</p>
 <ul>
 <li>drei Decoder gleichzeitig (C: DeepRTTY, A: ML, B: ATC + Bayes),</li>
 <li>FSK-Senden über die Boxen <strong>EasyFSK, EasyFSK PLUS und
-TinyFSK</strong> oder AFSK über <strong>TCI</strong> (ExpertSDR),</li>
+TinyFSK</strong> oder AFSK über <strong>TCI</strong> (ExpertSDR) oder
+eine <strong>Soundkarte</strong> (PTT über RTS/DTR, VOX, den Logger oder
+eine EasyFSK-Box),</li>
 <li>Empfang von der Soundkarte oder über TCI,</li>
 <li>Senden des Textes in ein eigenes Fenster <strong>„Ext RTTY decoder“
 in DXLog</strong> (UDP).</li>
@@ -211,6 +231,14 @@ Decoderfenster wieder automatisch (seit 0.11.0).</li>
 <li><strong>Click in spectrum tunes</strong>: ein Klick ins Spektrum
 ändert die Frequenz. Ausgeschaltet zeigt das Spektrum nur an und lässt
 sich nicht versehentlich verstimmen (seit 0.11.0).</li>
+<li><strong>Show the TX signal in spectrum and waterfall</strong>
+(standardmäßig an): beim Senden zeigen Spektrum, Wasserfall, Zoom und XY
+das gesendete Signal statt des (meist stummen) Empfangs; oben rechts
+steht „TX signal“. Bei TCI und Soundkarte (AFSK, auch Tune) ist es genau
+der ausgegebene Ton. Bei der EasyFSK-Box, die FSK selbst tastet,
+moduliert IonoTTY denselben Text nur für die Anzeige mit (nach dem PA- +
+PTT-Vorlauf der Box). Skala und Rauschboden bleiben wie beim
+Empfang.</li>
 <li><strong>Spectrum direction</strong>: in LSB / DIGL ist der Ton des
 Funkgeräts gegenüber HF gespiegelt (höher im Band = tieferer Ton).
 <strong>Auto</strong> (Standard) dreht Spektrum und Wasserfall, wenn TCI
@@ -290,7 +318,9 @@ unten)</td>
 </tr>
 <tr class="even">
 <td>Transmit via</td>
-<td>Off (nur Empfang), TCI (AFSK) oder EasyFSK / TinyFSK</td>
+<td>Off (nur Empfang), TCI (AFSK), EasyFSK / TinyFSK oder Sound card
+(AFSK). Die Taste <strong>Sound card…</strong> öffnet die
+AFSK-Einstellungen (Abschnitt 6.7)</td>
 </tr>
 <tr class="odd">
 <td>EasyFSK port</td>
@@ -306,8 +336,11 @@ unten)</td>
 mit den Tasten Reconnect, Copy und Clear</td>
 </tr>
 <tr class="even">
-<td>AFSK lead / tail ms</td>
-<td>Vor- und Nachlauf von AFSK beim Senden über TCI</td>
+<td>PTT lead / tail ms</td>
+<td>AFSK (TCI und Soundkarte): Stille mit PTT vor dem ersten und nach
+dem letzten Ton. Das Funkgerät schaltet um und beruhigt sich ohne HF;
+kein Träger vor oder nach dem Text (Standard 150 / 50 ms, mindestens 30
+ms)</td>
 </tr>
 <tr class="odd">
 <td>Mark / shift / baud, HAM</td>
@@ -631,6 +664,55 @@ Audio-Übersicht.</li>
 <p>Empfang und Senden über TCI lassen sich auch getrennt nutzen, etwa
 Empfang von der Soundkarte und Senden über TCI.</p>
 </section>
+<section id="67-afsk-von-der-soundkarte" class="level3">
+<h3>6.7 AFSK von der Soundkarte</h3>
+<ol type="1">
+<li>Das Funkgerät auf <strong>LSB</strong> stellen (je nach Gerät DIGL,
+LSB-D, DATA-L). Gesendet wird auf den Empfangstönen: Mark 2125, Space
+2295 Hz (oder ein anderes Preset). Hohe Töne sind besser, ihre
+Oberwellen fallen aus dem SSB-Filter. Wer in USB sendet, schaltet
+<strong>Rev</strong> ein (dreht Empfang und Senden, wie in MMTTY).</li>
+<li>Settings → Transmit via: <strong>Sound card (AFSK)</strong>, dann
+die Taste <strong>Sound card…</strong> daneben (oder Settings → Sound
+card AFSK…).</li>
+<li><strong>Audio output</strong>: die Soundkarte des Funkgeräts
+(USB-Codec oder Interface). <strong>Channel</strong>: beide Seiten oder
+nur links / rechts.</li>
+<li><strong>PTT</strong>:
+<ul>
+<li><strong>None</strong>: VOX des Funkgeräts, oder der Logger tastet
+PTT. N1MM: Configurer → Hardware → Port des Funkgeräts → Set → <em>PTT
+via Radio Command Digital Mode</em>.</li>
+<li><strong>COM port RTS / DTR / RTS + DTR</strong>: der zweite
+virtuelle COM-Port des Funkgeräts (z. B. Yaesu FTdx101 „Standard“,
+Kenwood TS-890) oder ein USB-Seriell-Interface. Der Logger darf den Port
+nicht geöffnet haben. Icom (IC-7300, IC-7610) hat nur einen COM-Port,
+den der Logger für CAT hält: dort tastet der Logger PTT.</li>
+<li><strong>EasyFSK / TinyFSK box (PTT + PA)</strong>: die Box tastet
+nur PTT und den PA-Sequenzer. Ihr Port steht in Settings (EasyFSK port),
+die PTT-/PA- Zeiten im EasyFSK-Fenster. Die Töne beginnen nach PA lead +
+PTT lead der Box. Der FSK-Ausgang der Box muss nicht angeschlossen
+sein.</li>
+</ul></li>
+<li><strong>Level</strong> und <strong>Tune</strong>: Tune sendet einen
+ruhigen Mark-Ton (höchstens 15 s). Den Pegel so einstellen, dass das
+Funkgerät kein ALC zeigt, die Leistung mit dem Leistungsregler des
+Funkgeräts. In Windows auf diesem Ausgang die Soundeffekte
+(Verbesserungen) ausschalten und die Lautstärke fest lassen.</li>
+<li>Stille mit PTT vor und nach den Tönen: Settings (PTT lead / tail
+ms). Der Ton beginnt mit einem Stoppbit (1,5 Bit Mark) und endet mit dem
+letzten Stoppbit.</li>
+<li>PTT fällt erst, wenn der gepufferte Ton ausgespielt ist (meist
+50–100 ms), das letzte Zeichen wird nicht abgeschnitten. Stop oder Esc
+im Logger bricht die Töne sofort ab, PTT fällt nach dem Ausspielen der
+Puffer.</li>
+<li><strong>Using VAC (PTT +300 ms)</strong>: ankreuzen, wenn der Ton
+über ein virtuelles Kabel (VAC) zum SDR geht. Das SDR liest das Kabel
+nur beim Senden, das Textende bliebe nach dem Abfallen von PTT darin und
+käme zu Beginn der nächsten Sendung. PTT bleibt dann 300 ms länger nach
+dem letzten Ton, auch nach Stop / Esc.</li>
+</ol>
+</section>
 </section>
 <section id="7-fehlersuche" class="level2">
 <h2>7. Fehlersuche</h2>
@@ -679,6 +761,20 @@ Firewall, Send text eingeschaltet</td>
 <td>EasyFSK sendet nicht</td>
 <td>richtiger COM-Port, Port nicht im Logger geöffnet; die Box sendet
 nach dem Einschalten <code>cmd:</code></td>
+</tr>
+<tr class="odd">
+<td>AFSK: Funkgerät sendet nicht</td>
+<td>die Statuszeile unten im Hauptfenster zeigt „cannot open“ beim
+Ausgang oder PTT-Port; der Logger darf den COM-Port nicht halten</td>
+</tr>
+<tr class="even">
+<td>AFSK: Gegenstation liest Unsinn</td>
+<td>Funkgerät in USB: Rev einschalten oder auf LSB umstellen</td>
+</tr>
+<tr class="odd">
+<td>AFSK: breites Signal, ALC</td>
+<td>Level senken (Tune), Windows-Soundeffekte und den Kompressor im
+Funkgerät ausschalten</td>
 </tr>
 </tbody>
 </table>

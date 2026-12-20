@@ -1,11 +1,11 @@
-# IonoTTY by OK2ZAW (1.0.1): RTTY for Windows with an MMTTY interface, and for macOS
+# IonoTTY by OK2ZAW (1.1.0): RTTY for Windows with an MMTTY interface, and for macOS
 
 IonoTTY takes audio from a sound card or over TCI, decodes RTTY and passes
 the text to a logger exactly like **MMTTY in remote mode**. A logger
 (N1MM Logger+, DXLog and other programs that support MMTTY) can therefore
 start it in place of `MMTTY.EXE`, control its parameters, receive the
 decoded text and **transmit**: FSK through an EasyFSK/TinyFSK box, or AFSK
-over TCI.
+over TCI or from a sound card.
 
 ![IonoTTY, wide window](docs/okno-siroke.png)
 
@@ -59,7 +59,9 @@ troubleshooting and examples of the protocol traffic.
 - **Transmit**: FSK through **EasyFSK, EasyFSK PLUS and TinyFSK**, or AFSK
   over **TCI** (ExpertSDR2/3 and others) or a **sound card** (PTT by COM
   RTS/DTR, VOX, the logger, or an EasyFSK box as PTT/PA sequencer).
-  Receive from a sound card or TCI.
+  Receive from a sound card or TCI. While transmitting, the spectrum and
+  waterfall show your own signal (View → Show the TX signal in spectrum
+  and waterfall).
 - **DXLog “Ext RTTY decoder” window** fed over UDP, with clickable callsigns
   (see below).
 - Spectrum with waterfall, zoom FFT for narrow spans, auto AGC scale and an
@@ -461,6 +463,18 @@ shipped with the EXE).
 
 ## Changelog
 
+- **1.1.0:** AFSK from a sound card (Settings → Transmit via → Sound card
+  (AFSK), window Sound card…: output device, channel, level, Tune; PTT by
+  COM RTS/DTR, none (VOX / logger) or an EasyFSK box as PTT/PA sequencer;
+  Using VAC keeps PTT 300 ms longer for a virtual cable into an SDR). TX
+  lead/tail are silence with PTT on (TCI and sound card, 30 ms at least),
+  no carrier before or after the text; Stop/Esc cuts the tones at once and
+  drops PTT once the buffer has played out; over TCI, TRX goes off only
+  after the SDR has played out its buffer (no rest of the text at the start
+  of the next transmission). The spectrum, waterfall, zoom and XY scope
+  show the transmitted signal (TCI and sound card: the audio that goes out;
+  EasyFSK: the same text modulated alongside for the display) on a scale of
+  its own, 10 dB/div; the receive floor and AGC come back after.
 - **1.0.1:** decoder C prints its text sooner: about 0.9 s after the
   signal instead of 1.5 s (6-s windows every 0.25 s, edge guard 0.25 s;
   test sets: same copy on set1, CER 14.0 → 14.4 % on the hard set2, the

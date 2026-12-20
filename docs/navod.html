@@ -8,11 +8,28 @@
 </head><body>
 <section id="ionotty-by-ok2zaw-návod" class="level1">
 <h1>IonoTTY by OK2ZAW: návod</h1>
-<p>Verze programu 1.0.1. Návod popisuje, co IonoTTY umí, jak ho zapojit
+<p>Verze programu 1.1.0. Návod popisuje, co IonoTTY umí, jak ho zapojit
 s loggerem a rádiem, a na konci ukazuje, jak vypadá komunikace s okny
 DXLogu a s krabičkou EasyFSK/TinyFSK.</p>
 <p>Další jazyky: <a href="guide.html">English</a> · <a
 href="anleitung.html">Deutsch</a></p>
+<p><strong>Novinky ve verzi 1.1.0:</strong></p>
+<ul>
+<li><strong>AFSK ze zvukové karty</strong> (Settings → Transmit via →
+Sound card (AFSK), okno Sound card…): výstupní zařízení a kanál, úroveň,
+Tune, PTT přes COM RTS / DTR, VOX / logger nebo krabičku EasyFSK jako
+PTT a PA sekvencer, volba <strong>Using VAC</strong> pro virtuální kabel
+do SDR (kapitola 6.7).</li>
+<li><strong>Náběh a doběh vysílání jako ticho s PTT</strong> (TCI i
+zvukovka): žádná nosná před textem a po něm, nejméně 30 ms. Stop / Esc
+utne tóny hned, PTT pustí až po dohrání bufferu; přes TCI se TRX vypne
+až po dohrání bufferu SDR, takže se zbytek textu nepřenese do dalšího
+vysílání.</li>
+<li><strong>Vlastní signál ve spektru a vodopádu</strong> při vysílání
+(View → Show the TX signal in spectrum and waterfall, výchozí zapnuto):
+TCI, zvukovka i EasyFSK, s vlastním rozsahem 10 dB/dílek; po návratu na
+příjem se vrátí původní AGC.</li>
+</ul>
 <p><strong>Novinky ve verzi 1.0.1:</strong></p>
 <ul>
 <li><strong>Dekodér C píše rychleji</strong>: text má asi 1 s zpoždění
@@ -77,7 +94,9 @@ DXLog) umí spustit a ovládat místo MMTTY. K tomu přidává:</p>
 <ul>
 <li>tři dekodéry současně (C: DeepRTTY, A: ML, B: ATC + Bayes),</li>
 <li>vysílání FSK přes krabičky <strong>EasyFSK, EasyFSK PLUS a
-TinyFSK</strong>, nebo AFSK přes <strong>TCI</strong> (ExpertSDR),</li>
+TinyFSK</strong>, nebo AFSK přes <strong>TCI</strong> (ExpertSDR) či
+<strong>zvukovou kartu</strong> (PTT přes RTS/DTR, VOX, logger nebo
+krabičku EasyFSK),</li>
 <li>příjem ze zvukové karty nebo přes TCI,</li>
 <li>posílání textu do vlastního okna <strong>„Ext RTTY decoder“ v
 DXLogu</strong> (UDP).</li>
@@ -195,6 +214,13 @@ oken dekodérů na automatické (od 0.11.0).</li>
 <li><strong>Click in spectrum tunes</strong>: kliknutí do spektra mění
 kmitočet. Vypnutím se spektrum jen zobrazuje a omylem ho nepřeladíte (od
 0.11.0).</li>
+<li><strong>Show the TX signal in spectrum and waterfall</strong>
+(výchozí zapnuto): při vysílání ukazuje spektrum, vodopád, zoom i XY to,
+co vysíláte, místo (obvykle umlčeného) příjmu; vpravo nahoře je „TX
+signal“. U TCI a zvukovky (AFSK, i Tune) je to přesně vysílaný zvuk. U
+EasyFSK krabičky, která klíčuje FSK sama, IonoTTY stejný text souběžně
+namoduluje jen pro zobrazení (po náběhu PA + PTT krabičky). Stupnice a
+šum zůstávají z příjmu.</li>
 <li><strong>Spectrum direction</strong>: v LSB / DIGL je zvuk z rádia
 vůči RF zrcadlově obrácený (vyšší kmitočet na pásmu = nižší tón).
 <strong>Auto</strong> (výchozí) podle módu, který hlásí TCI, spektrum i
@@ -271,7 +297,9 @@ přečtených značek, o 17–36 % méně chybných.</li>
 </tr>
 <tr class="even">
 <td>Transmit via</td>
-<td>Off (jen příjem), TCI (AFSK), nebo EasyFSK / TinyFSK</td>
+<td>Off (jen příjem), TCI (AFSK), EasyFSK / TinyFSK, nebo Sound card
+(AFSK). Tlačítko <strong>Sound card…</strong> otevře nastavení AFSK
+(kapitola 6.7)</td>
 </tr>
 <tr class="odd">
 <td>EasyFSK port</td>
@@ -287,8 +315,10 @@ přečtených značek, o 17–36 % méně chybných.</li>
 tlačítky Reconnect, Copy a Clear</td>
 </tr>
 <tr class="even">
-<td>AFSK lead / tail ms</td>
-<td>náběh a doběh AFSK při vysílání přes TCI</td>
+<td>PTT lead / tail ms</td>
+<td>AFSK (TCI i zvuková karta): ticho s PTT před prvním tónem a po
+posledním. Rádio se přepne a ustálí bez RF, nosná nikdy nejde před ani
+po textu (výchozí 150 / 50 ms, nejméně 30 ms)</td>
 </tr>
 <tr class="odd">
 <td>Mark / shift / baud, HAM</td>
@@ -592,6 +622,52 @@ Ukáže chybu spojení, příkazy a souhrn zvuku každých 5 s.</li>
 <p>Příjem i vysílání přes TCI jde použít i zvlášť, třeba příjem ze
 zvukové karty a vysílání přes TCI.</p>
 </section>
+<section id="67-afsk-ze-zvukové-karty" class="level3">
+<h3>6.7 AFSK ze zvukové karty</h3>
+<ol type="1">
+<li>Rádio přepněte do <strong>LSB</strong> (podle rádia DIGL, LSB-D,
+DATA-L). Vysílá se na stejných tónech jako příjem: mark 2125, space 2295
+Hz (nebo jiný preset). Vysoké tóny jsou lepší, jejich harmonické padnou
+mimo filtr SSB. Kdo vysílá v USB, zapne <strong>Rev</strong> (otočí
+příjem i vysílání, jako v MMTTY).</li>
+<li>Settings → Transmit via: <strong>Sound card (AFSK)</strong>, pak
+tlačítko <strong>Sound card…</strong> vedle (nebo Settings → Sound card
+AFSK…).</li>
+<li><strong>Audio output</strong>: zvuková karta rádia (USB codec nebo
+interface). <strong>Channel</strong>: obě strany, nebo jen levá /
+pravá.</li>
+<li><strong>PTT</strong>:
+<ul>
+<li><strong>None</strong>: VOX rádia, nebo PTT klíčuje logger. N1MM:
+Configurer → Hardware → port rádia → Set → <em>PTT via Radio Command
+Digital Mode</em>.</li>
+<li><strong>COM port RTS / DTR / RTS + DTR</strong>: druhý virtuální COM
+rádia (např. Yaesu FTdx101 „Standard“, Kenwood TS-890), nebo USB-sériový
+interface. Port nesmí mít otevřený logger. Icom (IC-7300, IC-7610) má
+jen jeden COM, ten drží logger kvůli CATu: tam nechte PTT na
+loggeru.</li>
+<li><strong>EasyFSK / TinyFSK box (PTT + PA)</strong>: krabička jen
+klíčuje PTT a PA sekvencer. Port je v Settings (EasyFSK port), časy PTT
+/ PA v okně EasyFSK. Tóny začnou až po PA lead + PTT lead krabičky. FSK
+výstup krabičky nemusí být zapojený.</li>
+</ul></li>
+<li><strong>Level</strong> a <strong>Tune</strong>: Tune vysílá čistý
+mark (nejdéle 15 s). Úroveň nastavte tak, aby rádio neukazovalo ALC,
+výkon řiďte výkonem rádia. Ve Windows na tomto výstupu vypněte zvukové
+efekty (vylepšení) a nechte hlasitost výstupu pevnou.</li>
+<li>Ticho s PTT před tóny a po nich nastavíte v Settings (PTT lead /
+tail ms). Tón začne hned zarážkou (1,5 bitu mark) a skončí posledním
+stop bitem.</li>
+<li>PTT se pustí až po dohrání zvuku z bufferu (obvykle 50–100 ms),
+takže se poslední znak neusekne. Stop nebo Esc z loggeru utne tóny hned
+a PTT pustí po dohrání bufferu.</li>
+<li><strong>Using VAC (PTT +300 ms)</strong>: zaškrtněte, když jde zvuk
+přes virtuální kabel (VAC) do SDR. SDR čte kabel jen během TX, takže by
+v něm po puštění PTT zůstal konec textu a vyšel by na začátku dalšího
+vysílání. PTT pak zůstane o 300 ms déle po posledním tónu, i po Stop /
+Esc.</li>
+</ol>
+</section>
 </section>
 <section id="7-řešení-problémů" class="level2">
 <h2>7. Řešení problémů</h2>
@@ -638,6 +714,20 @@ Send text zapnuto</td>
 <td>EasyFSK nevysílá</td>
 <td>správný COM port, port nemá otevřený logger; krabička po zapnutí
 pošle <code>cmd:</code></td>
+</tr>
+<tr class="odd">
+<td>AFSK: rádio nevysílá</td>
+<td>Sound card…: řádek stavu dole v hlavním okně ukáže „cannot open“ u
+výstupu nebo PTT portu; COM port nesmí držet logger</td>
+</tr>
+<tr class="even">
+<td>AFSK: protistanice čte nesmysl</td>
+<td>rádio v USB: zapněte Rev, nebo přepněte rádio do LSB</td>
+</tr>
+<tr class="odd">
+<td>AFSK: široký signál, ALC</td>
+<td>snižte Level (Tune), vypněte zvukové efekty Windows, kompresor v
+rádiu vypnout</td>
 </tr>
 </tbody>
 </table>

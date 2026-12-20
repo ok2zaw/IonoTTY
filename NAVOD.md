@@ -1,10 +1,25 @@
 # IonoTTY by OK2ZAW: návod
 
-Verze programu 1.0.1. Návod popisuje, co IonoTTY umí, jak ho zapojit
+Verze programu 1.1.0. Návod popisuje, co IonoTTY umí, jak ho zapojit
 s loggerem a rádiem, a na konci ukazuje, jak vypadá komunikace s okny
 DXLogu a s krabičkou EasyFSK/TinyFSK.
 
 Další jazyky: [English](GUIDE.md) · [Deutsch](ANLEITUNG.md)
+
+**Novinky ve verzi 1.1.0:**
+
+- **AFSK ze zvukové karty** (Settings → Transmit via → Sound card (AFSK),
+  okno Sound card…): výstupní zařízení a kanál, úroveň, Tune, PTT přes COM
+  RTS / DTR, VOX / logger nebo krabičku EasyFSK jako PTT a PA sekvencer,
+  volba **Using VAC** pro virtuální kabel do SDR (kapitola 6.7).
+- **Náběh a doběh vysílání jako ticho s PTT** (TCI i zvukovka): žádná
+  nosná před textem a po něm, nejméně 30 ms. Stop / Esc utne tóny hned,
+  PTT pustí až po dohrání bufferu; přes TCI se TRX vypne až po dohrání
+  bufferu SDR, takže se zbytek textu nepřenese do dalšího vysílání.
+- **Vlastní signál ve spektru a vodopádu** při vysílání (View → Show the
+  TX signal in spectrum and waterfall, výchozí zapnuto): TCI, zvukovka
+  i EasyFSK, s vlastním rozsahem 10 dB/dílek; po návratu na příjem se
+  vrátí původní AGC.
 
 **Novinky ve verzi 1.0.1:**
 

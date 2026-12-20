@@ -1,11 +1,28 @@
 # IonoTTY by OK2ZAW: Anleitung
 
-Programmversion 1.0.1. Die Anleitung beschreibt, was IonoTTY kann und wie
+Programmversion 1.1.0. Die Anleitung beschreibt, was IonoTTY kann und wie
 man es mit Logger und Funkgerät verbindet. Am Ende zeigt sie, wie die
 Kommunikation mit den DXLog-Fenstern und mit der EasyFSK/TinyFSK-Box
 aussieht.
 
 Andere Sprachen: [Čeština](NAVOD.md) · [English](GUIDE.md)
+
+**Neu in 1.1.0:**
+
+- **AFSK über die Soundkarte** (Settings → Transmit via → Sound card
+  (AFSK), Fenster Sound card…): Ausgabegerät und Kanal, Pegel, Tune, PTT
+  über COM RTS / DTR, VOX / Logger oder eine EasyFSK-Box als PTT- und
+  PA-Sequenzer, dazu **Using VAC** für ein virtuelles Kabel zum SDR
+  (Kapitel 6.7).
+- **Vor- und Nachlauf als Stille mit PTT** (TCI und Soundkarte): kein
+  Träger vor oder nach dem Text, mindestens 30 ms. Stop / Esc schneidet die
+  Töne sofort ab, PTT fällt erst nach dem Ausspielen des Puffers; über TCI
+  geht TRX erst aus, wenn der Puffer des SDR ausgespielt ist, damit kein
+  Textrest in die nächste Sendung rutscht.
+- **Das eigene Signal in Spektrum und Wasserfall** beim Senden (View →
+  Show the TX signal in spectrum and waterfall, standardmäßig an): TCI,
+  Soundkarte und EasyFSK, mit eigener Skala (10 dB/Teilung); danach kommt
+  die Empfangs-AGC zurück.
 
 **Neu in 1.0.1:**
 
