@@ -1,11 +1,21 @@
 # IonoTTY by OK2ZAW: Anleitung
 
-Programmversion 1.1.0. Die Anleitung beschreibt, was IonoTTY kann und wie
+Programmversion 1.2.0. Die Anleitung beschreibt, was IonoTTY kann und wie
 man es mit Logger und Funkgerät verbindet. Am Ende zeigt sie, wie die
 Kommunikation mit den DXLog-Fenstern und mit der EasyFSK/TinyFSK-Box
 aussieht.
 
 Andere Sprachen: [Čeština](NAVOD.md) · [English](GUIDE.md)
+
+**Neu in 1.2.0:**
+
+- **FSK-Senden über einen WinKeyer 3.1** (Settings → Transmit via →
+  WinKeyer 3.1 (FSK), Fenster WinKeyer…): ein K1EL WinKeyer mit Firmware
+  3.1 oder neuer tastet FSK und PTT selbst, IonoTTY schickt ihm den Text.
+  Diddle, Stoppbits, Reverse, FSKMAP, USOS; gesendete Zeichen kommen als
+  Echo zurück, Stop / Esc bricht sofort ab (Kapitel 6.8). Das Portfeld
+  heißt jetzt **Box port (FSK)** und gilt für die EasyFSK-Box und den
+  WinKeyer.
 
 **Neu in 1.1.0:**
 
@@ -509,7 +519,7 @@ von der Soundkarte und Senden über TCI.
    nächsten Sendung. PTT bleibt dann 300 ms länger nach dem letzten Ton,
    auch nach Stop / Esc.
 
-### 6.8 FSK-Senden über einen WinKeyer 3.1 (Vorschau)
+### 6.8 FSK-Senden über einen WinKeyer 3.1
 Ein K1EL WinKeyer mit Firmware **3.1 oder neuer** kann RTTY-FSK tasten
 (WKUSB, WKmini, WK3 und andere mit dem WK3-Chip). Das Kabel zum Funkgerät
 hat Masse, **FSK** und **PTT** (Belegung laut K1EL für das Modell).

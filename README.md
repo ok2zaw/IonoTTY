@@ -1,11 +1,11 @@
-# IonoTTY by OK2ZAW (1.1.0): RTTY for Windows with an MMTTY interface, and for macOS
+# IonoTTY by OK2ZAW (1.2.0): RTTY for Windows with an MMTTY interface, and for macOS
 
 IonoTTY takes audio from a sound card or over TCI, decodes RTTY and passes
 the text to a logger exactly like **MMTTY in remote mode**. A logger
 (N1MM Logger+, DXLog and other programs that support MMTTY) can therefore
 start it in place of `MMTTY.EXE`, control its parameters, receive the
-decoded text and **transmit**: FSK through an EasyFSK/TinyFSK box, or AFSK
-over TCI or from a sound card.
+decoded text and **transmit**: FSK through an EasyFSK/TinyFSK box or a
+K1EL WinKeyer 3.1, or AFSK over TCI or from a sound card.
 
 ![IonoTTY, wide window](docs/okno-siroke.png)
 
@@ -56,7 +56,8 @@ troubleshooting and examples of the protocol traffic.
     over all likely positions. Strong in flutter and multipath.
 - **MMTTY remote interface** for N1MM Logger+ and DXLog (text, parameters,
   spectrum, level, PTT).
-- **Transmit**: FSK through **EasyFSK, EasyFSK PLUS and TinyFSK**, or AFSK
+- **Transmit**: FSK through **EasyFSK, EasyFSK PLUS and TinyFSK** or a
+  **K1EL WinKeyer 3.1+**, or AFSK
   over **TCI** (ExpertSDR2/3 and others) or a **sound card** (PTT by COM
   RTS/DTR, VOX, the logger, or an EasyFSK box as PTT/PA sequencer).
   Receive from a sound card or TCI. While transmitting, the spectrum and
@@ -282,7 +283,7 @@ in `txBuffCount` in shared memory. Decoding pauses while transmitting.
   `fsk_ptt_tail_ms`, `fsk_pa_lead_ms`, `fsk_pa_tail_ms` (empty = leave the
   box's own). The logger must not use the port for CAT or PTT.
 - **WinKeyer 3.1+** (Settings → Transmit via → WinKeyer 3.1 (FSK), port
-  in Box port (FSK), window **WinKeyer…**; preview, after
+  in Box port (FSK), window **WinKeyer…**; after
   [RafalLukawiecki/WinKeyerMMTY](https://github.com/RafalLukawiecki/WinKeyerMMTY)
   and the K1EL WK3 datasheet): 1200 Bd 8-N-2, RTS/DTR low. Admin Open
   `00 02` (answer = version, 31+ for RTTY), `00 17` minor revision, then
@@ -478,6 +479,14 @@ shipped with the EXE).
 
 ## Changelog
 
+- **1.2.0:** FSK transmit through a K1EL WinKeyer 3.1 or newer (Settings →
+  Transmit via → WinKeyer 3.1 (FSK), window WinKeyer…: diddle none / blanks
+  / LTRS, 1.5 or 2 stop bits, Reverse, FSKMAP, USOS; PTT lead / tail from
+  Settings). Host mode with a version check, RTTY mode with echo of the
+  keyed characters, text paced by the echo and XOFF, end of TX by the BUSY
+  bit, Stop / Esc clears the keyer's buffer and aborts at once. The port
+  field is now “Box port (FSK)”, shared by EasyFSK and WinKeyer.
+  `tools/wk_emu.py`: a WinKeyer emulator for tests under Wine.
 - **1.1.0:** AFSK from a sound card (Settings → Transmit via → Sound card
   (AFSK), window Sound card…: output device, channel, level, Tune; PTT by
   COM RTS/DTR, none (VOX / logger) or an EasyFSK box as PTT/PA sequencer;

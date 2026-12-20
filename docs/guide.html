@@ -8,12 +8,22 @@
 </head><body>
 <section id="ionotty-by-ok2zaw-user-guide" class="level1">
 <h1>IonoTTY by OK2ZAW: user guide</h1>
-<p>Program version 1.1.0. This guide describes what IonoTTY can do and
+<p>Program version 1.2.0. This guide describes what IonoTTY can do and
 how to connect it to a logger and a radio. At the end it shows what the
 communication with the DXLog windows and with the EasyFSK/TinyFSK box
 looks like.</p>
 <p>Other languages: <a href="navod.html">Čeština</a> · <a
 href="anleitung.html">Deutsch</a></p>
+<p><strong>New in 1.2.0:</strong></p>
+<ul>
+<li><strong>FSK transmit through a WinKeyer 3.1</strong> (Settings →
+Transmit via → WinKeyer 3.1 (FSK), window WinKeyer…): a K1EL WinKeyer
+with firmware 3.1 or newer keys FSK and PTT itself, IonoTTY sends it the
+text. Diddle, stop bits, Reverse, FSKMAP, USOS; the keyed characters are
+echoed, Stop / Esc cuts at once (chapter 6.8). The port field is now
+<strong>Box port (FSK)</strong>, for the EasyFSK box and the WinKeyer
+alike.</li>
+</ul>
 <p><strong>New in 1.1.0:</strong></p>
 <ul>
 <li><strong>AFSK from a sound card</strong> (Settings → Transmit via →
@@ -308,8 +318,8 @@ ones.</li>
 (section 6.7)</td>
 </tr>
 <tr class="odd">
-<td>EasyFSK port</td>
-<td>COM port of the box</td>
+<td>Box port (FSK)</td>
+<td>COM port of the EasyFSK box or the WinKeyer</td>
 </tr>
 <tr class="even">
 <td>TCI server</td>
@@ -606,8 +616,8 @@ class="level3">
 <ol type="1">
 <li>Connect the box over USB. It keys the radio’s FSK and PTT by
 itself.</li>
-<li>Settings → Transmit via: <strong>EasyFSK / TinyFSK</strong>, EasyFSK
-port: its COM port.</li>
+<li>Settings → Transmit via: <strong>EasyFSK / TinyFSK</strong>, Box
+port (FSK): its COM port.</li>
 <li>The logger must not have this COM port open (neither CAT nor
 PTT).</li>
 <li>The logger transmits as it would with MMTTY. IonoTTY sends the text
@@ -667,7 +677,7 @@ USB-serial interface. The logger must not have the port open. Icom
 (IC-7300, IC-7610) has one COM port only, held by the logger for CAT:
 let the logger key PTT there.</li>
 <li><strong>EasyFSK / TinyFSK box (PTT + PA)</strong>: the box only keys
-PTT and the PA sequencer. Its port is in Settings (EasyFSK port), the
+PTT and the PA sequencer. Its port is in Settings (Box port (FSK)), the
 PTT / PA times in the EasyFSK window. The tones start after the box's PA
 lead + PTT lead. The box's FSK output need not be connected.</li>
 </ul></li>
@@ -688,6 +698,31 @@ goes through a virtual cable (VAC) into an SDR. The SDR reads the cable
 only in TX, so the end of the text would stay in it after PTT drops and
 go out at the start of the next transmission. PTT then stays 300 ms
 longer after the last tone, also after Stop / Esc.</li>
+</ol>
+</section>
+<section id="68-fsk-transmit-through-a-winkeyer-31" class="level3">
+<h3>6.8 FSK transmit through a WinKeyer 3.1</h3>
+<p>A K1EL WinKeyer with firmware <strong>3.1 or newer</strong> can key
+RTTY FSK (WKUSB, WKmini, WK3 and others with the WK3 chip). The cable to
+the radio has ground, <strong>FSK</strong> and <strong>PTT</strong>
+(wired as K1EL shows for the model).</p>
+<ol type="1">
+<li>Settings → Transmit via: <strong>WinKeyer 3.1 (FSK)</strong>, Box
+port (FSK): the WinKeyer's COM port. The logger must not have the port
+open (turn off CW through the WinKeyer in the logger).</li>
+<li>IonoTTY opens the WinKeyer in host mode (1200 Bd), reads its version
+and turns RTTY on: the speed follows the RTTY speed (45.45 / 50 / 75 /
+100 Bd), the keyed characters are echoed back, and PTT lead / tail come
+from Settings (10 ms steps, 2500 ms at most). The line under the TX text
+shows the state (e.g. “WinKeyer COM5 ready, version 3.1 rev 2”).</li>
+<li>The <strong>WinKeyer…</strong> button beside the port (or Settings →
+WinKeyer…): diddle (none / blanks / LTRS, LTRS by default), stop bits
+(1.5 or 2; WinKeyer has no 1 stop bit), <strong>Reverse</strong> (the
+radio keys mark and space the wrong way round), <strong>FSKMAP</strong>
+(PTT and FSK pins swapped in the cable) and USOS.</li>
+<li>The WinKeyer adds FIGS / LTRS itself and sends a new line as CR CR
+LF LTRS. Stop / Esc from the logger empties its buffer and ends the
+transmission at once.</li>
 </ol>
 </section>
 </section>

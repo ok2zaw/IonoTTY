@@ -8,12 +8,22 @@
 </head><body>
 <section id="ionotty-by-ok2zaw-anleitung" class="level1">
 <h1>IonoTTY by OK2ZAW: Anleitung</h1>
-<p>Programmversion 1.1.0. Die Anleitung beschreibt, was IonoTTY kann und
+<p>Programmversion 1.2.0. Die Anleitung beschreibt, was IonoTTY kann und
 wie man es mit Logger und Funkgerät verbindet. Am Ende zeigt sie, wie
 die Kommunikation mit den DXLog-Fenstern und mit der EasyFSK/TinyFSK-Box
 aussieht.</p>
 <p>Andere Sprachen: <a href="navod.html">Čeština</a> · <a
 href="guide.html">English</a></p>
+<p><strong>Neu in 1.2.0:</strong></p>
+<ul>
+<li><strong>FSK-Senden über einen WinKeyer 3.1</strong> (Settings →
+Transmit via → WinKeyer 3.1 (FSK), Fenster WinKeyer…): ein K1EL WinKeyer
+mit Firmware 3.1 oder neuer tastet FSK und PTT selbst, IonoTTY schickt
+ihm den Text. Diddle, Stoppbits, Reverse, FSKMAP, USOS; gesendete
+Zeichen kommen als Echo zurück, Stop / Esc bricht sofort ab (Kapitel
+6.8). Das Portfeld heißt jetzt <strong>Box port (FSK)</strong> und gilt
+für die EasyFSK-Box und den WinKeyer.</li>
+</ul>
 <p><strong>Neu in 1.1.0:</strong></p>
 <ul>
 <li><strong>AFSK über die Soundkarte</strong> (Settings → Transmit via →
@@ -323,8 +333,8 @@ unten)</td>
 AFSK-Einstellungen (Abschnitt 6.7)</td>
 </tr>
 <tr class="odd">
-<td>EasyFSK port</td>
-<td>COM-Port der Box</td>
+<td>Box port (FSK)</td>
+<td>COM-Port der EasyFSK-Box oder des WinKeyers</td>
 </tr>
 <tr class="even">
 <td>TCI server</td>
@@ -628,8 +638,8 @@ class="level3">
 <ol type="1">
 <li>Die Box über USB anschließen. Sie tastet FSK und PTT des Funkgeräts
 selbst.</li>
-<li>Settings → Transmit via: <strong>EasyFSK / TinyFSK</strong>, EasyFSK
-port: ihr COM-Port.</li>
+<li>Settings → Transmit via: <strong>EasyFSK / TinyFSK</strong>, Box
+port (FSK): ihr COM-Port.</li>
 <li>Der Logger darf diesen COM-Port nicht geöffnet haben (weder CAT noch
 PTT).</li>
 <li>Der Logger sendet wie mit MMTTY. IonoTTY schickt den Text an die
@@ -689,10 +699,10 @@ Kenwood TS-890) oder ein USB-Seriell-Interface. Der Logger darf den Port
 nicht geöffnet haben. Icom (IC-7300, IC-7610) hat nur einen COM-Port,
 den der Logger für CAT hält: dort tastet der Logger PTT.</li>
 <li><strong>EasyFSK / TinyFSK box (PTT + PA)</strong>: die Box tastet
-nur PTT und den PA-Sequenzer. Ihr Port steht in Settings (EasyFSK port),
-die PTT-/PA- Zeiten im EasyFSK-Fenster. Die Töne beginnen nach PA lead +
-PTT lead der Box. Der FSK-Ausgang der Box muss nicht angeschlossen
-sein.</li>
+nur PTT und den PA-Sequenzer. Ihr Port steht in Settings (Box port
+(FSK)), die PTT-/PA- Zeiten im EasyFSK-Fenster. Die Töne beginnen nach
+PA lead + PTT lead der Box. Der FSK-Ausgang der Box muss nicht
+angeschlossen sein.</li>
 </ul></li>
 <li><strong>Level</strong> und <strong>Tune</strong>: Tune sendet einen
 ruhigen Mark-Ton (höchstens 15 s). Den Pegel so einstellen, dass das
@@ -711,6 +721,33 @@ Puffer.</li>
 nur beim Senden, das Textende bliebe nach dem Abfallen von PTT darin und
 käme zu Beginn der nächsten Sendung. PTT bleibt dann 300 ms länger nach
 dem letzten Ton, auch nach Stop / Esc.</li>
+</ol>
+</section>
+<section id="68-fsk-senden-über-einen-winkeyer-31" class="level3">
+<h3>6.8 FSK-Senden über einen WinKeyer 3.1</h3>
+<p>Ein K1EL WinKeyer mit Firmware <strong>3.1 oder neuer</strong> kann
+RTTY-FSK tasten (WKUSB, WKmini, WK3 und andere mit dem WK3-Chip). Das
+Kabel zum Funkgerät hat Masse, <strong>FSK</strong> und
+<strong>PTT</strong> (Belegung laut K1EL für das Modell).</p>
+<ol type="1">
+<li>Settings → Transmit via: <strong>WinKeyer 3.1 (FSK)</strong>, Box
+port (FSK): der COM-Port des WinKeyers. Der Logger darf den Port nicht
+geöffnet haben (CW über den WinKeyer im Logger abschalten).</li>
+<li>IonoTTY öffnet den WinKeyer im Host-Modus (1200 Bd), liest die
+Version und schaltet RTTY ein: die Geschwindigkeit folgt der
+RTTY-Geschwindigkeit (45,45 / 50 / 75 / 100 Bd), gesendete Zeichen
+kommen als Echo zurück, und PTT lead / tail kommen aus den Settings
+(10-ms-Schritte, höchstens 2500 ms). Die Zeile unter dem TX-Text zeigt
+den Zustand (z. B. „WinKeyer COM5 ready, version 3.1 rev 2“).</li>
+<li>Die Schaltfläche <strong>WinKeyer…</strong> neben dem Port (oder
+Settings → WinKeyer…): Diddle (keins / Blanks / LTRS, Vorgabe LTRS),
+Stoppbits (1,5 oder 2; 1 Stoppbit kann der WinKeyer nicht),
+<strong>Reverse</strong> (Mark und Space vertauscht),
+<strong>FSKMAP</strong> (PTT- und FSK-Pin im Kabel vertauscht) und
+USOS.</li>
+<li>FIGS / LTRS fügt der WinKeyer selbst ein, ein Zeilenende sendet er
+als CR CR LF LTRS. Stop / Esc vom Logger leert seinen Puffer und beendet
+das Senden sofort.</li>
 </ol>
 </section>
 </section>

@@ -1,10 +1,19 @@
 # IonoTTY by OK2ZAW: návod
 
-Verze programu 1.1.0. Návod popisuje, co IonoTTY umí, jak ho zapojit
+Verze programu 1.2.0. Návod popisuje, co IonoTTY umí, jak ho zapojit
 s loggerem a rádiem, a na konci ukazuje, jak vypadá komunikace s okny
 DXLogu a s krabičkou EasyFSK/TinyFSK.
 
 Další jazyky: [English](GUIDE.md) · [Deutsch](ANLEITUNG.md)
+
+**Novinky ve verzi 1.2.0:**
+
+- **Vysílání FSK přes WinKeyer 3.1** (Settings → Transmit via → WinKeyer
+  3.1 (FSK), okno WinKeyer…): WinKeyer od K1EL s firmwarem 3.1 a novějším
+  klíčuje FSK a PTT sám, IonoTTY mu posílá text. Diddle, stop bity, Reverse,
+  FSKMAP, USOS; echo odvysílaných znaků, Stop / Esc přeruší hned
+  (kapitola 6.8). Pole portu se teď jmenuje **Box port (FSK)** a platí pro
+  EasyFSK i WinKeyer.
 
 **Novinky ve verzi 1.1.0:**
 
@@ -458,7 +467,7 @@ a vysílání přes TCI.
    puštění PTT zůstal konec textu a vyšel by na začátku dalšího vysílání.
    PTT pak zůstane o 300 ms déle po posledním tónu, i po Stop / Esc.
 
-### 6.8 Vysílání FSK přes WinKeyer 3.1 (náhled)
+### 6.8 Vysílání FSK přes WinKeyer 3.1
 WinKeyer od K1EL s firmwarem **3.1 nebo novějším** umí klíčovat RTTY FSK
 (WKUSB, WKmini, WK3 a další s čipem WK3). Kabel k rádiu má zem, **FSK** a
 **PTT** (zapojení podle K1EL pro daný model).

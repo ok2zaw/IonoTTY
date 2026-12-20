@@ -8,11 +8,20 @@
 </head><body>
 <section id="ionotty-by-ok2zaw-návod" class="level1">
 <h1>IonoTTY by OK2ZAW: návod</h1>
-<p>Verze programu 1.1.0. Návod popisuje, co IonoTTY umí, jak ho zapojit
+<p>Verze programu 1.2.0. Návod popisuje, co IonoTTY umí, jak ho zapojit
 s loggerem a rádiem, a na konci ukazuje, jak vypadá komunikace s okny
 DXLogu a s krabičkou EasyFSK/TinyFSK.</p>
 <p>Další jazyky: <a href="guide.html">English</a> · <a
 href="anleitung.html">Deutsch</a></p>
+<p><strong>Novinky ve verzi 1.2.0:</strong></p>
+<ul>
+<li><strong>Vysílání FSK přes WinKeyer 3.1</strong> (Settings → Transmit
+via → WinKeyer 3.1 (FSK), okno WinKeyer…): WinKeyer od K1EL s firmwarem
+3.1 a novějším klíčuje FSK a PTT sám, IonoTTY mu posílá text. Diddle,
+stop bity, Reverse, FSKMAP, USOS; echo odvysílaných znaků, Stop / Esc
+přeruší hned (kapitola 6.8). Pole portu se teď jmenuje <strong>Box port
+(FSK)</strong> a platí pro EasyFSK i WinKeyer.</li>
+</ul>
 <p><strong>Novinky ve verzi 1.1.0:</strong></p>
 <ul>
 <li><strong>AFSK ze zvukové karty</strong> (Settings → Transmit via →
@@ -302,8 +311,8 @@ přečtených značek, o 17–36 % méně chybných.</li>
 (kapitola 6.7)</td>
 </tr>
 <tr class="odd">
-<td>EasyFSK port</td>
-<td>COM port krabičky</td>
+<td>Box port (FSK)</td>
+<td>COM port krabičky EasyFSK nebo WinKeyeru</td>
 </tr>
 <tr class="even">
 <td>TCI server</td>
@@ -590,8 +599,8 @@ class="level3">
 <h3>6.5 Vysílání FSK přes EasyFSK / TinyFSK / EasyFSK PLUS</h3>
 <ol type="1">
 <li>Krabičku připojte přes USB. Klíčuje FSK a PTT rádia sama.</li>
-<li>Settings → Transmit via: <strong>EasyFSK / TinyFSK</strong>, EasyFSK
-port: její COM port.</li>
+<li>Settings → Transmit via: <strong>EasyFSK / TinyFSK</strong>, Box
+port (FSK): její COM port.</li>
 <li>Tento COM port nesmí mít otevřený logger (CAT ani PTT).</li>
 <li>Logger vysílá jako s MMTTY. IonoTTY pošle krabičce text a krabička
 sama dělá Baudot, časování, FSK, PTT a sekvencer PA.</li>
@@ -647,9 +656,9 @@ interface. Port nesmí mít otevřený logger. Icom (IC-7300, IC-7610) má
 jen jeden COM, ten drží logger kvůli CATu: tam nechte PTT na
 loggeru.</li>
 <li><strong>EasyFSK / TinyFSK box (PTT + PA)</strong>: krabička jen
-klíčuje PTT a PA sekvencer. Port je v Settings (EasyFSK port), časy PTT
-/ PA v okně EasyFSK. Tóny začnou až po PA lead + PTT lead krabičky. FSK
-výstup krabičky nemusí být zapojený.</li>
+klíčuje PTT a PA sekvencer. Port je v Settings (Box port (FSK)), časy
+PTT / PA v okně EasyFSK. Tóny začnou až po PA lead + PTT lead krabičky.
+FSK výstup krabičky nemusí být zapojený.</li>
 </ul></li>
 <li><strong>Level</strong> a <strong>Tune</strong>: Tune vysílá čistý
 mark (nejdéle 15 s). Úroveň nastavte tak, aby rádio neukazovalo ALC,
@@ -666,6 +675,31 @@ přes virtuální kabel (VAC) do SDR. SDR čte kabel jen během TX, takže by
 v něm po puštění PTT zůstal konec textu a vyšel by na začátku dalšího
 vysílání. PTT pak zůstane o 300 ms déle po posledním tónu, i po Stop /
 Esc.</li>
+</ol>
+</section>
+<section id="68-vysílání-fsk-přes-winkeyer-31" class="level3">
+<h3>6.8 Vysílání FSK přes WinKeyer 3.1</h3>
+<p>WinKeyer od K1EL s firmwarem <strong>3.1 nebo novějším</strong> umí
+klíčovat RTTY FSK (WKUSB, WKmini, WK3 a další s čipem WK3). Kabel k
+rádiu má zem, <strong>FSK</strong> a <strong>PTT</strong> (zapojení
+podle K1EL pro daný model).</p>
+<ol type="1">
+<li>Settings → Transmit via: <strong>WinKeyer 3.1 (FSK)</strong>, Box
+port (FSK): COM port WinKeyeru. Port nesmí mít otevřený logger (CW přes
+WinKeyer v loggeru vypněte).</li>
+<li>IonoTTY otevře WinKeyer v host módu (1200 Bd), přečte verzi a zapne
+RTTY: rychlost podle RTTY rychlosti (45,45 / 50 / 75 / 100 Bd), echo
+odvysílaných znaků a PTT lead / tail ze Settings (po 10 ms, nejvýš 2500
+ms). Stav je vidět v řádku pod textem TX (např. „WinKeyer COM5 ready,
+version 3.1 rev 2").</li>
+<li>Tlačítko <strong>WinKeyer…</strong> vedle portu (nebo Settings →
+WinKeyer…): diddle (nic / blanky / LTRS, výchozí LTRS), stop bity (1,5
+nebo 2, 1 stop bit WinKeyer neumí), <strong>Reverse</strong> (když rádio
+klíčuje mark a space obráceně), <strong>FSKMAP</strong> (když jsou v
+kabelu prohozené piny PTT a FSK) a USOS.</li>
+<li>FIGS / LTRS přidává WinKeyer sám; konec řádku pošle jako CR CR LF
+LTRS. Stop / Esc z loggeru vyprázdní buffer WinKeyeru a vysílání hned
+ukončí.</li>
 </ol>
 </section>
 </section>
