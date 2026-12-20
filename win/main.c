@@ -41,6 +41,7 @@
 #include "../core/rtty_dec.h"
 #include "../core/spectrum.h"
 #include "../core/zoomfft.h"
+#include "../core/resample.h"
 #ifdef IONOTTY_DEEP
 #include "../core/deep.h"
 #endif
@@ -835,6 +836,25 @@ static int        g_ctx_ok;
 static ma_device  g_dev;
 static int        g_dev_ok;
 static wchar_t    g_audio_err[256];
+static Resampler *g_dev_rs;                 /* device rate → AUDIO_FS        */
+
+/* The sound card at its own rate (1.2.x): we take it down to AUDIO_FS
+ * ourselves (core/resample.c, ≥ 100 dB against folding) instead of asking
+ * for 11025 S/s and leaving it to Windows' or miniaudio's converter,
+ * which let a strong signal at 8.9 kHz through onto 2125 Hz at -20 dB. */
+static void dev_audio(ma_device *dev, void *out, const void *in, ma_uint32 n) {
+  (void)out;
+  if (!g_dev_rs) { on_audio(dev, NULL, in, n); return; }
+  static float y[2 * 4096];                         /* 1024 in → ≤ 4096 out: fin ≥ 2.8 k */
+  const float *x = (const float *)in;
+  while (n > 0) {
+    const int m = n > 1024 ? 1024 : (int)n;
+    const int k = rs_process(g_dev_rs, x, m, y);
+    if (k > 0) on_audio(dev, NULL, y, (ma_uint32)k);
+    x += 2 * m;
+    n -= (ma_uint32)m;
+  }
+}
 
 static void utf8_to_w(const char *s, wchar_t *w, int n) {
   MultiByteToWideChar(CP_UTF8, 0, s, -1, w, n);
@@ -879,48 +899,35 @@ static DWORD WINAPI wav_thread(LPVOID arg) {
   if (data_len < 0 || bits != 16 || ch < 1 || ch > 2 || rate < 4000) {
     fclose(fp); wcscpy(g_audio_err, L"wav: needs 16-bit PCM, mono or stereo"); return 0;
   }
-  /* linear resampling to 11025, 40 ms blocks, paced by the clock */
-  const double step = (double)rate / AUDIO_FS;
-  const int block = 441;
-  float out[2 * 441];
-  short in[2 * 4096];
-  double pos = 0.0;          /* position in input frames of the buffer */
-  int have = 0;              /* frames in `in` */
-  float prev_l = 0, prev_r = 0;
+  /* to 11025 through core/resample.c, 40 ms of input at a time, paced by the clock */
+  Resampler *rs = rs_new(rate, AUDIO_FS, 2);
+  if (!rs) { fclose(fp); wcscpy(g_audio_err, L"wav: out of memory"); return 0; }
+  const int block = (rate + 12) / 25;                /* 40 ms of input frames */
+  short *in = malloc(sizeof(short) * 2 * (size_t)block);
+  float *x = malloc(sizeof(float) * 2 * (size_t)block);
+  float *out = malloc(sizeof(float) * 2 * (size_t)rs_max_out(rs, block));
+  if (!in || !x || !out) { wcscpy(g_audio_err, L"wav: out of memory"); goto eof; }
   DWORD t0 = GetTickCount();
   long done_blocks = 0;
   while (!g_wav_stop) {
-    int o = 0;
-    while (o < block) {
-      while ((int)pos + 1 >= have) {
-        if (have > 0) {
-          prev_l = in[(have - 1) * ch] / 32768.0f;
-          prev_r = in[(have - 1) * ch + ch - 1] / 32768.0f;
-          pos -= have;
-        }
-        size_t got = fread(in, 2 * ch, 4096, fp);
-        if (!got) goto eof;
-        have = (int)got;
-      }
-      const int i0 = (int)floor(pos);
-      const double fr = pos - i0;
-      float l0 = i0 < 0 ? prev_l : in[i0 * ch] / 32768.0f;
-      float r0 = i0 < 0 ? prev_r : in[i0 * ch + ch - 1] / 32768.0f;
-      float l1 = in[(i0 + 1) * ch] / 32768.0f, r1 = in[(i0 + 1) * ch + ch - 1] / 32768.0f;
-      out[2 * o] = (float)(l0 + fr * (l1 - l0));
-      out[2 * o + 1] = (float)(r0 + fr * (r1 - r0));
-      o++;
-      pos += step;
+    const size_t got = fread(in, 2 * ch, block, fp);
+    if (!got) goto eof;
+    for (size_t i = 0; i < got; i++) {
+      x[2 * i] = in[i * ch] / 32768.0f;
+      x[2 * i + 1] = in[i * ch + ch - 1] / 32768.0f;
     }
-    on_audio(NULL, NULL, out, block);
+    const int k = rs_process(rs, x, (int)got, out);
+    if (k > 0) on_audio(NULL, NULL, out, (ma_uint32)k);
     done_blocks++;
     const DWORD due = t0 + (DWORD)(done_blocks * 40);
     const DWORD now = GetTickCount();
     if ((LONG)(due - now) > 0) Sleep(due - now);
   }
 eof:
+  free(in); free(x); free(out);
+  rs_free(rs);
   fclose(fp);
-  wcscpy(g_audio_err, L"wav: end of file");
+  if (wcsncmp(g_audio_err, L"wav: out", 8)) wcscpy(g_audio_err, L"wav: end of file");
   return 0;
 }
 
@@ -935,6 +942,8 @@ static void audio_stop(void) {
     ma_device_uninit(&g_dev);
     g_dev_ok = 0;
   }
+  rs_free(g_dev_rs);
+  g_dev_rs = NULL;
 }
 
 static int audio_start(void) {
@@ -956,9 +965,9 @@ static int audio_start(void) {
   ma_device_config cfg = ma_device_config_init(ma_device_type_capture);
   cfg.capture.format = ma_format_f32;
   cfg.capture.channels = 2;
-  cfg.sampleRate = (ma_uint32)AUDIO_FS;
+  cfg.sampleRate = 0;                       /* the device's own rate */
   cfg.periodSizeInMilliseconds = 40;
-  cfg.dataCallback = on_audio;
+  cfg.dataCallback = dev_audio;
   ma_device_info *infos = NULL;
   ma_uint32 count = 0;
   if (S.device[0] && ma_context_get_devices(&g_ctx, NULL, NULL, &infos, &count) == MA_SUCCESS) {
@@ -972,8 +981,11 @@ static int audio_start(void) {
     wcscpy(g_audio_err, L"audio: cannot open the input");
     return 0;
   }
+  if (g_dev.sampleRate != (ma_uint32)AUDIO_FS) g_dev_rs = rs_new(g_dev.sampleRate, AUDIO_FS, 2);
   if (ma_device_start(&g_dev) != MA_SUCCESS) {
     ma_device_uninit(&g_dev);
+    rs_free(g_dev_rs);
+    g_dev_rs = NULL;
     wcscpy(g_audio_err, L"audio: cannot start the input");
     return 0;
   }
@@ -4402,28 +4414,26 @@ static void tx_status(void) {
   if (wcscmp(b, g_txmsg)) { wcscpy(g_txmsg, b); SetWindowTextW(h_txstat, b); }
 }
 
-/* TCI audio in (network thread): 12 kS/s stereo → 11025 for the decoders */
+/* TCI audio in (network thread): 12 kS/s stereo → 11025 for the decoders.
+ * Linear interpolation left each tone a ghost (2125 Hz → 1150 Hz at
+ * -28 dB); core/resample.c takes it down cleanly (1.2.x). */
 static void tci_audio(void *user, const float *lr, int n, int rate) {
   (void)user;
-  static double pos;
-  static float pl, pr;
+  static Resampler *rs;
   static float out[2 * 4096];
   if (S.rx_in != 1 || g_wav[0] || rate <= 0) return;
-  const double step = rate / AUDIO_FS;
-  int o = 0;
-  while (pos < n - 1) {
-    const int i0 = (int)floor(pos);
-    const double fr = pos - i0;
-    const float l0 = i0 < 0 ? pl : lr[2 * i0], r0 = i0 < 0 ? pr : lr[2 * i0 + 1];
-    const float l1 = lr[2 * (i0 + 1)], r1 = lr[2 * (i0 + 1) + 1];
-    out[2 * o] = (float)(l0 + fr * (l1 - l0));
-    out[2 * o + 1] = (float)(r0 + fr * (r1 - r0));
-    if (++o == 4096) { on_audio(NULL, NULL, out, (ma_uint32)o); o = 0; }
-    pos += step;
+  if (!rs || rs_fin(rs) != rate) {
+    rs_free(rs);
+    rs = rs_new(rate, AUDIO_FS, 2);
+    if (!rs) return;
   }
-  pos -= n;
-  if (n > 0) { pl = lr[2 * (n - 1)]; pr = lr[2 * (n - 1) + 1]; }
-  if (o) on_audio(NULL, NULL, out, (ma_uint32)o);
+  while (n > 0) {
+    const int m = n > 1024 ? 1024 : n;               /* ≤ 4096 out for rate ≥ 2.8 k */
+    const int k = rs_process(rs, lr, m, out);
+    if (k > 0) on_audio(NULL, NULL, out, (ma_uint32)k);
+    lr += 2 * m;
+    n -= m;
+  }
 }
 
 /* TCI wants n stereo TX frames (network thread) */

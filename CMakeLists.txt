@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.16)
 project(ionotty C)
 set(CMAKE_C_STANDARD 11)
 
-add_library(rttycore STATIC core/rtty_dec.c core/front.c core/spectrum.c core/words.c core/deeplex.c core/cty.c core/tx.c core/zoomfft.c)
+add_library(rttycore STATIC core/rtty_dec.c core/front.c core/spectrum.c core/words.c core/deeplex.c core/cty.c core/tx.c core/zoomfft.c core/resample.c)
 target_include_directories(rttycore PUBLIC core)
 if(NOT MSVC)
   target_link_libraries(rttycore PUBLIC m)
@@ -62,6 +62,9 @@ add_test(NAME transmitter COMMAND test_tx)
 add_executable(test_db tests/test_db.c)
 target_link_libraries(test_db rttycore)
 add_test(NAME callsign_databases COMMAND test_db)
+add_executable(test_resample tests/test_resample.c)
+target_link_libraries(test_resample rttycore)
+add_test(NAME resampler COMMAND test_resample)
 
 # STEREO RX: two coherent receivers combined (core/diversity.c, with
 # IonoSpotter's phase2x2.h). C99 complex: GCC/Clang only, like decoder C.

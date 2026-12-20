@@ -20,6 +20,7 @@
 
 #include "../core/front.h"
 #include "../core/zoomfft.h"
+#include "../core/resample.h"
 #ifdef IONOTTY_DEEP
 #include "../core/deep.h"
 #endif
@@ -297,9 +298,20 @@ static int        g_ctx_ok;
 static ma_device  g_dev;
 static int        g_dev_ok;
 
+static Resampler *g_dev_rs;   /* device rate → ENG_FS (1.2.x; was miniaudio's linear + 4th order) */
+
 static void on_audio(ma_device *dev, void *out, const void *in, ma_uint32 n) {
   (void)dev; (void)out;
-  feed((const float *)in, n);
+  if (!g_dev_rs) { feed((const float *)in, n); return; }
+  static float y[2 * 4096];
+  const float *x = (const float *)in;
+  while (n > 0) {
+    const int m = n > 1024 ? 1024 : (int)n;
+    const int k = rs_process(g_dev_rs, x, m, y);
+    if (k > 0) feed(y, (unsigned)k);
+    x += 2 * m;
+    n -= (ma_uint32)m;
+  }
 }
 
 static char   g_wav[1024];
@@ -337,39 +349,24 @@ static DWORD wav_thread(LPVOID arg) {
   if (data_len < 0 || bits != 16 || ch < 1 || ch > 2 || rate < 4000) {
     fclose(fp); snprintf(g_err, sizeof g_err, "wav: needs 16-bit PCM, mono or stereo"); g_wav_done = 1; return 0;
   }
-  const double step = (double)rate / ENG_FS;
-  const int block = 441;
-  float out[2 * 441];
-  short in[2 * 4096];
-  double pos = 0.0;
-  int have = 0;
-  float prev_l = 0, prev_r = 0;
+  /* to ENG_FS through core/resample.c, 40 ms of input at a time */
+  Resampler *rs = rs_new(rate, ENG_FS, 2);
+  const int block = (rate + 12) / 25;
+  short *in = malloc(sizeof(short) * 2 * (size_t)block);
+  float *x = malloc(sizeof(float) * 2 * (size_t)block);
+  float *out = rs ? malloc(sizeof(float) * 2 * (size_t)rs_max_out(rs, block)) : NULL;
+  if (!rs || !in || !x || !out) { snprintf(g_err, sizeof g_err, "wav: out of memory"); goto eof; }
   const DWORD t0 = GetTickCount();
   long done_blocks = 0;
   while (!g_wav_stop) {
-    int o = 0;
-    while (o < block) {
-      while ((int)pos + 1 >= have) {
-        if (have > 0) {
-          prev_l = in[(have - 1) * ch] / 32768.0f;
-          prev_r = in[(have - 1) * ch + ch - 1] / 32768.0f;
-          pos -= have;
-        }
-        size_t got = fread(in, (size_t)(2 * ch), 4096, fp);
-        if (!got) goto eof;
-        have = (int)got;
-      }
-      const int i0 = (int)floor(pos);
-      const double fr = pos - i0;
-      float l0 = i0 < 0 ? prev_l : in[i0 * ch] / 32768.0f;
-      float r0 = i0 < 0 ? prev_r : in[i0 * ch + ch - 1] / 32768.0f;
-      float l1 = in[(i0 + 1) * ch] / 32768.0f, r1 = in[(i0 + 1) * ch + ch - 1] / 32768.0f;
-      out[2 * o] = (float)(l0 + fr * (l1 - l0));
-      out[2 * o + 1] = (float)(r0 + fr * (r1 - r0));
-      o++;
-      pos += step;
+    const size_t got = fread(in, (size_t)(2 * ch), (size_t)block, fp);
+    if (!got) goto eof;
+    for (size_t i = 0; i < got; i++) {
+      x[2 * i] = in[i * ch] / 32768.0f;
+      x[2 * i + 1] = in[i * ch + ch - 1] / 32768.0f;
     }
-    feed(out, (unsigned)block);
+    const int k = rs_process(rs, x, (int)got, out);
+    if (k > 0) feed(out, (unsigned)k);
     done_blocks++;
     if (g_wav_rt) {
       const DWORD due = t0 + (DWORD)(done_blocks * 40);
@@ -378,8 +375,10 @@ static DWORD wav_thread(LPVOID arg) {
     }
   }
 eof:
+  free(in); free(x); free(out);
+  rs_free(rs);
   fclose(fp);
-  snprintf(g_err, sizeof g_err, "wav: end of file");
+  if (strncmp(g_err, "wav:", 4)) snprintf(g_err, sizeof g_err, "wav: end of file");
   g_wav_done = 1;
   return 0;
 }
@@ -390,25 +389,21 @@ static volatile int g_tci_lsb;
 
 static void tci_audio(void *user, const float *lr, int n, int rate) {
   (void)user;
-  static double pos;
-  static float pl, pr;
+  static Resampler *rs;
   static float out[2 * 4096];
   if (rate <= 0) return;
-  const double step = rate / ENG_FS;
-  int o = 0;
-  while (pos < n - 1) {
-    const int i0 = (int)floor(pos);
-    const double fr = pos - i0;
-    const float l0 = i0 < 0 ? pl : lr[2 * i0], r0 = i0 < 0 ? pr : lr[2 * i0 + 1];
-    const float l1 = lr[2 * (i0 + 1)], r1 = lr[2 * (i0 + 1) + 1];
-    out[2 * o] = (float)(l0 + fr * (l1 - l0));
-    out[2 * o + 1] = (float)(r0 + fr * (r1 - r0));
-    if (++o == 4096) { feed(out, (unsigned)o); o = 0; }
-    pos += step;
+  if (!rs || rs_fin(rs) != rate) {
+    rs_free(rs);
+    rs = rs_new(rate, ENG_FS, 2);
+    if (!rs) return;
   }
-  pos -= n;
-  if (n > 0) { pl = lr[2 * (n - 1)]; pr = lr[2 * (n - 1) + 1]; }
-  if (o) feed(out, (unsigned)o);
+  while (n > 0) {
+    const int m = n > 1024 ? 1024 : n;
+    const int k = rs_process(rs, lr, m, out);
+    if (k > 0) feed(out, (unsigned)k);
+    lr += 2 * m;
+    n -= m;
+  }
 }
 
 void eng_stop(void) {
@@ -419,6 +414,8 @@ void eng_stop(void) {
     g_wav_th = NULL;
   }
   if (g_dev_ok) { ma_device_uninit(&g_dev); g_dev_ok = 0; }
+  rs_free(g_dev_rs);
+  g_dev_rs = NULL;
   if (g_tci) { tci_stop(g_tci); g_tci = NULL; }
   g_tci_vfo = 0;
   g_tci_lsb = 0;
@@ -448,7 +445,7 @@ int eng_start_device(const char *name) {
   ma_device_config cfg = ma_device_config_init(ma_device_type_capture);
   cfg.capture.format = ma_format_f32;
   cfg.capture.channels = 2;
-  cfg.sampleRate = (ma_uint32)ENG_FS;
+  cfg.sampleRate = 0;                       /* the device's own rate */
   cfg.periodSizeInMilliseconds = 40;
   cfg.dataCallback = on_audio;
   ma_device_info *infos = NULL;
@@ -460,8 +457,11 @@ int eng_start_device(const char *name) {
     snprintf(g_err, sizeof g_err, "audio: cannot open the input");
     return 0;
   }
+  if (g_dev.sampleRate != (ma_uint32)ENG_FS) g_dev_rs = rs_new(g_dev.sampleRate, ENG_FS, 2);
   if (ma_device_start(&g_dev) != MA_SUCCESS) {
     ma_device_uninit(&g_dev);
+    rs_free(g_dev_rs);
+    g_dev_rs = NULL;
     snprintf(g_err, sizeof g_err, "audio: cannot start the input (microphone permission?)");
     return 0;
   }
