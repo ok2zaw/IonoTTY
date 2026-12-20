@@ -256,7 +256,7 @@ Ein ausgeschalteter Decoder verschwindet mitsamt seinem Fenster.
 | Channel | L+R, Left, Right (SO2R) oder Stereo RX (zwei Antennen, siehe unten) |
 | Receive from | Sound card oder TCI |
 | Transmit via | Off (nur Empfang), TCI (AFSK), EasyFSK / TinyFSK oder Sound card (AFSK). Die Taste **Sound card…** öffnet die AFSK-Einstellungen (Abschnitt 6.7) |
-| EasyFSK port | COM-Port der Box |
+| Box port (FSK) | COM-Port der EasyFSK-Box oder des WinKeyers |
 | TCI server | Adresse und Port, Standard `localhost:40001` |
 | TCI log >> | öffnet das Diagnose-Log (TCI, DXLog UDP, Warnungen von Decoder C) mit den Tasten Reconnect, Copy und Clear |
 | PTT lead / tail ms | AFSK (TCI und Soundkarte): Stille mit PTT vor dem ersten und nach dem letzten Ton. Das Funkgerät schaltet um und beruhigt sich ohne HF; kein Träger vor oder nach dem Text (Standard 150 / 50 ms, mindestens 30 ms) |
@@ -438,7 +438,7 @@ eigenes Fenster anschließen.
 ### 6.5 FSK-Senden über EasyFSK / TinyFSK / EasyFSK PLUS
 1. Die Box über USB anschließen. Sie tastet FSK und PTT des Funkgeräts
    selbst.
-2. Settings → Transmit via: **EasyFSK / TinyFSK**, EasyFSK port: ihr
+2. Settings → Transmit via: **EasyFSK / TinyFSK**, Box port (FSK): ihr
    COM-Port.
 3. Der Logger darf diesen COM-Port nicht geöffnet haben (weder CAT noch
    PTT).
@@ -488,7 +488,7 @@ von der Soundkarte und Senden über TCI.
      Icom (IC-7300, IC-7610) hat nur einen COM-Port, den der Logger für CAT
      hält: dort tastet der Logger PTT.
    - **EasyFSK / TinyFSK box (PTT + PA)**: die Box tastet nur PTT und den
-     PA-Sequenzer. Ihr Port steht in Settings (EasyFSK port), die PTT-/PA-
+     PA-Sequenzer. Ihr Port steht in Settings (Box port (FSK)), die PTT-/PA-
      Zeiten im EasyFSK-Fenster. Die Töne beginnen nach PA lead + PTT lead
      der Box. Der FSK-Ausgang der Box muss nicht angeschlossen sein.
 5. **Level** und **Tune**: Tune sendet einen ruhigen Mark-Ton (höchstens
@@ -508,6 +508,28 @@ von der Soundkarte und Senden über TCI.
    Textende bliebe nach dem Abfallen von PTT darin und käme zu Beginn der
    nächsten Sendung. PTT bleibt dann 300 ms länger nach dem letzten Ton,
    auch nach Stop / Esc.
+
+### 6.8 FSK-Senden über einen WinKeyer 3.1 (Vorschau)
+Ein K1EL WinKeyer mit Firmware **3.1 oder neuer** kann RTTY-FSK tasten
+(WKUSB, WKmini, WK3 und andere mit dem WK3-Chip). Das Kabel zum Funkgerät
+hat Masse, **FSK** und **PTT** (Belegung laut K1EL für das Modell).
+1. Settings → Transmit via: **WinKeyer 3.1 (FSK)**, Box port (FSK): der
+   COM-Port des WinKeyers. Der Logger darf den Port nicht geöffnet haben
+   (CW über den WinKeyer im Logger abschalten).
+2. IonoTTY öffnet den WinKeyer im Host-Modus (1200 Bd), liest die Version
+   und schaltet RTTY ein: die Geschwindigkeit folgt der RTTY-Geschwindigkeit
+   (45,45 / 50 / 75 / 100 Bd), gesendete Zeichen kommen als Echo zurück, und
+   PTT lead / tail kommen aus den Settings (10-ms-Schritte, höchstens
+   2500 ms). Die Zeile unter dem TX-Text zeigt den Zustand (z. B.
+   „WinKeyer COM5 ready, version 3.1 rev 2“).
+3. Die Schaltfläche **WinKeyer…** neben dem Port (oder Settings →
+   WinKeyer…): Diddle (keins / Blanks / LTRS, Vorgabe LTRS), Stoppbits
+   (1,5 oder 2; 1 Stoppbit kann der WinKeyer nicht), **Reverse** (Mark und
+   Space vertauscht), **FSKMAP** (PTT- und FSK-Pin im Kabel vertauscht)
+   und USOS.
+4. FIGS / LTRS fügt der WinKeyer selbst ein, ein Zeilenende sendet er als
+   CR CR LF LTRS. Stop / Esc vom Logger leert seinen Puffer und beendet das
+   Senden sofort.
 
 ## 7. Fehlersuche
 

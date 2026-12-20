@@ -281,6 +281,21 @@ in `txBuffCount` in shared memory. Decoding pauses while transmitting.
   box stores each in EEPROM. ini: `fsk_polarity`, `fsk_ptt_lead_ms`,
   `fsk_ptt_tail_ms`, `fsk_pa_lead_ms`, `fsk_pa_tail_ms` (empty = leave the
   box's own). The logger must not use the port for CAT or PTT.
+- **WinKeyer 3.1+** (Settings → Transmit via → WinKeyer 3.1 (FSK), port
+  in Box port (FSK), window **WinKeyer…**; preview, after
+  [RafalLukawiecki/WinKeyerMMTY](https://github.com/RafalLukawiecki/WinKeyerMMTY)
+  and the K1EL WK3 datasheet): 1200 Bd 8-N-2, RTS/DTR low. Admin Open
+  `00 02` (answer = version, 31+ for RTTY), `00 17` minor revision, then
+  `00 13 P1 P2` RTTY mode (speed from the RTTY speed, RYMON echo on,
+  diddle, RYREV, FSKMAP, 1.5/2 stop bits, USOS) and `04 lead tail` from PTT
+  lead / tail, sent again in RX whenever they change; Admin Close `00 03`
+  on exit. TX: `[` + text + `]`, a new line as `}` (CR CR LF LTRS), abort
+  `0A` (clear buffer) + `\`. Text goes out while the status byte shows no
+  XOFF and at most 48 characters ahead of the echo; the end of TX is the
+  status BUSY bit going low after `]` (asked for with `15` every 250 ms).
+  ini: `wk_diddle` (0 none, 1 blanks, 2 LTRS), `wk_stop15`, `wk_reverse`,
+  `wk_fskmap`, `wk_usos`. Test: `tools/wk_emu.py com5 log.txt` (a WinKeyer
+  on a pty for Wine), `IONOTTY_SHOW_WK=1` opens the window.
 - **TCI** (ExpertSDR2/3 and others): one network connection. Receive:
   IonoTTY requests 12 kS/s audio (`AUDIO_START:0`) and decodes it instead
   of the sound card. Transmit: `TRX:0,true,tci;`, then every `TxChrono`

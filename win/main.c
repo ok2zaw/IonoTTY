@@ -51,6 +51,7 @@
 #include "../core/diversity.h"
 #endif
 #include "fsk.h"
+#include "wk.h"
 #include "tci.h"
 #include "dxlog.h"
 #include <richedit.h>
@@ -88,7 +89,7 @@ typedef struct {
   int     to_app;        /* which decoder's text goes to the logger: 0 A, 1 B */
   /* 0.5.0: TCI and EasyFSK */
   int     rx_in;         /* 0 sound card, 1 TCI                             */
-  int     tx_out;        /* 0 off (receive only), 1 TCI (AFSK), 2 EasyFSK   */
+  int     tx_out;        /* 0 off (receive only), 1 TCI (AFSK), 2 EasyFSK, 3 sound card, 4 WinKeyer */
   int     fsk_com;       /* COM port number of the EasyFSK box              */
   int     fsk_baud;      /* the speed last set in the box (×100, 0 = never) */
   wchar_t tci_host[128];
@@ -146,6 +147,10 @@ typedef struct {
                                   * audio the SDR reads only in TX, so PTT
                                   * stays VAC_HOLD_MS longer after the last
                                   * tone, also after an abort                 */
+  /* WinKeyer 3.1 RTTY (tx_out 4), on the box port fsk_com */
+  int     wk_diddle;             /* 0 none, 1 blanks, 2 LTRS               */
+  int     wk_stop15;             /* 1.5 stop bits (else 2)                 */
+  int     wk_rev, wk_fskmap, wk_usos;
 } Settings;
 
 /* how AFSK from the sound card keys the radio */
@@ -165,6 +170,8 @@ static int afsk_tx(void) { return S.tx_out == 1 || S.tx_out == 3; }
 /* the EasyFSK box is in use: for FSK (2), or only for PTT and the PA
  * sequencer while the AFSK comes from the sound card (3) */
 static int fsk_box_used(void) { return S.tx_out == 2 || (S.tx_out == 3 && S.afsk_ptt == PTT_EASYFSK); }
+static int box_port_used(void) { return fsk_box_used() || S.tx_out == 4; }
+static int fsk_keyer(void) { return S.tx_out == 2 || S.tx_out == 4; }   /* a box keys FSK from our text */
 
 static void ini_path(void) {
   /* ionotty.ini beside the EXE, whatever the EXE is called (it may be
@@ -283,7 +290,13 @@ static void settings_load(void) {
   for (int i = 0; i < 3; i++) if (S.fsize[i] < 7 || S.fsize[i] > 36) S.fsize[i] = 11;
   S.rx_in = ini_get_i(L"rx_input", S.rx_in) ? 1 : 0;
   S.tx_out = ini_get_i(L"tx_output", S.tx_out);
-  if (S.tx_out < 0 || S.tx_out > 3) S.tx_out = 0;
+  if (S.tx_out < 0 || S.tx_out > 4) S.tx_out = 0;
+  S.wk_diddle = ini_get_i(L"wk_diddle", 2);
+  if (S.wk_diddle < 0 || S.wk_diddle > 2) S.wk_diddle = 2;
+  S.wk_stop15 = ini_get_i(L"wk_stop15", 1) != 0;
+  S.wk_rev = ini_get_i(L"wk_reverse", 0) != 0;
+  S.wk_fskmap = ini_get_i(L"wk_fskmap", 0) != 0;
+  S.wk_usos = ini_get_i(L"wk_usos", 1) != 0;
   GetPrivateProfileStringW(g_sec, L"out_device", L"", S.out_device, 256, g_ini);
   S.out_chan = ini_get_i(L"out_channel", 0);
   if (S.out_chan < 0 || S.out_chan > 2) S.out_chan = 0;
@@ -402,6 +415,11 @@ static void settings_save(void) {
   ini_set_i(L"afsk_ptt", S.afsk_ptt);
   ini_set_i(L"ptt_com", S.ptt_com);
   ini_set_i(L"out_vac", S.out_vac);
+  ini_set_i(L"wk_diddle", S.wk_diddle);
+  ini_set_i(L"wk_stop15", S.wk_stop15);
+  ini_set_i(L"wk_reverse", S.wk_rev);
+  ini_set_i(L"wk_fskmap", S.wk_fskmap);
+  ini_set_i(L"wk_usos", S.wk_usos);
   ini_set_i(L"fsk_com", S.fsk_com);
   ini_set_i(L"fsk_baud", S.fsk_baud);
   ini_set_opt(L"fsk_polarity", S.fsk_pol);
@@ -1721,7 +1739,7 @@ static void dk_panes(void) {
   }
 }
 
-static HWND g_about_w, g_db_w, g_ef_w, g_div_w, g_af_w;
+static HWND g_about_w, g_db_w, g_ef_w, g_div_w, g_af_w, g_wk_w;
 static void af_win_refresh(void);
 /* dark mode on or off, in every window there is */
 static void dk_apply(void) {
@@ -1734,6 +1752,7 @@ static void dk_apply(void) {
   dk_window(g_db_w);
   dk_window(g_ef_w);
   dk_window(g_af_w);
+  dk_window(g_wk_w);
   dk_window(g_div_w);
   dk_panes();
   DrawMenuBar(g_hwnd);
@@ -1841,7 +1860,8 @@ static void ui_sync(void) {
   SendMessageW(h_rxin, CB_SETCURSEL, S.rx_in, 0);
   SendMessageW(h_txout, CB_SETCURSEL, S.tx_out, 0);
   SendMessageW(h_com, CB_SETCURSEL, S.fsk_com >= 1 && S.fsk_com <= 32 ? S.fsk_com - 1 : 0, 0);
-  EnableWindow(h_com, fsk_box_used());
+  EnableWindow(h_com, box_port_used());
+  SetWindowTextW(h_efsk, S.tx_out == 4 ? L"WinKeyer\x2026" : L"EasyFSK\x2026");
   EnableWindow(h_tciaddr, S.tx_out == 1 || S.rx_in == 1);
   SendMessageW(h_dxl, BM_SETCHECK, S.dxl_on ? BST_CHECKED : BST_UNCHECKED, 0);
   SendMessageW(h_top, BM_SETCHECK, S.topmost ? BST_CHECKED : BST_UNCHECKED, 0);
@@ -3071,6 +3091,7 @@ static void about_show(void) {
 
 #define ID_EFSK      1113         /* Settings: the EasyFSK window              */
 #define ID_M_EFSK    1114         /* Settings → EasyFSK…                       */
+#define ID_M_WK      1115         /* Settings → WinKeyer…                      */
 #define ID_AFSKWIN   1115         /* Settings: the sound card AFSK window      */
 #define ID_M_AFSK    1116         /* Settings → Sound card AFSK…               */
 
@@ -3736,6 +3757,7 @@ static void menu_create(void) {
   AppendMenuW(v, MF_STRING, ID_M_THEME, L"&Gold theme");
   AppendMenuW(st, MF_STRING, ID_M_SETTINGS, L"&Audio, TCI, TX…");
   AppendMenuW(st, MF_STRING, ID_M_EFSK, L"&EasyFSK box…");
+  AppendMenuW(st, MF_STRING, ID_M_WK, L"&WinKeyer…");
   AppendMenuW(st, MF_STRING, ID_M_AFSK, L"Sound card &AFSK…");
   AppendMenuW(st, MF_STRING, ID_M_DB, L"&Callsign databases…");
 #ifdef IONOTTY_DIV
@@ -3880,8 +3902,9 @@ static void ui_create(void) {
   SendMessageW(h_txout, CB_ADDSTRING, 0, (LPARAM)L"TCI (AFSK)");
   SendMessageW(h_txout, CB_ADDSTRING, 0, (LPARAM)L"EasyFSK / TinyFSK");
   SendMessageW(h_txout, CB_ADDSTRING, 0, (LPARAM)L"Sound card (AFSK)");
+  SendMessageW(h_txout, CB_ADDSTRING, 0, (LPARAM)L"WinKeyer 3.1 (FSK)");
   h_afsk = mk(L"BUTTON", L"Sound card\x2026", BS_PUSHBUTTON | WS_TABSTOP, ID_AFSKWIN);
-  set_label(140, L"EasyFSK port:");
+  set_label(140, L"Box port (FSK):");
   h_com = mk(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, ID_COM);
   for (int i = 1; i <= 32; i++) {
     wchar_t b[16];
@@ -4032,6 +4055,8 @@ enum { TXS_RX = 0, TXS_ON, TXS_DRAIN };
 static int    g_txs;                /* main thread                         */
 static int    g_tx_pending;         /* chars handed over, not yet keyed    */
 static Fsk   *g_fsk;
+static Wk    *g_wk;                   /* WinKeyer (tx_out 4) */
+#define WM_WK   (WM_APP + 40)
 static Tci   *g_tci;
 static Dxl   *g_dxl;                /* 0.8.0: text to DXLog over UDP */
 static Dxl   *g_dxp[3];             /* 0.9.0: each decoder on its own port */
@@ -4346,6 +4371,13 @@ static void tx_status(void) {
       swprintf(b, 200, L"%ls · EasyFSK COM%d %ls %ls", st, S.fsk_com,
                fsk_ready(g_fsk) ? L"ready" : L"(waiting for the box)", bn);
     }
+  } else if (S.tx_out == 4) {
+    if (!g_wk) swprintf(b, 200, L"%ls · WinKeyer COM%d: cannot open", st, S.fsk_com);
+    else if (!wk_version(g_wk)) swprintf(b, 200, L"%ls · WinKeyer COM%d (waiting for the keyer)", st, S.fsk_com);
+    else if (!wk_ready(g_wk))
+      swprintf(b, 200, L"%ls · WinKeyer COM%d version %d: RTTY needs 3.1 or newer", st, S.fsk_com, wk_version(g_wk));
+    else swprintf(b, 200, L"%ls · WinKeyer COM%d ready, version %d.%d rev %d", st, S.fsk_com,
+                  wk_version(g_wk) / 10, wk_version(g_wk) % 10, wk_minor(g_wk));
   } else if (S.tx_out == 3) {
     static const wchar_t *const LN[] = { L"", L"RTS", L"DTR", L"RTS+DTR" };
     wchar_t pt[80];
@@ -4411,8 +4443,12 @@ static void tci_txfill(void *user, float *lr, int n, int rate) {
 static void ef_win_refresh(void);
 static void fsk_sync_reset(void);
 
+static void wk_sync_reset(void);
+static void wk_win_refresh(void);
+
 static void backends_close(void) {
   if (g_fsk) { fsk_close(g_fsk); g_fsk = NULL; }
+  if (g_wk) { wk_close(g_wk); g_wk = NULL; }
   if (g_tci) { tci_stop(g_tci); g_tci = NULL; }
   out_close();
   ptt_close();
@@ -4424,7 +4460,9 @@ static void backends_close(void) {
 static void backends_open(void) {
   backends_close();
   if (fsk_box_used()) g_fsk = fsk_open(S.fsk_com, g_hwnd, WM_FSK);
+  if (S.tx_out == 4) g_wk = wk_open(S.fsk_com, g_hwnd, WM_WK);
   fsk_sync_reset();
+  wk_sync_reset();
   if (S.tx_out == 1 || S.rx_in == 1) {
     char host[256];
     WideCharToMultiByte(CP_UTF8, 0, S.tci_host, -1, host, sizeof host, NULL, NULL);
@@ -4481,7 +4519,7 @@ static DWORD   g_mon_t0;
 static long long g_mon_done;          /* samples rendered since g_mon_t0 */
 
 static void fskmon_begin(void) {
-  if (S.tx_out != 2 || !S.tx_spec) return;
+  if (!fsk_keyer() || !S.tx_spec) return;
   if (g_mon_on) { g_mon_end = 0; return; }
   if (!g_mrtx) g_mrtx = rtx_new(TX_USOS_MMTTY);
   if (!g_mrtx) return;
@@ -4494,7 +4532,7 @@ static void fskmon_begin(void) {
   afsk_start(g_mafsk);
   FskCfg c;
   fsk_cfg(g_fsk, &c);
-  const int lead = (c.pa_lead > 0 ? c.pa_lead : 0) + (c.ptt_lead > 0 ? c.ptt_lead : 0);
+  const int lead = S.tx_out == 4 ? S.tx_lead_ms : (c.pa_lead > 0 ? c.pa_lead : 0) + (c.ptt_lead > 0 ? c.ptt_lead : 0);
   g_mon_hold = (int)(lead * AUDIO_FS / 1000.0);
   g_mon_t0 = GetTickCount();
   g_mon_done = 0;
@@ -4581,6 +4619,7 @@ static void tx_begin(void) {
       if (S.afsk_ptt == PTT_EASYFSK) ptt_set(1);   /* '[' again, in case ']' went */
     }
     if (S.tx_out == 2) { fsk_write(g_fsk, "[", 1); fskmon_begin(); }
+    if (S.tx_out == 4) { wk_begin(g_wk); fskmon_begin(); }
     tx_status();
     return;
   }
@@ -4591,6 +4630,9 @@ static void tx_begin(void) {
   tx_show('\r');
   if (S.tx_out == 2) {
     fsk_write(g_fsk, "[", 1);
+    fskmon_begin();
+  } else if (S.tx_out == 4) {
+    wk_begin(g_wk);
     fskmon_begin();
   } else if (S.tx_out == 1) {
     EnterCriticalSection(&g_txlock);
@@ -4613,6 +4655,8 @@ static void tx_char(int c) {
   if (S.tx_out == 2) {
     char b = (char)c;
     if (fsk_write(g_fsk, &b, 1) == 1) { g_tx_pending++; fskmon_char(c); }
+  } else if (S.tx_out == 4) {
+    if (g_wk) { if (wk_char(g_wk, c)) g_tx_pending++; fskmon_char(c); }
   } else if (afsk_tx()) {
     EnterCriticalSection(&g_txlock);
     if (!g_rtx) g_rtx = rtx_new(TX_USOS_MMTTY);
@@ -4628,6 +4672,7 @@ static void tx_end(void) {
   if (S.tx_out == 0) { tx_finish(); return; }
   g_txs = TXS_DRAIN;
   if (S.tx_out == 2) { fsk_write(g_fsk, "]", 1); fskmon_end(); }
+  else if (S.tx_out == 4) { if (g_wk) { wk_end(g_wk); fskmon_end(); } else tx_finish(); }
   else {
     EnterCriticalSection(&g_txlock);
     g_tx_end = 1;
@@ -4651,6 +4696,7 @@ static void tx_drained(void) {
 static void tx_abort(void) {
   tune_cancel();                      /* Stop, or the logger's abort, ends Tune too */
   if (S.tx_out == 2 && g_fsk) fsk_write(g_fsk, "\\", 1);
+  if (S.tx_out == 4 && g_wk) wk_abort(g_wk);
   fskmon_stop();
   if (afsk_tx()) {
     EnterCriticalSection(&g_txlock);
@@ -4973,6 +5019,179 @@ static void ef_show(void) {
   ef_win_refresh();
   if (th_on()) dk_window(g_ef_w);
   ShowWindow(g_ef_w, SW_SHOW);
+  SetFocus(ok);
+}
+
+/* ---- WinKeyer 3.1 RTTY (tx_out 4) --------------------------------------------
+ * The keyer keeps nothing of RTTY between host sessions: RTTY mode, speed and
+ * PTT times go to it after each Admin Open, and again in RX whenever they
+ * change here. */
+static unsigned char g_wk_sent[7];
+static int g_wk_sent_ok;
+static void wk_params(WkParams *p) {
+  p->baud100 = (int)(S.baud * 100 + 0.5);
+  p->diddle = S.wk_diddle;
+  p->stop15 = S.wk_stop15;
+  p->reverse = S.wk_rev;
+  p->fskmap = S.wk_fskmap;
+  p->usos = S.wk_usos;
+  p->lead_ms = S.tx_lead_ms;
+  p->tail_ms = S.tx_tail_ms;
+}
+static void wk_sync_reset(void) { g_wk_sent_ok = 0; }
+static void wk_sync(void) {
+  if (S.tx_out != 4 || !wk_ready(g_wk) || g_txs != TXS_RX) return;
+  WkParams p;
+  wk_params(&p);
+  unsigned char b[7];
+  wk_rtty_bytes(&p, b);
+  b[4] = 0x04; b[5] = (unsigned char)(p.lead_ms / 10); b[6] = (unsigned char)(p.tail_ms / 10);
+  if (g_wk_sent_ok && !memcmp(b, g_wk_sent, 7)) return;
+  wk_rtty(g_wk, &p);
+  memcpy(g_wk_sent, b, 7);
+  g_wk_sent_ok = 1;
+  tci_log("WinKeyer: RTTY 00 13 %02X %02X, PTT lead %d tail %d ms", b[2], b[3], p.lead_ms, p.tail_ms);
+}
+
+#define ID_WK_INFO   1300
+#define ID_WK_DID    1301
+#define ID_WK_STOP   1302
+#define ID_WK_REV    1303
+#define ID_WK_MAP    1304
+#define ID_WK_USOS   1305
+#define ID_WK_NOTE   1306
+
+static void wk_win_refresh(void) {
+  if (!g_wk_w) return;
+  wchar_t a[200];
+  if (S.tx_out != 4) swprintf(a, 200, L"Not in use: Settings \x2192 Transmit via \x2192 WinKeyer 3.1 (FSK).");
+  else if (!g_wk) swprintf(a, 200, L"COM%d: cannot open the port.", S.fsk_com);
+  else if (!wk_version(g_wk)) swprintf(a, 200, L"COM%d: waiting for the keyer\x2026", S.fsk_com);
+  else if (!wk_ready(g_wk)) swprintf(a, 200, L"COM%d: WinKeyer version %d \x2014 RTTY needs 3.1 or newer.", S.fsk_com, wk_version(g_wk));
+  else swprintf(a, 200, L"COM%d: WinKeyer %d.%d rev %d, RTTY on.", S.fsk_com,
+                wk_version(g_wk) / 10, wk_version(g_wk) % 10, wk_minor(g_wk));
+  SetDlgItemTextW(g_wk_w, ID_WK_INFO, a);
+}
+
+static void wk_win_read(HWND h) {
+  S.wk_diddle = (int)SendDlgItemMessageW(h, ID_WK_DID, CB_GETCURSEL, 0, 0);
+  S.wk_stop15 = SendDlgItemMessageW(h, ID_WK_STOP, CB_GETCURSEL, 0, 0) == 0;
+  S.wk_rev = IsDlgButtonChecked(h, ID_WK_REV) == BST_CHECKED;
+  S.wk_fskmap = IsDlgButtonChecked(h, ID_WK_MAP) == BST_CHECKED;
+  S.wk_usos = IsDlgButtonChecked(h, ID_WK_USOS) == BST_CHECKED;
+  settings_save();
+  wk_sync();
+}
+
+static LRESULT CALLBACK wk_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
+  switch (msg) {
+  case WM_COMMAND: {
+    const int id = LOWORD(w), code = HIWORD(w);
+    if (id == IDOK || id == IDCANCEL) { SetFocus(h); DestroyWindow(h); return 0; }
+    if ((id == ID_WK_DID || id == ID_WK_STOP) && code == CBN_SELCHANGE) wk_win_read(h);
+    if (id >= ID_WK_REV && id <= ID_WK_USOS && code == BN_CLICKED) wk_win_read(h);
+    return 0;
+  }
+  case WM_CTLCOLORSTATIC: {
+    const int id = GetDlgCtrlID((HWND)l);
+    HBRUSH b = dk_ctlcolor(msg, (HDC)w, (HWND)l);
+    SetBkMode((HDC)w, TRANSPARENT);
+    if (id == ID_WK_NOTE) SetTextColor((HDC)w, th_on() ? DK_DIM : RGB(90, 90, 90));
+    return (LRESULT)(b ? b : GetSysColorBrush(COLOR_BTNFACE));
+  }
+  case WM_CTLCOLOREDIT:
+  case WM_CTLCOLORLISTBOX:
+  case WM_CTLCOLORBTN: {
+    HBRUSH b = dk_ctlcolor(msg, (HDC)w, (HWND)l);
+    if (b) return (LRESULT)b;
+    break;
+  }
+  case WM_DRAWITEM:
+    if (dk_drawitem((const DRAWITEMSTRUCT *)l)) return TRUE;
+    break;
+  case WM_CLOSE:
+    SetFocus(h);
+    DestroyWindow(h);
+    return 0;
+  case WM_DESTROY:
+    g_wk_w = NULL;
+    return 0;
+  }
+  return DefWindowProcW(h, msg, w, l);
+}
+
+static HWND wk_ctl(const wchar_t *cls, const wchar_t *txt, DWORD style, int id, int x, int y, int w, int hh) {
+  HWND c = CreateWindowExW(0, cls, txt, WS_CHILD | WS_VISIBLE | style,
+                           x, y, w, hh, g_wk_w, (HMENU)(INT_PTR)id, GetModuleHandleW(NULL), NULL);
+  SendMessageW(c, WM_SETFONT, (WPARAM)g_font, TRUE);
+  return c;
+}
+
+static void wk_show(void) {
+  if (g_wk_w) { SetForegroundWindow(g_wk_w); return; }
+  static int reg;
+  if (!reg) {
+    WNDCLASSEXW wc = { sizeof wc };
+    wc.lpfnWndProc = wk_proc;
+    wc.hInstance = GetModuleHandleW(NULL);
+    wc.hCursor = LoadCursor(NULL, IDC_ARROW);
+    wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
+    wc.lpszClassName = L"IonoTTYWinKeyer";
+    wc.hIcon = app_icon(0);
+    wc.hIconSm = app_icon(1);
+    RegisterClassExW(&wc);
+    reg = 1;
+  }
+  const int W = 470, M = 12, LX = 150;
+  const DWORD st = WS_POPUP | WS_CAPTION | WS_SYSMENU, ex = WS_EX_DLGMODALFRAME | WS_EX_CONTROLPARENT;
+  g_wk_w = CreateWindowExW(ex, L"IonoTTYWinKeyer", L"IonoTTY by OK2ZAW \x2014 WinKeyer", st, 0, 0, 100, 100,
+                           g_set && IsWindowVisible(g_set) ? g_set : g_hwnd, NULL, GetModuleHandleW(NULL), NULL);
+  const DWORD CB = BS_AUTOCHECKBOX | WS_TABSTOP;
+  int y = M;
+  wk_ctl(L"STATIC", L"", SS_LEFT | SS_ENDELLIPSIS, ID_WK_INFO, M, y, W - 2 * M, 18);
+  y += 30;
+  wk_ctl(L"STATIC", L"Diddle (idle):", SS_LEFT, 0, M, y + 3, LX - M, 18);
+  HWND dc = wk_ctl(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP, ID_WK_DID, LX, y, 220, 200);
+  SendMessageW(dc, CB_ADDSTRING, 0, (LPARAM)L"None");
+  SendMessageW(dc, CB_ADDSTRING, 0, (LPARAM)L"Blanks");
+  SendMessageW(dc, CB_ADDSTRING, 0, (LPARAM)L"LTRS");
+  SendMessageW(dc, CB_SETCURSEL, S.wk_diddle, 0);
+  y += 32;
+  wk_ctl(L"STATIC", L"Stop bits:", SS_LEFT, 0, M, y + 3, LX - M, 18);
+  HWND sc = wk_ctl(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP, ID_WK_STOP, LX, y, 220, 200);
+  SendMessageW(sc, CB_ADDSTRING, 0, (LPARAM)L"1.5");
+  SendMessageW(sc, CB_ADDSTRING, 0, (LPARAM)L"2");
+  SendMessageW(sc, CB_SETCURSEL, S.wk_stop15 ? 0 : 1, 0);
+  y += 34;
+  HWND c1 = wk_ctl(L"BUTTON", L"Reverse (mark and space swapped)", CB, ID_WK_REV, M, y, W - 2 * M, 22);
+  y += 26;
+  HWND c2 = wk_ctl(L"BUTTON", L"FSKMAP: FSK on the PTT pin, PTT on KEY1", CB, ID_WK_MAP, M, y, W - 2 * M, 22);
+  y += 26;
+  HWND c3 = wk_ctl(L"BUTTON", L"USOS (unshift on space)", CB, ID_WK_USOS, M, y, W - 2 * M, 22);
+  SendMessageW(c1, BM_SETCHECK, S.wk_rev ? BST_CHECKED : BST_UNCHECKED, 0);
+  SendMessageW(c2, BM_SETCHECK, S.wk_fskmap ? BST_CHECKED : BST_UNCHECKED, 0);
+  SendMessageW(c3, BM_SETCHECK, S.wk_usos ? BST_CHECKED : BST_UNCHECKED, 0);
+  y += 32;
+  wk_ctl(L"STATIC",
+         L"Speed follows the RTTY speed (45.45, 50, 75 or 100 Bd); PTT lead / tail are the ones in "
+         L"Settings (10 ms steps, at most 2500 ms). The keyer adds FIGS / LTRS itself, sends a new "
+         L"line as CR CR LF LTRS and needs firmware 3.1 or newer. If the radio keys mark and space "
+         L"the wrong way round, try Reverse; if PTT and FSK are swapped in the cable, try FSKMAP.",
+         SS_LEFT, ID_WK_NOTE, M, y, W - 2 * M, 80);
+  y += 86;
+  HWND ok = wk_ctl(L"BUTTON", L"Close", BS_PUSHBUTTON | WS_TABSTOP | BS_DEFPUSHBUTTON, IDOK, W - M - 86, y, 86, 26);
+  y += 26 + M;
+  RECT r = { 0, 0, W, y };
+  AdjustWindowRectEx(&r, st, FALSE, ex);
+  RECT m;
+  GetWindowRect(g_set && IsWindowVisible(g_set) ? g_set : g_hwnd, &m);
+  int x = m.left + 40, yy = m.top + 40;
+  if (x < 0) x = 0;
+  if (yy < 0) yy = 0;
+  SetWindowPos(g_wk_w, NULL, x, yy, r.right - r.left, r.bottom - r.top, SWP_NOZORDER);
+  wk_win_refresh();
+  if (th_on()) dk_window(g_wk_w);
+  ShowWindow(g_wk_w, SW_SHOW);
   SetFocus(ok);
 }
 
@@ -5459,6 +5678,7 @@ static void on_tick(void) {
     else g_pmap->txBuffCount = g_tx_pending;
   }
   fsk_sync();
+  wk_sync();
   {
     static int k;
     if (++k % 5 == 0) tcilog_refresh();
@@ -5657,6 +5877,23 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     tx_status();
     ef_win_refresh();
     return 0;
+  case WM_WK:
+    if (w == WK_EV_ECHO) {
+      if (g_txs != TXS_RX && S.tx_out == 4) {
+        if (l == '\n') tx_show('\r');   /* the keyer's new line: not a counted char */
+        else tx_echo((int)l);
+      }
+    } else if (w == WK_EV_IDLE) { if (g_txs != TXS_RX) tx_finish(); }
+    else if (w == WK_EV_LOST) { wk_close(g_wk); g_wk = NULL; tx_finish(); }
+    else if (w == WK_EV_OPEN) {
+      wk_sync_reset();
+      wk_sync();
+      tci_log("WinKeyer: verze %d.%d rev %d%s", (int)l / 10, (int)l % 10, wk_minor(g_wk),
+              wk_ready(g_wk) ? "" : " (RTTY az od 3.1)");
+    }
+    tx_status();
+    wk_win_refresh();
+    return 0;
   case WM_PICKCALL:
     if (w < NPANE) pick_call((int)w);
     return 0;
@@ -5840,6 +6077,10 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       scp_download(0);
     } else if (id == ID_M_DB) {
       db_show();
+    } else if (id == ID_EFSK && S.tx_out == 4) {
+      wk_show();
+    } else if (id == ID_M_WK) {
+      wk_show();
     } else if (id == ID_M_EFSK || id == ID_EFSK) {
       ef_show();
     } else if (id == ID_M_AFSK || id == ID_AFSKWIN) {
@@ -5954,9 +6195,11 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       S.fsk_com = (int)SendMessageW(h_com, CB_GETCURSEL, 0, 0) + 1;
       audio_start();
       backends_open();
-      EnableWindow(h_com, fsk_box_used());
+      EnableWindow(h_com, box_port_used());
+      SetWindowTextW(h_efsk, S.tx_out == 4 ? L"WinKeyer\x2026" : L"EasyFSK\x2026");
       EnableWindow(h_tciaddr, S.tx_out == 1 || S.rx_in == 1);
       af_win_refresh();
+      wk_win_refresh();
     } else if (id >= ID_DXP0 && id < ID_DXP0 + 3 && code == BN_CLICKED) {
       const int k = id - ID_DXP0;
       S.dxp_on[k] = SendMessageW(h_dxp[k], BM_GETCHECK, 0, 0) == BST_CHECKED;
@@ -6177,6 +6420,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
   if (!g_showoff) ShowWindow(h, show);
   if (GetEnvironmentVariableW(L"IONOTTY_SHOW_SETTINGS", NULL, 0)) settings_show();   /* screenshots */
   if (GetEnvironmentVariableW(L"IONOTTY_SHOW_EASYFSK", NULL, 0)) { settings_show(); ef_show(); }
+  if (GetEnvironmentVariableW(L"IONOTTY_SHOW_WK", NULL, 0)) { settings_show(); wk_show(); }
   if (GetEnvironmentVariableW(L"IONOTTY_SHOW_AFSK", NULL, 0)) { settings_show(); af_show(); }
 #ifdef IONOTTY_DIV
   if (GetEnvironmentVariableW(L"IONOTTY_SHOW_DIV", NULL, 0)) div_show();             /* screenshots */
