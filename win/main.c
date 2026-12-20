@@ -4009,6 +4009,7 @@ static const COLORREF TX_COLOR = RGB(150, 60, 0);
 #define ID_T_BOXEND  1291              /* the box did not answer ']' */
 #define ID_T_TUNE    1292              /* Tune: the longest it keys      */
 #define ID_T_TUNEOFF 1293              /* Tune: played out, PTT off      */
+#define ID_T_TCIEND  1294              /* TCI: the SDR has played out what it holds, TRX off */
 #define TUNE_MAX_MS  15000
 
 static ma_context g_nctx;            /* the null backend (IONOTTY_AUDIO_NULL: tests) */
@@ -4351,6 +4352,7 @@ static void tx_finish(void) {
   LeaveCriticalSection(&g_txlock);
   KillTimer(g_hwnd, ID_T_DRAIN);
   KillTimer(g_hwnd, ID_T_BOXEND);
+  KillTimer(g_hwnd, ID_T_TCIEND);
   if (S.tx_out == 3 && g_ptt_on && !g_tune) ptt_set(0);
   const int was = g_txs != TXS_RX;
   g_txs = TXS_RX;
@@ -4385,12 +4387,13 @@ static void tx_begin(void) {
     g_txs = TXS_ON;
     EnterCriticalSection(&g_txlock);
     g_tx_end = 0;
-    /* sound card: the tail may be out already (playing out, or the box
-     * ending): start again, PTT stays */
-    const int restart = S.tx_out == 3 && !g_tci_tx;
+    /* the tail may be out already (the SDR or the sound card playing out
+     * what it holds, or the box ending): start again, PTT stays */
+    const int restart = afsk_tx() && !g_tci_tx;
     if (restart) afsk_begin_locked(0);
     LeaveCriticalSection(&g_txlock);
     if (restart) {
+      KillTimer(g_hwnd, ID_T_TCIEND);
       KillTimer(g_hwnd, ID_T_DRAIN);
       KillTimer(g_hwnd, ID_T_BOXEND);
       if (S.afsk_ptt == PTT_EASYFSK) ptt_set(1);   /* '[' again, in case ']' went */
@@ -5393,6 +5396,11 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     if (w == ID_T_BOXEND) { KillTimer(h, ID_T_BOXEND); if (g_txs != TXS_RX) tx_finish(); return 0; }
     if (w == ID_T_TUNE) { tune_stop(0); return 0; }
     if (w == ID_T_TUNEOFF) { tune_off(); return 0; }
+    if (w == ID_T_TCIEND) {
+      KillTimer(h, ID_T_TCIEND);
+      if (g_txs != TXS_RX && !g_tci_tx) { tci_cmd(g_tci, "TRX:0,false;"); tx_finish(); }
+      return 0;
+    }
     on_tick();
 #ifdef IONOTTY_DIV
     div_win_refresh();
@@ -5470,7 +5478,15 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     if (g_txs != TXS_RX && !g_tci_tx) SetTimer(h, ID_T_DRAIN, (UINT)out_drain_ms(), NULL);
     return 0;
   case WM_TXUP:
-    if (w == 1) { tci_cmd(g_tci, "TRX:0,false;"); tx_finish(); }
+    if (w == 1 && g_txs != TXS_RX && !g_tci_tx) {
+      /* TCI: the SDR asks for audio ahead of what it plays. TRX off right
+       * after the last block cut the end of the text, and the SDR played the
+       * cut-off rest at the start of the next TX. Silence answers the
+       * chronos meanwhile. */
+      const UINT ms = g_txt_rate ? (UINT)(4000.0 * g_txt_len / g_txt_rate) + 150 : 300;
+      tci_log("TX: TRX off za %u ms (SDR dohraje buffer)", ms);
+      SetTimer(h, ID_T_TCIEND, ms, NULL);
+    }
     else if (w == 2 && g_txs != TXS_RX) tx_echo((int)l);
     return 0;
   case WM_APP + 1:          /* database downloads finished (w = ok, l = failed) */
