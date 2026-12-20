@@ -432,11 +432,10 @@ a vysílání přes TCI.
 7. PTT se pustí až po dohrání zvuku z bufferu (obvykle 50–100 ms), takže se
    poslední znak neusekne. Stop nebo Esc z loggeru utne tóny hned a PTT
    pustí po dohrání bufferu.
-8. **Extra latency, ms**: když jde zvuk přes virtuální kabel nebo ovladač
-   SDR (např. VAC do ExpertSDR), drží ještě kus zvuku mimo IonoTTY. Když
-   začátek dalšího vysílání přehrává zbytek předchozího textu, nastavte sem
-   zpoždění toho řetězce (typicky 200–1000 ms). O tolik déle zůstane PTT
-   po posledním tónu i po Stop / Esc. U skutečné zvukové karty nechte 0.
+8. **Using VAC (PTT +300 ms)**: zaškrtněte, když jde zvuk přes virtuální
+   kabel (VAC) do SDR. SDR čte kabel jen během TX, takže by v něm po
+   puštění PTT zůstal konec textu a vyšel by na začátku dalšího vysílání.
+   PTT pak zůstane o 300 ms déle po posledním tónu, i po Stop / Esc.
 
 ## 7. Řešení problémů
 

@@ -455,11 +455,11 @@ receive from the sound card and transmit over TCI.
    50–100 ms), so the last character is not cut. Stop, or Esc in the
    logger, cuts the tones at once and drops PTT once the buffers have
    played out.
-8. **Extra latency, ms**: a virtual cable or an SDR driver (e.g. VAC into
-   ExpertSDR) still holds some audio outside IonoTTY. If the next
-   transmission starts with the rest of the previous text, enter that
-   chain's delay here (typically 200–1000 ms). PTT stays on that much longer
-   after the last tone, also after Stop / Esc. Leave 0 for a real sound card.
+8. **Using VAC (PTT +300 ms)**: tick it when the audio goes through a
+   virtual cable (VAC) into an SDR. The SDR reads the cable only in TX, so
+   the end of the text would stay in it after PTT drops and go out at the
+   start of the next transmission. PTT then stays 300 ms longer after the
+   last tone, also after Stop / Esc.
 
 ## 7. Troubleshooting
 
