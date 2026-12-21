@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "../core/front.h"
+#include "../core/lowcut.h"
 #include "../core/rtty_dec.h"
 #include "../core/words.h"
 #ifdef IONOTTY_DEEP
@@ -24,7 +25,7 @@ static Div *g_div;
 #endif
 
 /* n frames of 16-bit PCM → mono floats: the left channel, or STEREO RX */
-static void to_mono(const short *in, size_t n, int ch, float *x) {
+static void to_mono1(const short *in, size_t n, int ch, float *x) {
 #ifdef IONOTTY_DIV
   if (g_div && ch == 2) {
     static float l[4096], r[4096];
@@ -34,6 +35,12 @@ static void to_mono(const short *in, size_t n, int ch, float *x) {
   }
 #endif
   for (size_t i = 0; i < n; i++) x[i] = in[i * ch] / 32768.0f;
+}
+/* … then the input's low cut, IONOTTY_LOWCUT=<Hz> (ionotty.exe: 300) */
+static LowCut g_lowcut;
+static void to_mono(const short *in, size_t n, int ch, float *x) {
+  to_mono1(in, n, ch, x);
+  lowcut_run(&g_lowcut, x, (int)n);
 }
 
 #ifdef IONOTTY_DIV
@@ -102,6 +109,7 @@ int main(int argc, char **argv) {
 #endif
   const double cap = afc ? 60.0 : 20.0;
   Front *fr = front_new(rate, mark, space, front_min_rate(fabs(space - mark), cap));
+  if (getenv("IONOTTY_LOWCUT")) lowcut_set(&g_lowcut, rate, lowcut_for(atof(getenv("IONOTTY_LOWCUT")), mark, space, cap));
   RttyParams p = { front_out_rate(fr), baud, fabs(space - mark), cap, 1, 1, 0, 0, 0, 0, 0.0, 0 };
   /* experiment switches: IONOTTY_OPTS="tuned,afc,nosq,wait,noatc" */
   /* default = what ionotty.exe 0.3 does; IONOTTY_OPTS="" = the 0.1 decoder */

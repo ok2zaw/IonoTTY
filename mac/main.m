@@ -38,6 +38,7 @@ typedef struct {
   int    fsize[NPANE];
   int    conf_col;
   int    deep_mode, deep_lex;
+  int    low_cut;               /* the input cut below this many Hz; 0 off */
   int    scp_on;
   int    to_app;                /* which pane goes to DXLog: 0 A, 1 B, 2 C */
   int    dxl_on, dxl_port;
@@ -101,6 +102,8 @@ static void settings_load(void) {
   S.conf_col = dget_i(@"confidence_colours", 1);
   S.deep_mode = dget_i(@"decoder_c_mode", 0);
   S.deep_lex = dget_i(@"decoder_c_lex", 1);
+  S.low_cut = dget_i(@"low_cut", 300);
+  if (S.low_cut < 0 || S.low_cut > 1000) S.low_cut = 300;
   S.scp_on = dget_i(@"scp", 1);
   S.to_app = dget_i(@"logger_decoder", 2);
   S.dxl_on = dget_i(@"dxlog_udp", 0);
@@ -133,6 +136,7 @@ static void settings_save(void) {
   dset_i(@"font_a", S.fsize[0]); dset_i(@"font_b", S.fsize[1]); dset_i(@"font_c", S.fsize[2]);
   dset_i(@"confidence_colours", S.conf_col);
   dset_i(@"decoder_c_mode", S.deep_mode); dset_i(@"decoder_c_lex", S.deep_lex);
+  dset_i(@"low_cut", S.low_cut);
   dset_i(@"scp", S.scp_on); dset_i(@"logger_decoder", S.to_app);
   dset_i(@"dxlog_udp", S.dxl_on); dset_i(@"dxlog_udp_port", S.dxl_port); dset_s(@"dxlog_udp_host", S.dxl_host);
   NSString *on[3] = { @"udp_a", @"udp_b", @"udp_c" }, *po[3] = { @"udp_a_port", @"udp_b_port", @"udp_c_port" };
@@ -179,6 +183,7 @@ static void apply_params(void) {
   p.deep_on = S.dec_on[2];
   p.deep_mode = S.deep_mode;
   p.deep_lex = S.deep_lex;
+  p.low_cut = S.low_cut;
   p.span = S.span;
   eng_set_params(&p);
 }
@@ -876,6 +881,7 @@ static NSColor *conf_color(int conf) {
   [dcm addItem:[NSMenuItem separatorItem]];
   [self item:dcm title:@"C: Low CPU (~4 s late)" action:@selector(deepMode:) key:nil tag:0];
   [self item:dcm title:@"C: Reads Calls with the Callsign List" action:@selector(deepLex:) key:nil tag:0];
+  [self item:dcm title:@"Cut the Input below 300 Hz" action:@selector(lowCut:) key:nil tag:0];
   [self item:dcm title:@"Suggest Calls (callsign list)" action:@selector(scpToggle:) key:nil tag:0];
   [dcm addItem:[NSMenuItem separatorItem]];
   [self item:dcm title:@"HAM (preset, 170 Hz, 45.45 Bd)" action:@selector(doHam:) key:@"0" tag:0];
@@ -907,6 +913,7 @@ static NSColor *conf_color(int conf) {
   else if (m.action == @selector(paneToggle:)) m.state = S.dec_on[m.tag] ? on : off;
   else if (m.action == @selector(deepMode:)) m.state = S.deep_mode ? on : off;
   else if (m.action == @selector(deepLex:)) m.state = S.deep_lex ? on : off;
+  else if (m.action == @selector(lowCut:)) m.state = S.low_cut ? on : off;
   else if (m.action == @selector(scpToggle:)) m.state = S.scp_on ? on : off;
   else if (m.action == @selector(lotwToggle:)) m.state = S.db_lotw ? on : off;
   else if (m.action == @selector(liveInput:)) return g_wav != nil;
@@ -942,6 +949,7 @@ static NSColor *conf_color(int conf) {
 }
 - (void)deepMode:(id)s { S.deep_mode = !S.deep_mode; [self paramsChanged]; }
 - (void)deepLex:(id)s { S.deep_lex = !S.deep_lex; [self paramsChanged]; }
+- (void)lowCut:(id)s { S.low_cut = S.low_cut ? 0 : 300; [self paramsChanged]; }
 - (void)scpToggle:(id)s { S.scp_on = !S.scp_on; settings_save(); }
 - (void)lotwToggle:(id)s { S.db_lotw = !S.db_lotw; settings_save(); if (S.db_lotw) [self dbDownload:nil]; else [self dbReload]; }
 - (void)dbFolder:(id)s { [[NSWorkspace sharedWorkspace] openURL:[NSURL fileURLWithPath:support_dir()]]; }

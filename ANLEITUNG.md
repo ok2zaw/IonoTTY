@@ -206,6 +206,10 @@ es an das DXLog-Fenster (`CALL|…`, siehe Kapitel 8).
 - **Click in spectrum tunes**: ein Klick ins Spektrum ändert die Frequenz.
   Ausgeschaltet zeigt das Spektrum nur an und lässt sich nicht versehentlich
   verstimmen (seit 0.11.0).
+- **Cut the input below 300 Hz** (Menü Decode, standardmäßig an): Brummen,
+  Rumpeln und Gleichspannungssprünge unter 300 Hz werden vor den Decodern
+  und dem Spektrum entfernt. `low_cut=250` in `ionotty.ini` setzt eine
+  andere Grenze (0 = aus). Bei tiefen Tönen sinkt die Grenze von selbst.
 - **Show the TX signal in spectrum and waterfall** (standardmäßig an):
   beim Senden zeigen Spektrum, Wasserfall, Zoom und XY das gesendete Signal
   statt des (meist stummen) Empfangs; oben rechts steht „TX signal“. Bei TCI

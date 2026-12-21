@@ -42,6 +42,7 @@
 #include "../core/spectrum.h"
 #include "../core/zoomfft.h"
 #include "../core/resample.h"
+#include "../core/lowcut.h"
 #ifdef IONOTTY_DEEP
 #include "../core/deep.h"
 #endif
@@ -125,6 +126,7 @@ typedef struct {
   int     spec_h[2], pane_h[3], pane_w[3];
   int     mark_preset;           /* HAM returns the mark here (1275, 1615, 2125 or own) */
   int     click_tune;            /* a click in the spectrum tunes          */
+  int     low_cut;               /* the input cut below this many Hz; 0 off */
   int     tx_spec;               /* in TX the spectrum shows what goes out */
   /* STEREO RX: two antennas on L and R of one clock (core/diversity.c) */
   int     div_mode;              /* 0 Auto, 1 MRC, 2 Null, 3 Manual, 4 L+R, 5 A, 6 B, 7 Other */
@@ -341,6 +343,8 @@ static void settings_load(void) {
   S.mark_preset = ini_get_i(L"mark_preset", (int)(S.mark + 0.5));
   if (S.mark_preset <= 100 || S.mark_preset >= 3000) S.mark_preset = 2125;
   S.click_tune = ini_get_i(L"click_tune", 1) != 0;
+  S.low_cut = ini_get_i(L"low_cut", LOW_CUT_HZ);
+  if (S.low_cut < 0 || S.low_cut > 1000) S.low_cut = LOW_CUT_HZ;
   S.tx_spec = ini_get_i(L"tx_spectrum", 1) != 0;
   S.div_mode = ini_get_i(L"div_mode", 0);
   if (S.div_mode < 0 || S.div_mode > 7) S.div_mode = 0;
@@ -443,6 +447,7 @@ static void settings_save(void) {
   ini_set_i(L"waterfall_palette", S.wf_pal);
   ini_set_i(L"mark_preset", S.mark_preset);
   ini_set_i(L"click_tune", S.click_tune);
+  ini_set_i(L"low_cut", S.low_cut);
   ini_set_i(L"tx_spectrum", S.tx_spec);
   ini_set_i(L"div_mode", S.div_mode);
   ini_set_d(L"div_phase", S.div_phase);
@@ -474,6 +479,7 @@ static Front    *g_front;
 #define NPANE 3          /* A, B and C (DeepRTTY, 0.6.0)                   */
 static RttyDec  *g_dec[NDEC];
 static Spectrum *g_spec;
+static LowCut    g_lowcut;          /* on the receiver's audio, before everything */
 static float     g_bins[SPEC_N / 2];
 static int       g_bins_new;
 static RttyChar  g_ring[NPANE][4096];
@@ -550,6 +556,7 @@ static void dsp_rebuild_locked(void) {
   for (int i = 0; i < NDEC; i++) if (g_dec[i]) rtty_free(g_dec[i]);
   const double shift = fabs(S.space - S.mark);
   g_front = front_new(AUDIO_FS, S.mark, S.space, front_min_rate(shift, capture_hz()));
+  lowcut_set(&g_lowcut, AUDIO_FS, lowcut_for(S.low_cut, S.mark, S.space, capture_hz()));
   {
     /* narrow tone filters, so mistuning shortens the arms; the scale
      * comes from a wide filter over the pair, so it does not follow */
@@ -785,9 +792,12 @@ static void on_audio(ma_device *dev, void *out, const void *in, ma_uint32 n) {
       const float l = x[2 * i], r = x[2 * i + 1];
       mono[i] = S.source == 1 ? l : S.source == 2 ? r : 0.5f * (l + r);
     }
+    /* the level meter shows the input itself; everything after it gets the low cut */
+    float pk = 0;
+    for (ma_uint32 i = 0; i < m; i++) if (fabsf(mono[i]) > pk) pk = fabsf(mono[i]);
+    lowcut_run(&g_lowcut, mono, (int)m);
     if (g_front && g_dec[0]) {
       int k = front_process(g_front, mono, (int)m, iq, 4096);
-      float pk = front_take_peak(g_front);
       if (pk > g_peak) g_peak = pk;
       if (pk > 0.75f) g_overflow = 1;
 #ifdef IONOTTY_DEEP
@@ -1286,7 +1296,7 @@ enum {
   ID_PAUSE = 290,                     /* + pane: pause / play the text */
   /* menu (0.5.2) */
   ID_M_EXIT = 300, ID_M_WF, ID_M_SETTINGS, ID_M_SCPDL, ID_M_ABOUT, ID_M_CLEAR, ID_M_AGC, ID_M_DEEP, ID_M_DEEPLOW, ID_M_DECA, ID_M_DECB, ID_M_TXBAR, ID_M_CTLBAR, ID_M_SPEC, ID_M_DB, ID_M_TOP, ID_M_DARK, ID_M_THEME, ID_M_RESETSZ, ID_M_CLICKTUNE,
-  ID_M_RFSCALE = 335, ID_M_CONFCOL = 336, ID_M_DEEPLEX = 337, ID_M_TXSPEC = 338,
+  ID_M_RFSCALE = 335, ID_M_CONFCOL = 336, ID_M_DEEPLEX = 337, ID_M_TXSPEC = 338, ID_M_LOWCUT = 339,
   ID_M_DIR0 = 330,                    /* + 0 auto, 1 normal, 2 mirrored */
   ID_M_WFP0 = 350,                    /* + 0 as the theme, 1..7 the palettes */
   ID_M_DIV = 340, ID_M_DIVNULL, ID_M_DIVAUTO, ID_M_DIVOTHER,   /* STEREO RX (clear of ID_M_SPAN0..) */
@@ -1901,6 +1911,7 @@ static void ui_sync(void) {
   if (g_menu) {
     CheckMenuItem(g_menu, ID_M_WF, S.wf ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(g_menu, ID_M_CLICKTUNE, S.click_tune ? MF_CHECKED : MF_UNCHECKED);
+    CheckMenuItem(g_menu, ID_M_LOWCUT, S.low_cut ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(g_menu, ID_M_TXSPEC, S.tx_spec ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(g_menu, ID_M_RFSCALE, S.rf_scale ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(g_menu, ID_M_CONFCOL, S.conf_col ? MF_CHECKED : MF_UNCHECKED);
@@ -3783,6 +3794,8 @@ static void menu_create(void) {
   AppendMenuW(dm, MF_STRING, ID_M_DEEP, L"&C: DeepRTTY (neural)");
   AppendMenuW(dm, MF_STRING, ID_M_DECA, L"&A: ML decoder");
   AppendMenuW(dm, MF_STRING, ID_M_DECB, L"&B: ATC + Bayes decoder");
+  AppendMenuW(dm, MF_SEPARATOR, 0, NULL);
+  AppendMenuW(dm, MF_STRING, ID_M_LOWCUT, L"Cut the &input below 300 Hz");
   AppendMenuW(dm, MF_SEPARATOR, 0, NULL);
   AppendMenuW(dm, MF_STRING, ID_M_DEEPLOW, L"C: &low CPU (text ~4 s late)");
   AppendMenuW(dm, MF_STRING, ID_M_DEEPLEX, L"C: read calls with the callsign &list");
@@ -6122,6 +6135,13 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       InvalidateRect(h, &g_spec_rc, FALSE);
     } else if (id == ID_M_CLICKTUNE) {
       S.click_tune = !S.click_tune;
+      ui_sync();
+      settings_save();
+    } else if (id == ID_M_LOWCUT) {
+      S.low_cut = S.low_cut ? 0 : LOW_CUT_HZ;
+      EnterCriticalSection(&g_lock);
+      lowcut_set(&g_lowcut, AUDIO_FS, lowcut_for(S.low_cut, S.mark, S.space, capture_hz()));
+      LeaveCriticalSection(&g_lock);
       ui_sync();
       settings_save();
     } else if (id == ID_M_TXSPEC) {

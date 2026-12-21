@@ -196,6 +196,10 @@ printed what it heard before it. It also goes to the DXLog windows (1.5.0 or lat
 - **Click in spectrum tunes**: a click in the spectrum changes the
   frequency. Off, the spectrum only shows and cannot be retuned by mistake
   (since 0.11.0).
+- **Cut the input below 300 Hz** (Decode menu, on by default): hum, rumble
+  and DC steps below 300 Hz are removed ahead of the decoders and the
+  spectrum. `low_cut=250` in `ionotty.ini` sets another limit (0 = off).
+  For low tones the limit moves down by itself.
 - **Show the TX signal in spectrum and waterfall** (on by default): while
   transmitting, the spectrum, waterfall, zoom and XY scope show what you
   send instead of the (usually muted) receiver; "TX signal" at the top

@@ -23,6 +23,7 @@ typedef struct {
   int    source;            /* 0 mono (L+R), 1 left, 2 right, 3 STEREO RX */
   int    deep_on, deep_mode;/* C on; 0 fast, 1 low CPU                    */
   int    deep_lex;          /* C reads calls with the callsign list        */
+  int    low_cut;           /* the input cut below this many Hz; 0 off     */
   int    span;              /* zoomed span around the pair, Hz; 0 = 0..3 kHz */
   /* STEREO RX */
   int    div_mode;          /* 0 Auto, 1 MRC, 2 Null, 3 Manual, 4 L+R, 5 A, 6 B, 7 Other */

@@ -21,6 +21,7 @@
 #include "../core/front.h"
 #include "../core/zoomfft.h"
 #include "../core/resample.h"
+#include "../core/lowcut.h"
 #ifdef IONOTTY_DEEP
 #include "../core/deep.h"
 #endif
@@ -39,6 +40,7 @@ static int g_inited;
 static Front    *g_front;
 static RttyDec  *g_dec[NDEC];
 static Spectrum *g_spec;
+static LowCut    g_lowcut;          /* on the receiver's audio, before everything */
 static float     g_bins[SPEC_N / 2];
 static int       g_bins_new;
 static RttyChar  g_ring[ENG_NPANE][4096];
@@ -121,6 +123,7 @@ static void dsp_rebuild_locked(void) {
   for (int i = 0; i < NDEC; i++) if (g_dec[i]) { rtty_free(g_dec[i]); g_dec[i] = NULL; }
   const double shift = fabs(P.space - P.mark);
   g_front = front_new(ENG_FS, P.mark, P.space, front_min_rate(shift, capture_hz()));
+  lowcut_set(&g_lowcut, ENG_FS, lowcut_for(P.low_cut, P.mark, P.space, capture_hz()));
   {
     double bw = P.baud;
     if (bw > shift * 0.5) bw = shift * 0.5;
@@ -238,9 +241,12 @@ static void feed(const float *x, unsigned n) {
       const float l = x[2 * i], r = x[2 * i + 1];
       mono[i] = P.source == 1 ? l : P.source == 2 ? r : 0.5f * (l + r);
     }
+    /* the level meter shows the input itself; everything after it gets the low cut */
+    float pk = 0;
+    for (unsigned i = 0; i < m; i++) if (fabsf(mono[i]) > pk) pk = fabsf(mono[i]);
+    lowcut_run(&g_lowcut, mono, (int)m);
     if (g_front && g_dec[0]) {
       int k = front_process(g_front, mono, (int)m, iq, 4096);
-      float pk = front_take_peak(g_front);
       if (pk > g_peak) g_peak = pk;
       if (pk > 0.75f) g_overflow = 1;
 #ifdef IONOTTY_DEEP
@@ -507,6 +513,7 @@ void eng_default_params(EngParams *p) {
   p->afc = 1; p->uos = 1;
   p->deep_on = 1;
   p->deep_lex = 1;
+  p->low_cut = LOW_CUT_HZ;
   p->div_tc = 1.0; p->div_null_bw = 100;
 }
 

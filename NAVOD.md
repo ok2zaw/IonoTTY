@@ -184,6 +184,10 @@ viz kapitola 8).
   automatické (od 0.11.0).
 - **Click in spectrum tunes**: kliknutí do spektra mění kmitočet. Vypnutím
   se spektrum jen zobrazuje a omylem ho nepřeladíte (od 0.11.0).
+- **Cut the input below 300 Hz** (menu Decode, výchozí zapnuto): brum,
+  hučení a posuny stejnosměrné složky pod 300 Hz se odříznou ještě před
+  dekodéry a spektrem. Jinou mez nastaví `low_cut=250` v `ionotty.ini`
+  (0 = vypnuto). U nízkých tónů se mez sama sníží.
 - **Show the TX signal in spectrum and waterfall** (výchozí zapnuto): při
   vysílání ukazuje spektrum, vodopád, zoom i XY to, co vysíláte, místo
   (obvykle umlčeného) příjmu; vpravo nahoře je „TX signal“. U TCI a zvukovky
