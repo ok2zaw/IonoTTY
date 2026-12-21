@@ -3115,7 +3115,7 @@ static void about_show(void) {
 #define ID_EFSK      1113         /* Settings: the EasyFSK window              */
 #define ID_M_EFSK    1114         /* Settings → EasyFSK…                       */
 #define ID_M_WK      1115         /* Settings → WinKeyer…                      */
-#define ID_AFSKWIN   1115         /* Settings: the sound card AFSK window      */
+#define ID_AFSKWIN   1117         /* Settings: the sound card AFSK window      */
 #define ID_M_AFSK    1116         /* Settings → Sound card AFSK…               */
 
 /* ---- Callsign databases window (0.10.0) ------------------------------------ */
