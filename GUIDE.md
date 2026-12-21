@@ -1,11 +1,23 @@
 # IonoTTY by OK2ZAW: user guide
 
-Program version 1.2.0. This guide describes what IonoTTY can do and how to
+Program version 1.2.1. This guide describes what IonoTTY can do and how to
 connect it to a logger and a radio. At the end it shows what the
 communication with the DXLog windows and with the EasyFSK/TinyFSK box looks
 like.
 
 Other languages: [Čeština](NAVOD.md) · [Deutsch](ANLEITUNG.md)
+
+**New in 1.2.1:**
+
+- **The input is cut below 300 Hz** (Decode → Cut the input below 300 Hz, on
+  by default): hum and rumble below the voice band disturb neither the
+  spectrum nor the decoders.
+- **Cleaner resampling of the input** from the sound card, TCI and WAV
+  files: strong stations no longer leave ghosts in the spectrum.
+- **TCI stays connected** when other settings change, and disconnects
+  properly. The abrupt disconnect and reconnect could bring ExpertSDR2 down.
+- With TCI used for transmit only, the log no longer reports silent RX audio.
+- Fixed: the **Sound card…** button in Settings opened the WinKeyer window.
 
 **New in 1.2.0:**
 

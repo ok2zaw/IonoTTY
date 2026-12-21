@@ -1,10 +1,22 @@
 # IonoTTY by OK2ZAW: návod
 
-Verze programu 1.2.0. Návod popisuje, co IonoTTY umí, jak ho zapojit
+Verze programu 1.2.1. Návod popisuje, co IonoTTY umí, jak ho zapojit
 s loggerem a rádiem, a na konci ukazuje, jak vypadá komunikace s okny
 DXLogu a s krabičkou EasyFSK/TinyFSK.
 
 Další jazyky: [English](GUIDE.md) · [Deutsch](ANLEITUNG.md)
+
+**Novinky ve verzi 1.2.1:**
+
+- **Vstup se odřezává pod 300 Hz** (Decode → Cut the input below 300 Hz,
+  výchozí zapnuto): brum a hluk pod hovorovým pásmem neruší spektrum ani
+  dekodéry.
+- **Čistší převzorkování vstupu** ze zvukovky, z TCI i z WAV: silné stanice
+  už nenechávají ve spektru falešné kopie.
+- **TCI zůstává spojené** při změně ostatních nastavení a odpojuje se
+  řádně. Prudké odpojení a nové spojení mohlo shodit ExpertSDR2.
+- Když je TCI jen na vysílání, log už nehlásí ticho v RX audiu.
+- Oprava: tlačítko **Sound card…** v Settings otevíralo okno WinKeyer.
 
 **Novinky ve verzi 1.2.0:**
 

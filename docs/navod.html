@@ -8,11 +8,25 @@
 </head><body>
 <section id="ionotty-by-ok2zaw-návod" class="level1">
 <h1>IonoTTY by OK2ZAW: návod</h1>
-<p>Verze programu 1.2.0. Návod popisuje, co IonoTTY umí, jak ho zapojit
+<p>Verze programu 1.2.1. Návod popisuje, co IonoTTY umí, jak ho zapojit
 s loggerem a rádiem, a na konci ukazuje, jak vypadá komunikace s okny
 DXLogu a s krabičkou EasyFSK/TinyFSK.</p>
 <p>Další jazyky: <a href="guide.html">English</a> · <a
 href="anleitung.html">Deutsch</a></p>
+<p><strong>Novinky ve verzi 1.2.1:</strong></p>
+<ul>
+<li><strong>Vstup se odřezává pod 300 Hz</strong> (Decode → Cut the
+input below 300 Hz, výchozí zapnuto): brum a hluk pod hovorovým pásmem
+neruší spektrum ani dekodéry.</li>
+<li><strong>Čistší převzorkování vstupu</strong> ze zvukovky, z TCI i z
+WAV: silné stanice už nenechávají ve spektru falešné kopie.</li>
+<li><strong>TCI zůstává spojené</strong> při změně ostatních nastavení a
+odpojuje se řádně. Prudké odpojení a nové spojení mohlo shodit
+ExpertSDR2.</li>
+<li>Když je TCI jen na vysílání, log už nehlásí ticho v RX audiu.</li>
+<li>Oprava: tlačítko <strong>Sound card…</strong> v Settings otevíralo
+okno WinKeyer.</li>
+</ul>
 <p><strong>Novinky ve verzi 1.2.0:</strong></p>
 <ul>
 <li><strong>Vysílání FSK přes WinKeyer 3.1</strong> (Settings → Transmit
@@ -223,6 +237,11 @@ oken dekodérů na automatické (od 0.11.0).</li>
 <li><strong>Click in spectrum tunes</strong>: kliknutí do spektra mění
 kmitočet. Vypnutím se spektrum jen zobrazuje a omylem ho nepřeladíte (od
 0.11.0).</li>
+<li><strong>Cut the input below 300 Hz</strong> (menu Decode, výchozí
+zapnuto): brum, hučení a posuny stejnosměrné složky pod 300 Hz se
+odříznou ještě před dekodéry a spektrem. Jinou mez nastaví
+<code>low_cut=250</code> v <code>ionotty.ini</code> (0 = vypnuto). U
+nízkých tónů se mez sama sníží.</li>
 <li><strong>Show the TX signal in spectrum and waterfall</strong>
 (výchozí zapnuto): při vysílání ukazuje spektrum, vodopád, zoom i XY to,
 co vysíláte, místo (obvykle umlčeného) příjmu; vpravo nahoře je „TX

@@ -1,4 +1,4 @@
-# IonoTTY by OK2ZAW (1.2.0): RTTY for Windows with an MMTTY interface, and for macOS
+# IonoTTY by OK2ZAW (1.2.1): RTTY for Windows with an MMTTY interface, and for macOS
 
 IonoTTY takes audio from a sound card or over TCI, decodes RTTY and passes
 the text to a logger exactly like **MMTTY in remote mode**. A logger
@@ -479,6 +479,13 @@ shipped with the EXE).
 
 ## Changelog
 
+- **1.2.1:** the input is cut below 300 Hz (Decode → Cut the input below
+  300 Hz, `low_cut` in `ionotty.ini`); own anti-alias resampling of the
+  sound card, TCI and WAV input, so strong signals leave no ghosts in the
+  spectrum; TCI stays connected when other settings change and closes
+  cleanly (ExpertSDR2 could go down on the abrupt reconnect); no "RX audio"
+  lines in the log when TCI is used for transmit only; the Settings button
+  **Sound card…** opens its own window again.
 - **1.2.0:** FSK transmit through a K1EL WinKeyer 3.1 or newer (Settings →
   Transmit via → WinKeyer 3.1 (FSK), window WinKeyer…: diddle none / blanks
   / LTRS, 1.5 or 2 stop bits, Reverse, FSKMAP, USOS; PTT lead / tail from

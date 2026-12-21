@@ -134,7 +134,7 @@ endif()
 
 if(APPLE)
   enable_language(OBJC)
-  set(IONOTTY_VERSION 1.2.0)
+  set(IONOTTY_VERSION 1.2.1)
   configure_file(mac/Info.plist.in ${CMAKE_CURRENT_BINARY_DIR}/Info.plist @ONLY)
   set_source_files_properties(mac/IonoTTY.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
   add_executable(IonoTTY MACOSX_BUNDLE mac/main.m mac/IonoTTY.icns)
