@@ -423,13 +423,16 @@ static void tick(Tci *t) {
             "Neni audio streamu blokovane jinym klientem?");
   }
   if (now - t->t_stat >= 5000) {
-    if (t->rx_frames || t->tx_frames || t->chrono || t->other_trx || t->bad) {
+    /* TX only: RX frames still come (the stream must run for TX chrono),
+     * but nobody listens to them, so report only while transmitting */
+    if (t->rx_audio ? (t->rx_frames || t->tx_frames || t->chrono || t->other_trx || t->bad)
+                    : (t->tx_frames || t->chrono || t->bad)) {
       const double ll = t->pk_l > 0 ? 20 * log10(t->pk_l) : -999, lr = t->pk_r > 0 ? 20 * log10(t->pk_r) : -999;
       tci_log("Audio za %u s: RX %u ramcu (%u Hz, %s, %u kan., %u hodnot), spicka L %.1f / R %.1f dBFS;"
               " TX chrono %u, TX audio %u; jine TRX %u, vadne %u",
               (unsigned)((now - t->t_stat + 500) / 1000), t->rx_frames, t->rx_rate, fmt_name(t->rx_fmt), t->rx_ch,
               t->rx_len, ll, lr, t->chrono, t->tx_frames, t->other_trx, t->bad);
-      if (t->rx_frames && t->pk_l <= 0 && t->pk_r <= 0) tci_log("! RX audio je ticho (same nuly) – hlasitost/zisk TCI v SDR?");
+      if (t->rx_audio && t->rx_frames && t->pk_l <= 0 && t->pk_r <= 0) tci_log("! RX audio je ticho (same nuly) – hlasitost/zisk TCI v SDR?");
     }
     t->rx_frames = t->tx_frames = t->chrono = t->other_trx = t->bad = 0;
     t->pk_l = t->pk_r = 0;
