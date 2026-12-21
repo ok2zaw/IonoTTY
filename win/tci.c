@@ -109,7 +109,8 @@ static const char *fmt_name(unsigned f) {
 
 struct Tci {
   char   host[128];
-  int    port, rx_audio;
+  int    port;
+  volatile LONG rx_audio;
   HWND   hwnd;
   UINT   msg;
   TciAudioFn audio;
@@ -185,6 +186,14 @@ int tci_cmd(Tci *t, const char *cmd) {
   if (!t || !t->up) return 0;
   tci_log("> %s", cmd);
   return ws_send(t, 1, cmd, strlen(cmd));
+}
+int tci_same(const Tci *t, const char *host, int port) {
+  return t && !strcmp(t->host, host && *host ? host : "localhost") && t->port == (port > 0 ? port : 40001);
+}
+void tci_set_rx_audio(Tci *t, int on) {
+  if (!t || !t->rx_audio == !on) return;
+  t->rx_audio = on != 0;
+  tci_log("TCI zustava spojene, RX audio %s", on ? "ano" : "ne (jen TX)");
 }
 int tci_up(const Tci *t) { return t && t->up; }
 const char *tci_server(const Tci *t) { return t ? t->server : ""; }
@@ -300,6 +309,13 @@ static int connect_ws(Tci *t) {
   if (s == INVALID_SOCKET) return 0;
   int one = 1;
   setsockopt(s, IPPROTO_TCP, TCP_NODELAY, (const char *)&one, sizeof one);
+  /* a server that stops reading must not hold a send (and tci_stop) for ever */
+#ifdef _WIN32
+  const DWORD sto = 3000;
+#else
+  const struct timeval sto = { 3, 0 };
+#endif
+  setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, (const char *)&sto, sizeof sto);
   unsigned char key[16];
   for (int i = 0; i < 16; i++) { t->rng = t->rng * 1103515245u + 12345u; key[i] = (unsigned char)(t->rng >> 16); }
   char k64[32], req[512];
@@ -579,8 +595,34 @@ static void session(Tci *t) {
   free(buf);
 }
 
+/* Our own end of a session. Cutting the TCP connection in the middle of
+ * the audio stream, and coming back 20 ms later, was followed by a crash of
+ * ExpertSDR2 (TCI 1.4): end the stream, send a WebSocket close, and read
+ * on until the server hangs up (at most 0.7 s). */
+static volatile DWORD g_bye;             /* when, 0 = never                */
+static void bye(Tci *t) {
+  ws_send(t, 1, "AUDIO_STOP:0;", 13);
+  ws_send(t, 8, "\x03\xe8", 2);          /* 1000: normal closure           */
+  shutdown(t->s, SD_SEND);
+  const DWORD t0 = GetTickCount();
+  int clean = 0;
+  while (GetTickCount() - t0 < 700) {
+    char junk[4096];
+    fd_set rd;
+    FD_ZERO(&rd);
+    FD_SET(t->s, &rd);
+    struct timeval tv = { 0, 50000 };
+    const int r = select((int)t->s + 1, &rd, NULL, NULL, &tv);
+    if (r < 0) break;
+    if (r > 0 && recv(t->s, junk, sizeof junk, 0) <= 0) { clean = 1; break; }
+  }
+  if (!clean) tci_log("Server spojeni sam nezavrel, zaviram");
+}
+
 static DWORD WINAPI net(LPVOID arg) {
   Tci *t = arg;
+  /* a moment for the server to clear up after the last connection */
+  while (g_bye && GetTickCount() - g_bye < 1000 && !t->stop) Sleep(50);
   while (!t->stop) {
     if (connect_ws(t)) {
       t->ntext = 0;
@@ -594,11 +636,13 @@ static DWORD WINAPI net(LPVOID arg) {
       t->up = 1;
       post(t, TCI_EV_UP, 0);
       session(t);
+      if (t->stop) bye(t);
       t->up = 0;
       EnterCriticalSection(&t->slock);
       closesocket(t->s);
       t->s = INVALID_SOCKET;
       LeaveCriticalSection(&t->slock);
+      if (t->stop) { g_bye = GetTickCount(); if (!g_bye) g_bye = 1; }
       t->server[0] = 0;
       t->mode[0] = 0;
       post(t, TCI_EV_DOWN, 0);
@@ -640,10 +684,15 @@ Tci *tci_start(const char *host, int port, int rx_audio, HWND hwnd, UINT msg,
 void tci_stop(Tci *t) {
   if (!t) return;
   t->stop = 1;
-  EnterCriticalSection(&t->slock);
-  if (t->s != INVALID_SOCKET) shutdown(t->s, SD_BOTH);
-  LeaveCriticalSection(&t->slock);
-  WaitForSingleObject(t->thread, 3000);
+  /* the thread notices within 0.2 s and says goodbye (bye) */
+  if (WaitForSingleObject(t->thread, 2000) != WAIT_OBJECT_0) {
+    const SOCKET s = t->s;
+    if (s != INVALID_SOCKET) shutdown(s, SD_BOTH);          /* a hung server */
+    if (WaitForSingleObject(t->thread, 3000) != WAIT_OBJECT_0) {
+      tci_log("--- TCI stop (sitove vlakno jeste ceka) ---");
+      return;                          /* still in use: t is not freed   */
+    }
+  }
   CloseHandle(t->thread);
   if (t->s != INVALID_SOCKET) closesocket(t->s);
   DeleteCriticalSection(&t->slock);

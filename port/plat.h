@@ -57,6 +57,9 @@ void   InitializeCriticalSection(CRITICAL_SECTION *c);
 HANDLE CreateThread(void *sa, size_t stack, DWORD (*fn)(LPVOID), LPVOID arg, DWORD flags, DWORD *id);
 HANDLE CreateEventW(void *sa, BOOL manual, BOOL initial, const void *name);
 BOOL   SetEvent(HANDLE e);
+#ifndef WAIT_OBJECT_0
+#define WAIT_OBJECT_0  0
+#endif
 DWORD  WaitForSingleObject(HANDLE h, DWORD ms);  /* thread: join (ms ignored) */
 BOOL   CloseHandle(HANDLE h);
 DWORD  GetTickCount(void);
@@ -74,6 +77,7 @@ typedef unsigned long u_long;
 #define INVALID_SOCKET (-1)
 #define SOCKET_ERROR   (-1)
 #define SD_BOTH        SHUT_RDWR
+#define SD_SEND        SHUT_WR
 #define closesocket    close
 #define WSAGetLastError() errno
 int    ioctlsocket(SOCKET s, long cmd, u_long *arg);

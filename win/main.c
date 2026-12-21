@@ -4469,26 +4469,31 @@ static void fsk_sync_reset(void);
 static void wk_sync_reset(void);
 static void wk_win_refresh(void);
 
-static void backends_close(void) {
+static void backends_close(int keep_tci) {
   if (g_fsk) { fsk_close(g_fsk); g_fsk = NULL; }
   if (g_wk) { wk_close(g_wk); g_wk = NULL; }
-  if (g_tci) { tci_stop(g_tci); g_tci = NULL; }
   out_close();
   ptt_close();
+  if (keep_tci) return;
+  if (g_tci) { tci_stop(g_tci); g_tci = NULL; }
   g_tci_vfo = 0;
   if (g_tci_lsb) { g_tci_lsb = 0; spec_dir_changed(); }
 }
 
-/* (Re)open what the settings ask for. */
-static void backends_open(void) {
-  backends_close();
+/* (Re)open what the settings ask for. A TCI connection to the same server
+ * stays up (another output, port or input does not concern it), unless
+ * reconnect asks for a new one. */
+static void backends_reopen(int reconnect) {
+  const int want_tci = S.tx_out == 1 || S.rx_in == 1;
+  char host[256];
+  WideCharToMultiByte(CP_UTF8, 0, S.tci_host, -1, host, sizeof host, NULL, NULL);
+  backends_close(want_tci && !reconnect && tci_same(g_tci, host, S.tci_port));
   if (fsk_box_used()) g_fsk = fsk_open(S.fsk_com, g_hwnd, WM_FSK);
   if (S.tx_out == 4) g_wk = wk_open(S.fsk_com, g_hwnd, WM_WK);
   fsk_sync_reset();
   wk_sync_reset();
-  if (S.tx_out == 1 || S.rx_in == 1) {
-    char host[256];
-    WideCharToMultiByte(CP_UTF8, 0, S.tci_host, -1, host, sizeof host, NULL, NULL);
+  if (want_tci && g_tci) tci_set_rx_audio(g_tci, S.rx_in == 1);
+  else if (want_tci) {
     g_tci = tci_start(host, S.tci_port, S.rx_in == 1, g_hwnd, WM_TCI, tci_audio, tci_txfill, NULL);
   } else tci_log("TCI se nepouziva: v Settings nastav 'Receive from' nebo 'Transmit via' na TCI");
   out_open();
@@ -4498,6 +4503,7 @@ static void backends_open(void) {
   ef_win_refresh();
   af_win_refresh();
 }
+static void backends_open(void) { backends_reopen(0); }
 
 /* What goes out on the air, in every pane (A, B and C) and to
  * every DXLog window ("TX|"); never to the MMTTY host, which shows its
@@ -6289,7 +6295,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     } else if (id == ID_TCIRECON && code == BN_CLICKED) {
       SetFocus(g_hwnd);               /* commits an edited address first */
       tx_abort();
-      backends_open();
+      backends_reopen(1);
     } else if (id == ID_TCIADDR && code == EN_KILLFOCUS) {
       wchar_t b[160];
       GetWindowTextW(h_tciaddr, b, 160);
@@ -6358,7 +6364,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     g_deep_quit = 1;
 #endif
     tx_abort();
-    backends_close();
+    backends_close(0);
     if (g_dxl) { dxl_stop(g_dxl); g_dxl = NULL; }
     for (int k = 0; k < 3; k++) if (g_dxp[k]) { dxl_stop(g_dxp[k]); g_dxp[k] = NULL; }
     WINDOWPLACEMENT wp = { sizeof wp };
