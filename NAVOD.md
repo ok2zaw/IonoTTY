@@ -1,12 +1,12 @@
 # IonoTTY by OK2ZAW: návod
 
-Verze programu 1.2.2. Návod popisuje, co IonoTTY umí, jak ho zapojit
+Verze programu 1.2.3. Návod popisuje, co IonoTTY umí, jak ho zapojit
 s loggerem a rádiem, a na konci ukazuje, jak vypadá komunikace s okny
 DXLogu a s krabičkou EasyFSK/TinyFSK.
 
 Další jazyky: [English](GUIDE.md) · [Deutsch](ANLEITUNG.md)
 
-**Novinky ve verzi 1.2.2:**
+**Novinky ve verzi 1.2.3:**
 
 - **Mark 915 Hz** (Elecraft K3) v seznamu presetů.
 - Okno **WinKeyer…** má i pole **PTT lead / tail** (stejné hodnoty jako

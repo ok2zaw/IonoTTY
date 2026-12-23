@@ -1,13 +1,13 @@
 # IonoTTY by OK2ZAW: Anleitung
 
-Programmversion 1.2.2. Die Anleitung beschreibt, was IonoTTY kann und wie
+Programmversion 1.2.3. Die Anleitung beschreibt, was IonoTTY kann und wie
 man es mit Logger und Funkgerät verbindet. Am Ende zeigt sie, wie die
 Kommunikation mit den DXLog-Fenstern und mit der EasyFSK/TinyFSK-Box
 aussieht.
 
 Andere Sprachen: [Čeština](NAVOD.md) · [English](GUIDE.md)
 
-**Neu in 1.2.2:**
+**Neu in 1.2.3:**
 
 - **Mark 915 Hz** (Elecraft K3) in der Preset-Liste.
 - Das Fenster **WinKeyer…** hat auch die Felder **PTT lead / tail**

@@ -16,7 +16,7 @@
 #include "../win/tci.h"
 #include "../win/dxlog.h"
 
-#define APP_VERSION "1.2.2"
+#define APP_VERSION "1.2.3"
 #define NPANE 3
 
 

@@ -1,4 +1,4 @@
-# IonoTTY by OK2ZAW (1.2.2): RTTY for Windows with an MMTTY interface, and for macOS
+# IonoTTY by OK2ZAW (1.2.3): RTTY for Windows with an MMTTY interface, and for macOS
 
 IonoTTY takes audio from a sound card or over TCI, decodes RTTY and passes
 the text to a logger exactly like **MMTTY in remote mode**. A logger
@@ -481,7 +481,7 @@ shipped with the EXE).
 
 ## Changelog
 
-- **1.2.2:** Mark preset 915 Hz (Elecraft K3) in Settings (Windows and
+- **1.2.3:** Mark preset 915 Hz (Elecraft K3) in Settings (Windows and
   macOS). The WinKeyer… window has the PTT lead / tail fields too (the same
   values as Settings, sent to the keyer) and explains USOS (sending) against
   UOS (receiving): both can be on, and with USOS off stations using UOS read
