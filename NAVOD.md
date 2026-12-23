@@ -1,10 +1,17 @@
 # IonoTTY by OK2ZAW: návod
 
-Verze programu 1.2.1. Návod popisuje, co IonoTTY umí, jak ho zapojit
+Verze programu 1.2.2. Návod popisuje, co IonoTTY umí, jak ho zapojit
 s loggerem a rádiem, a na konci ukazuje, jak vypadá komunikace s okny
 DXLogu a s krabičkou EasyFSK/TinyFSK.
 
 Další jazyky: [English](GUIDE.md) · [Deutsch](ANLEITUNG.md)
+
+**Novinky ve verzi 1.2.2:**
+
+- **Mark 915 Hz** (Elecraft K3) v seznamu presetů.
+- Okno **WinKeyer…** má i pole **PTT lead / tail** (stejné hodnoty jako
+  v Settings) a vysvětluje rozdíl mezi USOS (vysílání) a UOS (příjem).
+- Kapitola 6.8 odkazuje na manuál K1EL kvůli zapojení.
 
 **Novinky ve verzi 1.2.1:**
 
@@ -81,7 +88,7 @@ Další jazyky: [English](GUIDE.md) · [Deutsch](ANLEITUNG.md)
 - **XY okénko** se kreslí jako stínítko osciloskopu.
 - **Velikost panelů**: táhla pod spektrem a mezi okny dekodérů, View →
   Reset pane sizes.
-- **Presety mark** 1275 / 1615 / 2125 nebo vlastní hodnota v Settings.
+- **Presety mark** 915 (Elecraft K3) / 1275 / 1615 / 2125 nebo vlastní hodnota v Settings.
 - Tlačítko **HAM** vrátí ladění na preset (v Controls bar, nebo u prvního
   okna dekodéru).
 - **View → Click in spectrum tunes** vypne ladění kliknutím do spektra.
@@ -259,7 +266,7 @@ Vypnutý dekodér zmizí i se svým oknem.
 | TCI server | adresa a port, výchozí `localhost:40001` |
 | TCI log >> | rozbalí diagnostický log (TCI, DXLog UDP, varování dekodéru C), s tlačítky Reconnect, Copy a Clear |
 | PTT lead / tail ms | AFSK (TCI i zvuková karta): ticho s PTT před prvním tónem a po posledním. Rádio se přepne a ustálí bez RF, nosná nikdy nejde před ani po textu (výchozí 150 / 50 ms, nejméně 30 ms) |
-| Mark / shift / baud, HAM | Mark je preset: vyberte 1275, 1615 nebo 2125, nebo napište vlastní. HAM (i tlačítko HAM u prvního okna dekodéru) nastaví preset / 170 / 45,45 |
+| Mark / shift / baud, HAM | Mark je preset: vyberte 915, 1275, 1615 nebo 2125, nebo napište vlastní. HAM (i tlačítko HAM u prvního okna dekodéru) nastaví preset / 170 / 45,45 |
 | DXLog UDP | Send text (zap./vyp.), IP adresa a port okna v DXLogu |
 | Per decoder UDP | C, A, B: každý dekodér posílá svůj vlastní text na svůj port (výchozí 52061, 52062, 52063, vypnuto) |
 | AFC, Rev, UOS, SQ, WF | jsou zde, když je skrytý Controls bar |
@@ -486,19 +493,24 @@ a vysílání přes TCI.
 ### 6.8 Vysílání FSK přes WinKeyer 3.1
 WinKeyer od K1EL s firmwarem **3.1 nebo novějším** umí klíčovat RTTY FSK
 (WKUSB, WKmini, WK3 a další s čipem WK3). Kabel k rádiu má zem, **FSK** a
-**PTT** (zapojení podle K1EL pro daný model).
+**PTT**; zapojení a piny popisuje [manuál WKUSB od K1EL](https://k1elsystems.com/files/WKUSB_Manual_v1.3.pdf).
 1. Settings → Transmit via: **WinKeyer 3.1 (FSK)**, Box port (FSK): COM port
    WinKeyeru. Port nesmí mít otevřený logger (CW přes WinKeyer v loggeru
    vypněte).
 2. IonoTTY otevře WinKeyer v host módu (1200 Bd), přečte verzi a zapne RTTY:
    rychlost podle RTTY rychlosti (45,45 / 50 / 75 / 100 Bd), echo
-   odvysílaných znaků a PTT lead / tail ze Settings (po 10 ms, nejvýš 2500 ms).
+   odvysílaných znaků a PTT lead / tail (po 10 ms, nejvýš 2500 ms; stejné
+   hodnoty jsou v Settings i v okně WinKeyer…). Časuje je WinKeyer sám.
    Stav je vidět v řádku pod textem TX (např. „WinKeyer COM5 ready,
    version 3.1 rev 2").
 3. Tlačítko **WinKeyer…** vedle portu (nebo Settings → WinKeyer…): diddle
    (nic / blanky / LTRS, výchozí LTRS), stop bity (1,5 nebo 2, 1 stop bit
    WinKeyer neumí), **Reverse** (když rádio klíčuje mark a space obráceně),
-   **FSKMAP** (když jsou v kabelu prohozené piny PTT a FSK) a USOS.
+   **FSKMAP** (když jsou v kabelu prohozené piny PTT a FSK), PTT lead / tail
+   a **USOS**.
+   USOS patří k vysílání (po mezeře znovu pošle FIGS), UOS v hlavním okně
+   k příjmu: zapnuté můžou být obě. USOS nechte zapnuté, jinak stanice
+   s UOS přečtou „599 001“ jako „599 PPQ“.
 4. FIGS / LTRS přidává WinKeyer sám; konec řádku pošle jako CR CR LF LTRS.
    Stop / Esc z loggeru vyprázdní buffer WinKeyeru a vysílání hned ukončí.
 

@@ -16,7 +16,7 @@
 #include "../win/tci.h"
 #include "../win/dxlog.h"
 
-#define APP_VERSION "1.2.1"
+#define APP_VERSION "1.2.2"
 #define NPANE 3
 
 
@@ -31,7 +31,7 @@ typedef struct {
   double mark;
   int    shift_i, baud_i;       /* indexes into g_shifts / g_bauds */
   int    afc, rev, uos;
-  int    mark_preset;           /* HAM: 1275, 1615, 2125 */
+  int    mark_preset;           /* HAM: 915, 1275, 1615, 2125 */
   int    wf, span, agc, theme, wf_pal, spec_dir, rf_scale, click_tune;
   int    show_ctl, show_spec;
   int    dec_on[NPANE];
@@ -1071,8 +1071,8 @@ static NSColor *conf_color(int conf) {
   y -= 32;
   [self setLabel:@"HAM mark:" at:NSMakePoint(20, y + 3) view:cv];
   NSPopUpButton *mp = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(130, y, 120, 26) pullsDown:NO];
-  [mp addItemsWithTitles:@[ @"1275 Hz", @"1615 Hz", @"2125 Hz" ]];
-  [mp selectItemAtIndex:S.mark_preset == 1275 ? 0 : S.mark_preset == 1615 ? 1 : 2];
+  [mp addItemsWithTitles:@[ @"915 Hz", @"1275 Hz", @"1615 Hz", @"2125 Hz" ]];   /* 915: Elecraft K3 */
+  [mp selectItemAtIndex:S.mark_preset == 915 ? 0 : S.mark_preset == 1275 ? 1 : S.mark_preset == 1615 ? 2 : 3];
   [cv addSubview:mp];
   self.setCtl[@"mark_preset"] = mp;
 
@@ -1141,7 +1141,7 @@ static NSColor *conf_color(int conf) {
   snprintf(S.tci_host, sizeof S.tci_host, "%s", [[c[@"tci_host"] stringValue] UTF8String]);
   const int tp = [c[@"tci_port"] intValue];
   if (tp > 0 && tp < 65536) S.tci_port = tp;
-  static const int mps[3] = { 1275, 1615, 2125 };
+  static const int mps[4] = { 915, 1275, 1615, 2125 };
   S.mark_preset = mps[[c[@"mark_preset"] indexOfSelectedItem]];
   S.dxl_on = [c[@"dxl_on"] state] == NSControlStateValueOn;
   S.to_app = (int)[c[@"to_app"] indexOfSelectedItem];

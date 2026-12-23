@@ -8,11 +8,19 @@
 </head><body>
 <section id="ionotty-by-ok2zaw-návod" class="level1">
 <h1>IonoTTY by OK2ZAW: návod</h1>
-<p>Verze programu 1.2.1. Návod popisuje, co IonoTTY umí, jak ho zapojit
+<p>Verze programu 1.2.2. Návod popisuje, co IonoTTY umí, jak ho zapojit
 s loggerem a rádiem, a na konci ukazuje, jak vypadá komunikace s okny
 DXLogu a s krabičkou EasyFSK/TinyFSK.</p>
 <p>Další jazyky: <a href="guide.html">English</a> · <a
 href="anleitung.html">Deutsch</a></p>
+<p><strong>Novinky ve verzi 1.2.2:</strong></p>
+<ul>
+<li><strong>Mark 915 Hz</strong> (Elecraft K3) v seznamu presetů.</li>
+<li>Okno <strong>WinKeyer…</strong> má i pole <strong>PTT lead /
+tail</strong> (stejné hodnoty jako v Settings) a vysvětluje rozdíl mezi
+USOS (vysílání) a UOS (příjem).</li>
+<li>Kapitola 6.8 odkazuje na manuál K1EL kvůli zapojení.</li>
+</ul>
 <p><strong>Novinky ve verzi 1.2.1:</strong></p>
 <ul>
 <li><strong>Vstup se odřezává pod 300 Hz</strong> (Decode → Cut the
@@ -98,8 +106,8 @@ top</strong> (okno vždy nahoře), v Settings i v menu View.</li>
 <li><strong>XY okénko</strong> se kreslí jako stínítko osciloskopu.</li>
 <li><strong>Velikost panelů</strong>: táhla pod spektrem a mezi okny
 dekodérů, View → Reset pane sizes.</li>
-<li><strong>Presety mark</strong> 1275 / 1615 / 2125 nebo vlastní
-hodnota v Settings.</li>
+<li><strong>Presety mark</strong> 915 (Elecraft K3) / 1275 / 1615 / 2125
+nebo vlastní hodnota v Settings.</li>
 <li>Tlačítko <strong>HAM</strong> vrátí ladění na preset (v Controls
 bar, nebo u prvního okna dekodéru).</li>
 <li><strong>View → Click in spectrum tunes</strong> vypne ladění
@@ -350,9 +358,9 @@ po textu (výchozí 150 / 50 ms, nejméně 30 ms)</td>
 </tr>
 <tr class="odd">
 <td>Mark / shift / baud, HAM</td>
-<td>Mark je preset: vyberte 1275, 1615 nebo 2125, nebo napište vlastní.
-HAM (i tlačítko HAM u prvního okna dekodéru) nastaví preset / 170 /
-45,45</td>
+<td>Mark je preset: vyberte 915, 1275, 1615 nebo 2125, nebo napište
+vlastní. HAM (i tlačítko HAM u prvního okna dekodéru) nastaví preset /
+170 / 45,45</td>
 </tr>
 <tr class="even">
 <td>DXLog UDP</td>
@@ -700,22 +708,28 @@ Esc.</li>
 <h3>6.8 Vysílání FSK přes WinKeyer 3.1</h3>
 <p>WinKeyer od K1EL s firmwarem <strong>3.1 nebo novějším</strong> umí
 klíčovat RTTY FSK (WKUSB, WKmini, WK3 a další s čipem WK3). Kabel k
-rádiu má zem, <strong>FSK</strong> a <strong>PTT</strong> (zapojení
-podle K1EL pro daný model).</p>
+rádiu má zem, <strong>FSK</strong> a <strong>PTT</strong>; zapojení a
+piny popisuje <a
+href="https://k1elsystems.com/files/WKUSB_Manual_v1.3.pdf">manuál WKUSB
+od K1EL</a>.</p>
 <ol type="1">
 <li>Settings → Transmit via: <strong>WinKeyer 3.1 (FSK)</strong>, Box
 port (FSK): COM port WinKeyeru. Port nesmí mít otevřený logger (CW přes
 WinKeyer v loggeru vypněte).</li>
 <li>IonoTTY otevře WinKeyer v host módu (1200 Bd), přečte verzi a zapne
 RTTY: rychlost podle RTTY rychlosti (45,45 / 50 / 75 / 100 Bd), echo
-odvysílaných znaků a PTT lead / tail ze Settings (po 10 ms, nejvýš 2500
-ms). Stav je vidět v řádku pod textem TX (např. „WinKeyer COM5 ready,
-version 3.1 rev 2").</li>
+odvysílaných znaků a PTT lead / tail (po 10 ms, nejvýš 2500 ms; stejné
+hodnoty jsou v Settings i v okně WinKeyer…). Časuje je WinKeyer sám.
+Stav je vidět v řádku pod textem TX (např. „WinKeyer COM5 ready, version
+3.1 rev 2").</li>
 <li>Tlačítko <strong>WinKeyer…</strong> vedle portu (nebo Settings →
 WinKeyer…): diddle (nic / blanky / LTRS, výchozí LTRS), stop bity (1,5
 nebo 2, 1 stop bit WinKeyer neumí), <strong>Reverse</strong> (když rádio
 klíčuje mark a space obráceně), <strong>FSKMAP</strong> (když jsou v
-kabelu prohozené piny PTT a FSK) a USOS.</li>
+kabelu prohozené piny PTT a FSK), PTT lead / tail a
+<strong>USOS</strong>. USOS patří k vysílání (po mezeře znovu pošle
+FIGS), UOS v hlavním okně k příjmu: zapnuté můžou být obě. USOS nechte
+zapnuté, jinak stanice s UOS přečtou „599 001“ jako „599 PPQ“.</li>
 <li>FIGS / LTRS přidává WinKeyer sám; konec řádku pošle jako CR CR LF
 LTRS. Stop / Esc z loggeru vyprázdní buffer WinKeyeru a vysílání hned
 ukončí.</li>

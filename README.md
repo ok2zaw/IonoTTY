@@ -1,4 +1,4 @@
-# IonoTTY by OK2ZAW (1.2.1): RTTY for Windows with an MMTTY interface, and for macOS
+# IonoTTY by OK2ZAW (1.2.2): RTTY for Windows with an MMTTY interface, and for macOS
 
 IonoTTY takes audio from a sound card or over TCI, decodes RTTY and passes
 the text to a logger exactly like **MMTTY in remote mode**. A logger
@@ -77,7 +77,7 @@ troubleshooting and examples of the protocol traffic.
   for automatic).
 - **Dark mode** and **Always on top**; the controls bar's toggles are
   coloured buttons (on = filled, off = grey).
-- **Mark presets** 1275 / 1615 / 2125 or your own, with a **HAM** button to
+- **Mark presets** 915 (Elecraft K3) / 1275 / 1615 / 2125 or your own, with a **HAM** button to
   return to the preset after a click in the spectrum; click-to-tune can be
   turned off (View → Click in spectrum tunes).
 - **Pause / play** on each decoder pane: stop the text to look something
@@ -295,7 +295,9 @@ in `txBuffCount` in shared memory. Decoding pauses while transmitting.
   XOFF and at most 48 characters ahead of the echo; the end of TX is the
   status BUSY bit going low after `]` (asked for with `15` every 250 ms).
   ini: `wk_diddle` (0 none, 1 blanks, 2 LTRS), `wk_stop15`, `wk_reverse`,
-  `wk_fskmap`, `wk_usos`. Test: `tools/wk_emu.py com5 log.txt` (a WinKeyer
+  `wk_fskmap`, `wk_usos`. The WinKeyer… window shows PTT lead / tail too
+  (the same `tx_lead_ms`, `tx_tail_ms` as Settings). Wiring: the
+  [K1EL WKUSB manual](https://k1elsystems.com/files/WKUSB_Manual_v1.3.pdf). Test: `tools/wk_emu.py com5 log.txt` (a WinKeyer
   on a pty for Wine), `IONOTTY_SHOW_WK=1` opens the window.
 - **TCI** (ExpertSDR2/3 and others): one network connection. Receive:
   IonoTTY requests 12 kS/s audio (`AUDIO_START:0`) and decodes it instead
@@ -347,7 +349,7 @@ in `txBuffCount` in shared memory. Decoding pauses while transmitting.
   silent for 1 s, C flows straight through.
 - Spectrum: click on a signal to set the pair centre (off with **View →
   Click in spectrum tunes**); **HAM** (first in the controls bar, or on the
-  first decoder pane when the bar is hidden) returns to the mark preset from Settings (1275, 1615, 2125 or your own), shift 170,
+  first decoder pane when the bar is hidden) returns to the mark preset from Settings (915, 1275, 1615, 2125 or your own), shift 170,
   45.45 Bd; **View → Span**
   0–3000 Hz or 250–1000 Hz around the pair, with a zoom FFT (1.3–2.7 Hz per
   bin) for narrow spans; **View → Auto AGC** picks 1–20 dB per division from
@@ -479,6 +481,13 @@ shipped with the EXE).
 
 ## Changelog
 
+- **1.2.2:** Mark preset 915 Hz (Elecraft K3) in Settings (Windows and
+  macOS). The WinKeyer… window has the PTT lead / tail fields too (the same
+  values as Settings, sent to the keyer) and explains USOS (sending) against
+  UOS (receiving): both can be on, and with USOS off stations using UOS read
+  “599 001” as “599 PPQ”. Guide chapter 6.8 links the K1EL WKUSB manual
+  for the wiring. Thanks to a WinKeyer user for the test on real hardware
+  (1.5 stop bits confirmed).
 - **1.2.1:** the input is cut below 300 Hz (Decode → Cut the input below
   300 Hz, `low_cut` in `ionotty.ini`); own anti-alias resampling of the
   sound card, TCI and WAV input, so strong signals leave no ghosts in the

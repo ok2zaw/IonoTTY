@@ -8,12 +8,20 @@
 </head><body>
 <section id="ionotty-by-ok2zaw-anleitung" class="level1">
 <h1>IonoTTY by OK2ZAW: Anleitung</h1>
-<p>Programmversion 1.2.1. Die Anleitung beschreibt, was IonoTTY kann und
+<p>Programmversion 1.2.2. Die Anleitung beschreibt, was IonoTTY kann und
 wie man es mit Logger und Funkgerät verbindet. Am Ende zeigt sie, wie
 die Kommunikation mit den DXLog-Fenstern und mit der EasyFSK/TinyFSK-Box
 aussieht.</p>
 <p>Andere Sprachen: <a href="navod.html">Čeština</a> · <a
 href="guide.html">English</a></p>
+<p><strong>Neu in 1.2.2:</strong></p>
+<ul>
+<li><strong>Mark 915 Hz</strong> (Elecraft K3) in der Preset-Liste.</li>
+<li>Das Fenster <strong>WinKeyer…</strong> hat auch die Felder
+<strong>PTT lead / tail</strong> (dieselben Werte wie in Settings) und
+erklärt USOS (Senden) gegenüber UOS (Empfang).</li>
+<li>Kapitel 6.8 verweist für die Verdrahtung auf das K1EL-Handbuch.</li>
+</ul>
 <p><strong>Neu in 1.2.1:</strong></p>
 <ul>
 <li><strong>Der Eingang wird unter 300 Hz abgeschnitten</strong> (Decode
@@ -104,8 +112,8 @@ top</strong> (immer im Vordergrund), in Settings und im Menü View.</li>
 gezeichnet.</li>
 <li><strong>Größe der Bereiche</strong>: Teiler unter dem Spektrum und
 zwischen den Decoderfenstern, View → Reset pane sizes.</li>
-<li><strong>Mark-Presets</strong> 1275 / 1615 / 2125 oder eigener Wert
-in Settings.</li>
+<li><strong>Mark-Presets</strong> 915 (Elecraft K3) / 1275 / 1615 / 2125
+oder eigener Wert in Settings.</li>
 <li>Taste <strong>HAM</strong> stellt das Preset wieder her (in der
 Controls bar oder am ersten Decoderfenster).</li>
 <li><strong>View → Click in spectrum tunes</strong> schaltet das
@@ -375,9 +383,9 @@ ms)</td>
 </tr>
 <tr class="odd">
 <td>Mark / shift / baud, HAM</td>
-<td>Mark ist das Preset: 1275, 1615 oder 2125 wählen oder eigenen Wert
-eingeben. HAM (auch die Taste HAM am ersten Decoderfenster) setzt Preset
-/ 170 / 45,45</td>
+<td>Mark ist das Preset: 915, 1275, 1615 oder 2125 wählen oder eigenen
+Wert eingeben. HAM (auch die Taste HAM am ersten Decoderfenster) setzt
+Preset / 170 / 45,45</td>
 </tr>
 <tr class="even">
 <td>DXLog UDP</td>
@@ -749,7 +757,9 @@ dem letzten Ton, auch nach Stop / Esc.</li>
 <p>Ein K1EL WinKeyer mit Firmware <strong>3.1 oder neuer</strong> kann
 RTTY-FSK tasten (WKUSB, WKmini, WK3 und andere mit dem WK3-Chip). Das
 Kabel zum Funkgerät hat Masse, <strong>FSK</strong> und
-<strong>PTT</strong> (Belegung laut K1EL für das Modell).</p>
+<strong>PTT</strong>; Verdrahtung und Pins zeigt das <a
+href="https://k1elsystems.com/files/WKUSB_Manual_v1.3.pdf">WKUSB-Handbuch
+von K1EL</a>.</p>
 <ol type="1">
 <li>Settings → Transmit via: <strong>WinKeyer 3.1 (FSK)</strong>, Box
 port (FSK): der COM-Port des WinKeyers. Der Logger darf den Port nicht
@@ -757,15 +767,19 @@ geöffnet haben (CW über den WinKeyer im Logger abschalten).</li>
 <li>IonoTTY öffnet den WinKeyer im Host-Modus (1200 Bd), liest die
 Version und schaltet RTTY ein: die Geschwindigkeit folgt der
 RTTY-Geschwindigkeit (45,45 / 50 / 75 / 100 Bd), gesendete Zeichen
-kommen als Echo zurück, und PTT lead / tail kommen aus den Settings
-(10-ms-Schritte, höchstens 2500 ms). Die Zeile unter dem TX-Text zeigt
+kommen als Echo zurück, und PTT lead / tail gehen an den Keyer, der sie
+selbst abwartet (10-ms-Schritte, höchstens 2500 ms; dieselben Werte in
+Settings und im Fenster WinKeyer…). Die Zeile unter dem TX-Text zeigt
 den Zustand (z. B. „WinKeyer COM5 ready, version 3.1 rev 2“).</li>
 <li>Die Schaltfläche <strong>WinKeyer…</strong> neben dem Port (oder
 Settings → WinKeyer…): Diddle (keins / Blanks / LTRS, Vorgabe LTRS),
 Stoppbits (1,5 oder 2; 1 Stoppbit kann der WinKeyer nicht),
 <strong>Reverse</strong> (Mark und Space vertauscht),
-<strong>FSKMAP</strong> (PTT- und FSK-Pin im Kabel vertauscht) und
-USOS.</li>
+<strong>FSKMAP</strong> (PTT- und FSK-Pin im Kabel vertauscht), PTT lead
+/ tail und <strong>USOS</strong>. USOS gilt für das Senden (nach einem
+Leerzeichen erneut FIGS), UOS im Hauptfenster für den Empfang: beide
+dürfen an sein. USOS anlassen, sonst lesen Stationen mit UOS „599 001“
+als „599 PPQ“.</li>
 <li>FIGS / LTRS fügt der WinKeyer selbst ein, ein Zeilenende sendet er
 als CR CR LF LTRS. Stop / Esc vom Logger leert seinen Puffer und beendet
 das Senden sofort.</li>

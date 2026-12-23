@@ -64,8 +64,8 @@
 #include "mmtty_proto.h"
 
 #define APP_NAME    L"IonoTTY by OK2ZAW"
-#define APP_VERSION "1.2.1"
-#define APP_VERSION_W L"1.2.1"
+#define APP_VERSION "1.2.2"
+#define APP_VERSION_W L"1.2.2"
 #define VERID       "Ver1.70"        /* what hosts read from verMMTTY      */
 #define AUDIO_FS    11025.0
 #define TICK_MS     100
@@ -124,7 +124,7 @@ typedef struct {
   /* splitters: the spectrum's height (without / with the waterfall) and the
    * panes' sizes, one under another (h) or side by side (w); 0 = automatic */
   int     spec_h[2], pane_h[3], pane_w[3];
-  int     mark_preset;           /* HAM returns the mark here (1275, 1615, 2125 or own) */
+  int     mark_preset;           /* HAM returns the mark here (915, 1275, 1615, 2125 or own) */
   int     click_tune;            /* a click in the spectrum tunes          */
   int     low_cut;               /* the input cut below this many Hz; 0 off */
   int     tx_spec;               /* in TX the spectrum shows what goes out */
@@ -3825,8 +3825,8 @@ static void ui_create(void) {
 #endif
   set_label(236, L"Mark / shift / baud:");
   h_mark = mk(L"COMBOBOX", L"", CBS_DROPDOWN | WS_TABSTOP, ID_MARK);   /* presets or own */
-  const wchar_t *marks[] = { L"1275", L"1615", L"2125" };
-  for (int i = 0; i < 3; i++) SendMessageW(h_mark, CB_ADDSTRING, 0, (LPARAM)marks[i]);
+  const wchar_t *marks[] = { L"915", L"1275", L"1615", L"2125" };   /* 915: Elecraft K3 */
+  for (int i = 0; i < 4; i++) SendMessageW(h_mark, CB_ADDSTRING, 0, (LPARAM)marks[i]);
   h_shift = mk(L"COMBOBOX", L"", CBS_DROPDOWN | WS_TABSTOP, ID_SHIFT);
   const wchar_t *shifts[] = { L"170", L"200", L"425", L"850", L"-170" };
   for (int i = 0; i < 5; i++) SendMessageW(h_shift, CB_ADDSTRING, 0, (LPARAM)shifts[i]);
@@ -4037,7 +4037,7 @@ static void update_status(void) {
 
 static void do_ham(void) {
   S.baud = 45.45;
-  /* the preset from Settings (1275 / 1615 / 2125 or own) */
+  /* the preset from Settings (915 / 1275 / 1615 / 2125 or own) */
   S.mark = S.mark_preset > 100 && S.mark_preset < 3000 ? S.mark_preset : 2125;
   S.space = S.mark + (S.def_shift ? S.def_shift : 170);
   S.rev = 0;
@@ -5089,6 +5089,8 @@ static void wk_sync(void) {
 #define ID_WK_MAP    1304
 #define ID_WK_USOS   1305
 #define ID_WK_NOTE   1306
+#define ID_WK_LEAD   1307
+#define ID_WK_TAIL   1308
 
 static void wk_win_refresh(void) {
   if (!g_wk_w) return;
@@ -5100,6 +5102,19 @@ static void wk_win_refresh(void) {
   else swprintf(a, 200, L"COM%d: WinKeyer %d.%d rev %d, RTTY on.", S.fsk_com,
                 wk_version(g_wk) / 10, wk_version(g_wk) % 10, wk_minor(g_wk));
   SetDlgItemTextW(g_wk_w, ID_WK_INFO, a);
+}
+
+/* PTT lead / tail typed in the Settings or the WinKeyer window: the same
+ * values (tx_lead_ms, tx_tail_ms), shown in both */
+static void leadtail_set(int tail, const wchar_t *txt) {
+  int v = _wtoi(txt);
+  if (v < TX_LEADTAIL_MIN) v = TX_LEADTAIL_MIN;   /* PTT lead / tail: 30 ms at least */
+  if (v > 3000) v = 3000;
+  if (tail) S.tx_tail_ms = v; else S.tx_lead_ms = v;
+  wchar_t b[32];
+  swprintf(b, 32, L"%d", v);                      /* a clamped value shows */
+  if (h_lead && h_tail) SetWindowTextW(tail ? h_tail : h_lead, b);
+  if (g_wk_w) SetDlgItemTextW(g_wk_w, tail ? ID_WK_TAIL : ID_WK_LEAD, b);
 }
 
 static void wk_win_read(HWND h) {
@@ -5116,14 +5131,33 @@ static LRESULT CALLBACK wk_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
   switch (msg) {
   case WM_COMMAND: {
     const int id = LOWORD(w), code = HIWORD(w);
-    if (id == IDOK || id == IDCANCEL) { SetFocus(h); DestroyWindow(h); return 0; }
+    if (id == IDOK || id == IDCANCEL) {
+      wchar_t b[32];                 /* PTT lead / tail typed, then Enter or Esc */
+      GetDlgItemTextW(h, ID_WK_LEAD, b, 32);
+      leadtail_set(0, b);
+      GetDlgItemTextW(h, ID_WK_TAIL, b, 32);
+      leadtail_set(1, b);
+      settings_save();
+      wk_sync();
+      SetFocus(h);
+      DestroyWindow(h);
+      return 0;
+    }
     if ((id == ID_WK_DID || id == ID_WK_STOP) && code == CBN_SELCHANGE) wk_win_read(h);
     if (id >= ID_WK_REV && id <= ID_WK_USOS && code == BN_CLICKED) wk_win_read(h);
+    if ((id == ID_WK_LEAD || id == ID_WK_TAIL) && code == EN_KILLFOCUS) {
+      wchar_t b[32];
+      GetDlgItemTextW(h, id, b, 32);
+      leadtail_set(id == ID_WK_TAIL, b);
+      settings_save();
+      wk_sync();
+    }
     return 0;
   }
   case WM_CTLCOLORSTATIC: {
     const int id = GetDlgCtrlID((HWND)l);
     HBRUSH b = dk_ctlcolor(msg, (HDC)w, (HWND)l);
+    if (b && is_class((HWND)l, L"Edit")) return (LRESULT)b;
     SetBkMode((HDC)w, TRANSPARENT);
     if (id == ID_WK_NOTE) SetTextColor((HDC)w, th_on() ? DK_DIM : RGB(90, 90, 90));
     return (LRESULT)(b ? b : GetSysColorBrush(COLOR_BTNFACE));
@@ -5150,7 +5184,7 @@ static LRESULT CALLBACK wk_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
 }
 
 static HWND wk_ctl(const wchar_t *cls, const wchar_t *txt, DWORD style, int id, int x, int y, int w, int hh) {
-  HWND c = CreateWindowExW(0, cls, txt, WS_CHILD | WS_VISIBLE | style,
+  HWND c = CreateWindowExW(!wcscmp(cls, L"EDIT") ? WS_EX_CLIENTEDGE : 0, cls, txt, WS_CHILD | WS_VISIBLE | style,
                            x, y, w, hh, g_wk_w, (HMENU)(INT_PTR)id, GetModuleHandleW(NULL), NULL);
   SendMessageW(c, WM_SETFONT, (WPARAM)g_font, TRUE);
   return c;
@@ -5191,23 +5225,35 @@ static void wk_show(void) {
   SendMessageW(sc, CB_ADDSTRING, 0, (LPARAM)L"1.5");
   SendMessageW(sc, CB_ADDSTRING, 0, (LPARAM)L"2");
   SendMessageW(sc, CB_SETCURSEL, S.wk_stop15 ? 0 : 1, 0);
+  y += 32;
+  {
+    wchar_t b[32];
+    wk_ctl(L"STATIC", L"PTT lead / tail, ms:", SS_LEFT, 0, M, y + 3, LX - M, 18);
+    swprintf(b, 32, L"%d", S.tx_lead_ms);
+    wk_ctl(L"EDIT", b, ES_NUMBER | WS_TABSTOP, ID_WK_LEAD, LX, y, 60, 22);
+    swprintf(b, 32, L"%d", S.tx_tail_ms);
+    wk_ctl(L"EDIT", b, ES_NUMBER | WS_TABSTOP, ID_WK_TAIL, LX + 70, y, 60, 22);
+    wk_ctl(L"STATIC", L"set in the keyer, 10 ms steps", SS_LEFT, ID_WK_NOTE, LX + 138, y + 3, W - LX - 138 - M, 18);
+  }
   y += 34;
   HWND c1 = wk_ctl(L"BUTTON", L"Reverse (mark and space swapped)", CB, ID_WK_REV, M, y, W - 2 * M, 22);
   y += 26;
   HWND c2 = wk_ctl(L"BUTTON", L"FSKMAP: FSK on the PTT pin, PTT on KEY1", CB, ID_WK_MAP, M, y, W - 2 * M, 22);
   y += 26;
-  HWND c3 = wk_ctl(L"BUTTON", L"USOS (unshift on space)", CB, ID_WK_USOS, M, y, W - 2 * M, 22);
+  HWND c3 = wk_ctl(L"BUTTON", L"USOS: FIGS again after a space (keep on)", CB, ID_WK_USOS, M, y, W - 2 * M, 22);
   SendMessageW(c1, BM_SETCHECK, S.wk_rev ? BST_CHECKED : BST_UNCHECKED, 0);
   SendMessageW(c2, BM_SETCHECK, S.wk_fskmap ? BST_CHECKED : BST_UNCHECKED, 0);
   SendMessageW(c3, BM_SETCHECK, S.wk_usos ? BST_CHECKED : BST_UNCHECKED, 0);
   y += 32;
   wk_ctl(L"STATIC",
-         L"Speed follows the RTTY speed (45.45, 50, 75 or 100 Bd); PTT lead / tail are the ones in "
-         L"Settings (10 ms steps, at most 2500 ms). The keyer adds FIGS / LTRS itself, sends a new "
-         L"line as CR CR LF LTRS and needs firmware 3.1 or newer. If the radio keys mark and space "
-         L"the wrong way round, try Reverse; if PTT and FSK are swapped in the cable, try FSKMAP.",
-         SS_LEFT, ID_WK_NOTE, M, y, W - 2 * M, 80);
-  y += 86;
+         L"Speed follows the RTTY speed (45.45, 50, 75 or 100 Bd). PTT lead / tail go to the keyer "
+         L"(at most 2500 ms) and are the same as in Settings. The keyer adds FIGS / LTRS itself, sends a "
+         L"new line as CR CR LF LTRS and needs firmware 3.1 or newer. If the radio keys mark and space "
+         L"the wrong way round, try Reverse; if PTT and FSK are swapped in the cable, try FSKMAP.\n"
+         L"USOS is for sending and UOS (main window) for receiving: both can be on. With USOS off, "
+         L"stations using UOS read \u201c599 001\u201d as \u201c599 PPQ\u201d.",
+         SS_LEFT, ID_WK_NOTE, M, y, W - 2 * M, 112);
+  y += 118;
   HWND ok = wk_ctl(L"BUTTON", L"Close", BS_PUSHBUTTON | WS_TABSTOP | BS_DEFPUSHBUTTON, IDOK, W - M - 86, y, 86, 26);
   y += 26 + M;
   RECT r = { 0, 0, W, y };
@@ -6214,12 +6260,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     } else if ((id == ID_LEAD || id == ID_TAIL) && code == EN_KILLFOCUS) {
       wchar_t b[32];
       GetWindowTextW(id == ID_LEAD ? h_lead : h_tail, b, 32);
-      int v = _wtoi(b);
-      if (v < TX_LEADTAIL_MIN) v = TX_LEADTAIL_MIN;   /* PTT lead / tail: 30 ms at least */
-      if (v > 3000) v = 3000;
-      if (id == ID_LEAD) S.tx_lead_ms = v; else S.tx_tail_ms = v;
-      swprintf(b, 32, L"%d", v);               /* a clamped value shows */
-      SetWindowTextW(id == ID_LEAD ? h_lead : h_tail, b);
+      leadtail_set(id == ID_TAIL, b);
     } else if ((id == ID_SCP || id == ID_SCP2APP) && code == BN_CLICKED) {
       S.scp_on = SendMessageW(h_scp, BM_GETCHECK, 0, 0) == BST_CHECKED;
       S.sugg_to_app = SendMessageW(h_scp2app, BM_GETCHECK, 0, 0) == BST_CHECKED;
@@ -6481,6 +6522,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
     if (g_about_w && IsDialogMessageW(g_about_w, &m)) continue;
     if (g_ef_w && IsDialogMessageW(g_ef_w, &m)) continue;
     if (g_af_w && IsDialogMessageW(g_af_w, &m)) continue;
+    if (g_wk_w && IsDialogMessageW(g_wk_w, &m)) continue;
     if (!IsDialogMessageW(h, &m)) {
       TranslateMessage(&m);
       DispatchMessageW(&m);

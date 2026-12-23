@@ -8,12 +8,20 @@
 </head><body>
 <section id="ionotty-by-ok2zaw-user-guide" class="level1">
 <h1>IonoTTY by OK2ZAW: user guide</h1>
-<p>Program version 1.2.1. This guide describes what IonoTTY can do and
+<p>Program version 1.2.2. This guide describes what IonoTTY can do and
 how to connect it to a logger and a radio. At the end it shows what the
 communication with the DXLog windows and with the EasyFSK/TinyFSK box
 looks like.</p>
 <p>Other languages: <a href="navod.html">Čeština</a> · <a
 href="anleitung.html">Deutsch</a></p>
+<p><strong>New in 1.2.2:</strong></p>
+<ul>
+<li><strong>Mark 915 Hz</strong> (Elecraft K3) in the preset list.</li>
+<li>The <strong>WinKeyer…</strong> window has the <strong>PTT lead /
+tail</strong> fields too (the same values as in Settings) and explains
+USOS (sending) against UOS (receiving).</li>
+<li>Chapter 6.8 links the K1EL manual for the wiring.</li>
+</ul>
 <p><strong>New in 1.2.1:</strong></p>
 <ul>
 <li><strong>The input is cut below 300 Hz</strong> (Decode → Cut the
@@ -102,8 +110,8 @@ Settings and in the View menu.</li>
 screen.</li>
 <li><strong>Pane sizes</strong>: splitters under the spectrum and
 between the decoder panes, View → Reset pane sizes.</li>
-<li><strong>Mark presets</strong> 1275 / 1615 / 2125 or your own value
-in Settings.</li>
+<li><strong>Mark presets</strong> 915 (Elecraft K3) / 1275 / 1615 / 2125
+or your own value in Settings.</li>
 <li><strong>HAM</strong> button returns the tuning to the preset (in the
 Controls bar, or on the first decoder pane).</li>
 <li><strong>View → Click in spectrum tunes</strong> turns tuning by a
@@ -360,8 +368,8 @@ least)</td>
 </tr>
 <tr class="odd">
 <td>Mark / shift / baud, HAM</td>
-<td>Mark is the preset: pick 1275, 1615 or 2125, or type your own. HAM
-(and the HAM button on the first decoder pane) sets preset / 170 /
+<td>Mark is the preset: pick 915, 1275, 1615 or 2125, or type your own.
+HAM (and the HAM button on the first decoder pane) sets preset / 170 /
 45.45</td>
 </tr>
 <tr class="even">
@@ -725,22 +733,28 @@ longer after the last tone, also after Stop / Esc.</li>
 <h3>6.8 FSK transmit through a WinKeyer 3.1</h3>
 <p>A K1EL WinKeyer with firmware <strong>3.1 or newer</strong> can key
 RTTY FSK (WKUSB, WKmini, WK3 and others with the WK3 chip). The cable to
-the radio has ground, <strong>FSK</strong> and <strong>PTT</strong>
-(wired as K1EL shows for the model).</p>
+the radio has ground, <strong>FSK</strong> and <strong>PTT</strong>; the
+<a href="https://k1elsystems.com/files/WKUSB_Manual_v1.3.pdf">K1EL WKUSB
+manual</a> shows the wiring and pins.</p>
 <ol type="1">
 <li>Settings → Transmit via: <strong>WinKeyer 3.1 (FSK)</strong>, Box
 port (FSK): the WinKeyer's COM port. The logger must not have the port
 open (turn off CW through the WinKeyer in the logger).</li>
 <li>IonoTTY opens the WinKeyer in host mode (1200 Bd), reads its version
 and turns RTTY on: the speed follows the RTTY speed (45.45 / 50 / 75 /
-100 Bd), the keyed characters are echoed back, and PTT lead / tail come
-from Settings (10 ms steps, 2500 ms at most). The line under the TX text
-shows the state (e.g. “WinKeyer COM5 ready, version 3.1 rev 2”).</li>
+100 Bd), the keyed characters are echoed back, and PTT lead / tail go to
+the keyer, which times them itself (10 ms steps, 2500 ms at most; the
+same values in Settings and in the WinKeyer… window). The line under the
+TX text shows the state (e.g. “WinKeyer COM5 ready, version 3.1 rev
+2”).</li>
 <li>The <strong>WinKeyer…</strong> button beside the port (or Settings →
 WinKeyer…): diddle (none / blanks / LTRS, LTRS by default), stop bits
 (1.5 or 2; WinKeyer has no 1 stop bit), <strong>Reverse</strong> (the
 radio keys mark and space the wrong way round), <strong>FSKMAP</strong>
-(PTT and FSK pins swapped in the cable) and USOS.</li>
+(PTT and FSK pins swapped in the cable), PTT lead / tail and
+<strong>USOS</strong>. USOS is for sending (FIGS again after a space),
+UOS in the main window for receiving: both can be on. Keep USOS on, or
+stations using UOS read “599 001” as “599 PPQ”.</li>
 <li>The WinKeyer adds FIGS / LTRS itself and sends a new line as CR CR
 LF LTRS. Stop / Esc from the logger empties its buffer and ends the
 transmission at once.</li>
