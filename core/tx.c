@@ -45,6 +45,7 @@ struct RttyTx {
   int usos;
   unsigned char q[QMAX];
   int head, tail;
+  int rep;            /* 1: the character at tail has been reported        */
   int shift;          /* 0 unknown, LTRS, FIGS                              */
   int last;           /* code last keyed                                    */
 };
@@ -64,7 +65,13 @@ int rtx_put(RttyTx *t, int c) {
   t->head = nx;
   return 1;
 }
-void rtx_clear(RttyTx *t) { t->tail = t->head; }
+void rtx_clear(RttyTx *t) { t->tail = t->head; t->rep = 0; }
+int rtx_report(RttyTx *t, char *out) {
+  if (t->rep || t->head == t->tail) return 0;
+  *out = (char)t->q[t->tail];
+  t->rep = 1;
+  return 1;
+}
 int  rtx_count(const RttyTx *t) { return (t->head - t->tail + QMAX) % QMAX; }
 void rtx_begin(RttyTx *t) { t->shift = 0; t->last = LTRS; }
 
@@ -85,6 +92,7 @@ int rtx_next_code(RttyTx *t, int end, int *ascii) {
       code = k;
       *ascii = c >= 'a' && c <= 'z' ? c - 32 : c;
       t->tail = (t->tail + 1) % QMAX;
+      t->rep = 0;
     }
   }
   /* the shift state after this code */
@@ -109,7 +117,7 @@ struct Afsk {
   double kf;
   double env, kenv;   /* envelope 0..1, its ramp per sample               */
   int    aborted;     /* no quiet tail after an abort                     */
-  char   st[64];      /* characters started, for afsk_started()           */
+  char   st[64];      /* for afsk_reported()                              */
   int    nst;
 };
 
@@ -152,7 +160,12 @@ static int char_level(const Afsk *a, double t) {
   return 1;                                     /* stop                     */
 }
 
-int afsk_started(Afsk *a, char *out, int cap) {
+static void report(Afsk *a, RttyTx *t) {
+  char c;
+  if (rtx_report(t, &c) && a->nst < (int)sizeof a->st) a->st[a->nst++] = c;
+}
+int afsk_reported(Afsk *a, RttyTx *t, char *out, int cap) {
+  report(a, t);
   const int n = a->nst < cap ? a->nst : cap;
   for (int i = 0; i < n; i++) out[i] = a->st[i];
   for (int i = n; i < a->nst; i++) a->st[i - n] = a->st[i];
@@ -177,8 +190,8 @@ int afsk_render(Afsk *a, RttyTx *t, int end, float *out, int n,
       continue;
     case A_LEAD:
       if (a->t >= a->p.lead_s * a->p.rate) {
+        report(a, t);
         a->code = rtx_next_code(t, end, &a->ascii);
-        if (a->code >= 0 && a->ascii && a->nst < (int)sizeof a->st) a->st[a->nst++] = (char)a->ascii;
         if (a->code < 0) { a->state = A_TAIL; a->t = 0; break; }
         a->state = A_CHAR;
         a->t = 0;
@@ -189,8 +202,8 @@ int afsk_render(Afsk *a, RttyTx *t, int end, float *out, int n,
       if (a->t >= (6.0 + a->p.stop_bits) * a->bit) {
         if (a->ascii && echo && *necho < echocap) echo[(*necho)++] = (char)a->ascii;
         a->t -= (6.0 + a->p.stop_bits) * a->bit;
+        report(a, t);
         a->code = rtx_next_code(t, end, &a->ascii);
-        if (a->code >= 0 && a->ascii && a->nst < (int)sizeof a->st) a->st[a->nst++] = (char)a->ascii;
         if (a->code < 0) { a->state = A_TAIL; a->t = 0; break; }
       }
       mark = char_level(a, a->t);

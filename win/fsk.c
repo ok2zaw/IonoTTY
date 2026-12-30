@@ -283,6 +283,8 @@ static DWORD WINAPI serial_worker(LPVOID arg) {
      * new text takes effect at once. While ending, text that still comes
      * before PTT drops goes out too, instead of waiting for the next TX. */
     int idle = 0;
+    char e;
+    if (rtx_report(rtx, &e)) post(f, FSK_EV_ECHO, (unsigned char)e);
     t = now_s();
     while (t >= not_before && air_free - t < ct + 0.02) {
       int a = 0;
@@ -297,7 +299,7 @@ static DWORD WINAPI serial_worker(LPVOID arg) {
         break;
       }
       air_free = (air_free > t ? air_free : t) + ct;
-      if (a) post(f, FSK_EV_ECHO, a);
+      if (rtx_report(rtx, &e)) post(f, FSK_EV_ECHO, (unsigned char)e);
       t = now_s();
     }
     if (ptt && idle && t >= air_free + f->tail_ms / 1000.0 && tx_empty(f) && q_empty(f)) {

@@ -31,6 +31,11 @@ int     rtx_sendable(int c);
  * or the queue is full). */
 int     rtx_put(RttyTx *t, int c);
 void    rtx_clear(RttyTx *t);          /* drop the queued text            */
+/* The echo for a logger that sends its next character on the echo of the
+ * last one: each character once, when it is the next to be keyed (at once
+ * into an empty queue), so about one character ahead of the air. Call it
+ * before every rtx_next_code and after rtx_put. Returns how many (0 or 1). */
+int     rtx_report(RttyTx *t, char *out);
 int     rtx_count(const RttyTx *t);     /* queued characters not started   */
 /* Start of a transmission: the shift state is unknown again. */
 void    rtx_begin(RttyTx *t);
@@ -71,9 +76,9 @@ int   afsk_render(Afsk *a, RttyTx *t, int end, float *out, int n,
 /* Stop at once (abort): a 5 ms fade, then silence (no quiet tail). */
 void  afsk_abort(Afsk *a);
 int   afsk_active(const Afsk *a);
-/* The text characters whose start bit has gone out since the last call (at
+/* The characters of t due for the echo (rtx_report) since the last call (at
  * most cap; at most 64 are kept). Returns how many. */
-int   afsk_started(Afsk *a, char *out, int cap);
+int   afsk_reported(Afsk *a, RttyTx *t, char *out, int cap);
 
 #ifdef __cplusplus
 }
