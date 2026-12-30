@@ -48,6 +48,8 @@ Fsk  *fsk_open_serial(int com, HWND hwnd, UINT msg);
  * after the last (ms), PTT line (0 RTS, 1 DTR, 2 both). Taken at the next
  * '['. No effect on a box. */
 void  fsk_serial_params(Fsk *f, double baud, int lead_ms, int tail_ms, int ptt_line);
+/* Serial FSK: drop the text not sent yet, PTT stays. No effect on a box. */
+void  fsk_clear(Fsk *f);
 /* An FSK_EV_RX (its lParam) from before the last '[' was written: PTT is on
  * again or about to be. Always 0 for a box. */
 int   fsk_rx_stale(const Fsk *f, LPARAM l);

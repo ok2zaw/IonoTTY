@@ -201,6 +201,8 @@ static int tx_empty(Fsk *f) {
   return cs.cbOutQue == 0;
 }
 
+#define FSK_CLEAR 0x18
+
 static int q_empty(Fsk *f) {
   EnterCriticalSection(&f->wlock);
   const int e = f->qt == f->qh;
@@ -264,6 +266,9 @@ static DWORD WINAPI serial_worker(LPVOID arg) {
         if (ptt) { set_ptt(f, 0); ptt = 0; post(f, FSK_EV_RX, begins); }
         ending = 0;
         break;
+      case FSK_CLEAR:                    /* drop the text, PTT stays         */
+        rtx_clear(rtx);
+        break;
       case '~':
         tilde = 1;
         break;
@@ -322,7 +327,7 @@ Fsk *fsk_open_serial(int com, HWND hwnd, UINT msg) {
   f->ptt_line = 0;
   if (!set_line(f, 4545)) { CloseHandle(h); free(f); return NULL; }
   set_ptt(f, 0);
-  COMMTIMEOUTS to = { MAXDWORD, 0, 0, 0, 2000 };    /* writes: at most 2 s   */
+  COMMTIMEOUTS to = { MAXDWORD, 0, 0, 0, 500 };     /* writes: at most 0.5 s */
   SetCommTimeouts(h, &to);
   snprintf(f->banner, sizeof f->banner, "serial FSK 5N1.5");
   f->ready = 1;
@@ -346,13 +351,24 @@ void fsk_serial_params(Fsk *f, double baud, int lead_ms, int tail_ms, int ptt_li
   InterlockedExchange(&f->ptt_line, ptt_line < 0 || ptt_line > 2 ? 0 : ptt_line);
 }
 
+void fsk_clear(Fsk *f) {
+  const char c = FSK_CLEAR;
+  if (f && f->serial) fsk_write(f, &c, 1);
+}
+
 int fsk_rx_stale(const Fsk *f, LPARAM l) { return f && f->serial && (LONG)l != f->begins; }
 
 void fsk_close(Fsk *f) {
   if (!f) return;
   f->stop = 1;
   if (f->wake) SetEvent(f->wake);
-  WaitForSingleObject(f->thread, 1000);
+  if (WaitForSingleObject(f->thread, 1000) != WAIT_OBJECT_0) {
+    CancelSynchronousIo(f->thread);     /* a driver that sits on a write    */
+    if (WaitForSingleObject(f->thread, 1000) != WAIT_OBJECT_0) {
+      if (f->serial) set_ptt(f, 0);
+      return;                           /* it still uses f: leave it to it  */
+    }
+  }
   CloseHandle(f->thread);
   if (f->serial) set_ptt(f, 0);
   CloseHandle(f->h);

@@ -4088,8 +4088,12 @@ static void set_tx(int tx) {
 enum { TXS_RX = 0, TXS_ON, TXS_DRAIN };
 static int    g_txs;                /* main thread                         */
 static int    g_tx_pending;         /* chars handed over, not yet keyed    */
-#define TX_ABORT_DROP_MS 1000
-static DWORD  g_abort_t;            /* when a TX was last aborted, 0 none  */
+#define TX_ABORT_DROP_MS 250
+static DWORD  g_abort_t;            /* the last abort, or character dropped after it; 0 none */
+static char   g_boxq[4096];         /* EasyFSK: characters not echoed yet  */
+static int    g_boxn;
+static char   g_held[2048];         /* RX text for the host that came during TX */
+static int    g_heldn;
 static Fsk   *g_fsk;
 static Wk    *g_wk;                   /* WinKeyer (tx_out 4) */
 #define WM_WK   (WM_APP + 40)
@@ -4120,7 +4124,11 @@ static void dxl_open_all(void) {
 
 /* a character of the logger's text: to the MMTTY host and to DXLog */
 static void logger_char(int c) {
-  post_app(TXM_CHAR, c);
+  /* C prints 1-4 s late: not into the middle of the text we transmit, which
+   * the host gets back too (host_echo); it follows after the TX */
+  if (g_txs != TXS_RX && S.host_echo) {
+    if (g_heldn < (int)sizeof g_held) g_held[g_heldn++] = (char)c;
+  } else post_app(TXM_CHAR, c);
   dxl_char(g_dxl, c);
 }
 
@@ -4634,6 +4642,11 @@ static void tx_finish(void) {
   if (!g_tune) set_tx(0);
   if (was) {
     post_app(TXM_PTTEVENT, 0);
+    if (g_heldn) {
+      post_app(TXM_CHAR, '\r'); post_app(TXM_CHAR, '\n');
+      for (int i = 0; i < g_heldn; i++) post_app(TXM_CHAR, (unsigned char)g_held[i]);
+      g_heldn = 0;
+    }
     tx_show('\r');
     tx_c_later();
     for (int k = 0; k < NPANE; k++) rx_flush(k);
@@ -4652,6 +4665,18 @@ static void afsk_begin_locked(int hold_ms) {
   g_txt_ptt = GetTickCount(); g_txt_char1 = g_txt_charN = 0; g_txt_chars = 0;
   if (g_afsk) { afsk_free(g_afsk); g_afsk = NULL; }  /* tones and speed as now */
   g_tci_tx = 1;
+}
+
+/* the microHAM port, also again after the Router was restarted or the USB
+ * link dropped (at the next TX, at most once a second) */
+static int serial_open(void) {
+  static DWORD last;
+  const DWORD now = GetTickCount();
+  if (last && now - last < 1000) return 0;
+  last = now ? now : 1;
+  g_fsk = fsk_open_serial(S.fsk_com, g_hwnd, WM_FSK);
+  if (g_fsk) last = 0;
+  return g_fsk != NULL;
 }
 
 static void tx_begin(void) {
@@ -4677,7 +4702,14 @@ static void tx_begin(void) {
     tx_status();
     return;
   }
+  if (fsk_serial() && !g_fsk && !serial_open()) {   /* no port: no TX, and the host knows */
+    post_app(TXM_PTTEVENT, 0);
+    tx_status();
+    return;
+  }
   g_txs = TXS_ON;
+  g_abort_t = 0;
+  g_boxn = 0;
   g_tx_pending = 0;
   set_tx(1);
   post_app(TXM_PTTEVENT, 1);
@@ -4708,11 +4740,20 @@ static void tx_char(int c) {
   if (c >= 'a' && c <= 'z') c -= 32;
   if (!rtx_sendable(c)) return;
   /* the rest of a text the host was still sending when it was stopped: not
-   * kept for the start of the next transmission */
-  if (g_txs == TXS_RX && g_abort_t && GetTickCount() - g_abort_t < TX_ABORT_DROP_MS) return;
+   * kept for the start of the next transmission. A pause ends it. */
+  if (g_txs == TXS_RX && g_abort_t) {
+    const DWORD now = GetTickCount();
+    if (now - g_abort_t < TX_ABORT_DROP_MS) { g_abort_t = now ? now : 1; return; }
+    g_abort_t = 0;
+  }
   if (fsk_text()) {
     char b = (char)c;
-    if (fsk_write(g_fsk, &b, 1) == 1) { g_tx_pending++; fsk_bufcount(); fskmon_char(c); }
+    if (fsk_write(g_fsk, &b, 1) == 1) {
+      g_tx_pending++;
+      if (S.tx_out == 2 && g_boxn < (int)sizeof g_boxq) g_boxq[g_boxn++] = b;
+      fsk_bufcount();
+      fskmon_char(c);
+    }
   } else if (S.tx_out == 4) {
     if (g_wk) { if (wk_char(g_wk, c)) g_tx_pending++; fskmon_char(c); }
   } else if (afsk_tx()) {
@@ -4791,6 +4832,12 @@ static void tx_clear(void) {          /* RXM_PTT 4 */
     LeaveCriticalSection(&g_txlock);
     if (g_tx_pending < 0) g_tx_pending = 0;
   }
+  if (fsk_serial()) {
+    fsk_clear(g_fsk);
+    if (g_mrtx) rtx_clear(g_mrtx);
+    g_tx_pending = 0;
+    fsk_bufcount();
+  }
   /* EasyFSK can only drop its text together with PTT ('\'): left alone */
 }
 
@@ -4841,9 +4888,23 @@ static void tune_off(void) {          /* ID_T_TUNEOFF */
  * character as it starts. ini tx_host_echo=0 turns it off. */
 static void host_echo(int c) { if (S.host_echo) post_app(TXM_CHAR, c); }
 
+/* The EasyFSK box prints more than echoes (the newline before "cmd:", its
+ * configuration): the host gets only characters we handed to the box, in
+ * their order. The box may skip one, so look a little ahead. */
+static int box_echoed(int c) {
+  for (int i = 0; i < 3 && i < g_boxn; i++)
+    if (g_boxq[i] == (char)c) {
+      g_boxn -= i + 1;
+      memmove(g_boxq, g_boxq + i + 1, (size_t)g_boxn);
+      return 1;
+    }
+  return 0;
+}
+
 static void tx_echo(int c) {
   if (g_tx_pending > 0) g_tx_pending--;
-  if (!afsk_tx()) host_echo(c);       /* AFSK: already when it started     */
+  /* AFSK: already when it started */
+  if (S.tx_out == 2 ? box_echoed(c) : !afsk_tx()) host_echo(c);
   fsk_bufcount();
   if (c == '\r') return;
   tx_show(c == '\n' ? '\r' : c);
@@ -5992,7 +6053,10 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
   case WM_WK:
     if (w == WK_EV_ECHO) {
       if (g_txs != TXS_RX && S.tx_out == 4) {
-        if (l == '\n') tx_show('\r');   /* the keyer's new line: not a counted char */
+        if (l == '\n') {                /* the keyer's new line: not a counted char */
+          tx_show('\r');
+          host_echo('\r'); host_echo('\n');
+        }
         else tx_echo((int)l);
       }
     } else if (w == WK_EV_IDLE) { if (g_txs != TXS_RX) tx_finish(); }

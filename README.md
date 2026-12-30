@@ -307,8 +307,9 @@ in `txBuffCount` in shared memory. Decoding pauses while transmitting.
   set in the Router. Abort purges the port and drops RTS.
 - While transmitting, the host gets the text back as `TXM_CHAR`, as from
   MMTTY: with TCI, the sound card and microHAM as each character starts,
-  with EasyFSK and WinKeyer when the box echoes it. ini `tx_host_echo=0`
-  turns it off.
+  with EasyFSK and WinKeyer when the box echoes it. RX text that a decoder
+  prints during the TX (C is late) goes to the host after it. ini
+  `tx_host_echo=0` turns both off.
 - **TCI** (ExpertSDR2/3 and others): one network connection. Receive:
   IonoTTY requests 12 kS/s audio (`AUDIO_START:0`) and decodes it instead
   of the sound card. Transmit: `TRX:0,true,tci;`, then every `TxChrono`
