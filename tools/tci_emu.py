@@ -37,6 +37,7 @@ LAT = float(os.environ.get("TCI_EMU_LAT", "0")) / 1000   # trx answers come that
 def answer(b):
     if LAT: threading.Timer(LAT, send, (1, b)).start()
     else: send(1, b)
+KICK = os.environ.get("TCI_EMU_KICK")   # a file: when it appears, PTT is dropped at the radio
 fifo = []; air = {"on": 0.0, "run": False, "loud": None}
 def play():
     if not air["run"] and len(fifo) < BUF: return
@@ -51,6 +52,9 @@ def streamer():
     while not state["stop"]:
         nxt += 1024 / 12000.0
         time.sleep(max(0, nxt - time.time()))
+        if KICK and os.path.exists(KICK):       # the operator (or the logger over CAT) drops PTT
+            os.unlink(KICK); lg("kick")
+            if state["tx"]: state["tx"] = False; answer(b"trx:0,false;")
         if state["tx"]:
             send(2, hdr(12000, 2048, 3))                     # TxChrono
             if BUF: play()

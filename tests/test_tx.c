@@ -123,6 +123,31 @@ int main(void) {
     printf("%-6s abort fades out in 10 ms\n", ok ? "PASS" : "FAIL");
     afsk_free(a); rtx_free(t);
   }
+  /* a new text while the quiet tail runs goes out, wherever it comes */
+  {
+    int ok = 1;
+    for (int at = 0; at < 60; at++) {
+      AfskParams ap = { 12000, 2125, 2295, 45.45, 1.5, 0.033, 0, 0.5, 0.1, 0.5 };
+      Afsk *a = afsk_new(&ap);
+      RttyTx *t = rtx_new(TX_USOS_MMTTY);
+      float x[120];
+      char e[8];
+      int ne = 0, on = 1;
+      rtx_put(t, 'X');
+      afsk_start(a);
+      while (on && !ne) on = afsk_render(a, t, 1, x, 120, e, &ne, 8);
+      for (int i = 0; i < at && on; i++) on = afsk_render(a, t, 1, x, 120, e, &ne, 8);
+      if (on) {                       /* tail not over yet: TX again */
+        rtx_put(t, 'Y');
+        for (int i = 0; i < 100 && ne < 2; i++) afsk_render(a, t, 0, x, 120, e, &ne, 8);
+        ok &= ne == 2 && e[1] == 'Y';
+        while (on) on = afsk_render(a, t, 1, x, 120, e, &ne, 8);
+      } else ok &= at > 45;
+      afsk_free(a); rtx_free(t);
+    }
+    if (!ok) fails++;
+    printf("%-6s text during the quiet tail goes out\n", ok ? "PASS" : "FAIL");
+  }
   printf(fails ? "%d FAILED\n" : "all passed\n", fails);
   return fails != 0;
 }
