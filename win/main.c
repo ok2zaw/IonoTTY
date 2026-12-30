@@ -775,12 +775,17 @@ static void txmon_push(TxMon *st, const float *x, int n, int rate, float scale) 
   if (o) txmon_out(y, o);
 }
 
+static wchar_t g_wav[MAX_PATH];             /* --wav: a file instead of the input */
+
 static void on_audio(ma_device *dev, void *out, const void *in, ma_uint32 n) {
   (void)dev; (void)out;
   const float *x = (const float *)in;
   float mono[4096];
   float iq[4096 * 2];
   RttyChar text[512];
+  /* Left / Right belong to the sound card: Settings greys the channel out
+   * with TCI, so one left over from the card must not pick a side there */
+  const int side = S.rx_in == 1 && !g_wav[0] ? 0 : S.source;
   while (n > 0) {
     ma_uint32 m = n > 4096 ? 4096 : n;
     EnterCriticalSection(&g_lock);
@@ -790,7 +795,7 @@ static void on_audio(ma_device *dev, void *out, const void *in, ma_uint32 n) {
 #endif
     for (ma_uint32 i = 0; i < m; i++) {
       const float l = x[2 * i], r = x[2 * i + 1];
-      mono[i] = S.source == 1 ? l : S.source == 2 ? r : 0.5f * (l + r);
+      mono[i] = side == 1 ? l : side == 2 ? r : 0.5f * (l + r);
     }
     /* the level meter shows the input itself; everything after it gets the low cut */
     float pk = 0;
@@ -873,7 +878,6 @@ static void utf8_to_w(const char *s, wchar_t *w, int n) {
 
 /* --wav <file>: play a WAV file into the decoder in real time instead of
  * the sound card (testing, decoding recordings). 16-bit PCM, any rate. */
-static wchar_t g_wav[MAX_PATH];
 static HANDLE  g_wav_thread;
 static volatile LONG g_wav_stop;
 
@@ -1861,6 +1865,14 @@ static void ui_fill_devices(void) {
   SendMessageW(h_device, CB_SETCURSEL, sel, 0);
 }
 
+/* what the chosen input uses: the sound card's device and channel mean
+ * nothing while the audio comes over TCI */
+static void rxin_enable(void) {
+  EnableWindow(h_device, S.rx_in != 1);
+  EnableWindow(h_source, S.rx_in != 1);
+  EnableWindow(h_tciaddr, S.tx_out == 1 || S.rx_in == 1);
+}
+
 static void ui_sync(void) {
   wchar_t b[32];
   g_ui_busy = 1;
@@ -1884,7 +1896,7 @@ static void ui_sync(void) {
   SendMessageW(h_com, CB_SETCURSEL, S.fsk_com >= 1 && S.fsk_com <= 32 ? S.fsk_com - 1 : 0, 0);
   EnableWindow(h_com, box_port_used());
   SetWindowTextW(h_efsk, S.tx_out == 4 ? L"WinKeyer\x2026" : L"EasyFSK\x2026");
-  EnableWindow(h_tciaddr, S.tx_out == 1 || S.rx_in == 1);
+  rxin_enable();
   SendMessageW(h_dxl, BM_SETCHECK, S.dxl_on ? BST_CHECKED : BST_UNCHECKED, 0);
   SendMessageW(h_top, BM_SETCHECK, S.topmost ? BST_CHECKED : BST_UNCHECKED, 0);
   SendMessageW(h_dark, BM_SETCHECK, S.dark ? BST_CHECKED : BST_UNCHECKED, 0);
@@ -3813,9 +3825,13 @@ static void ui_create(void) {
                        FIXED_PITCH, L"Consolas");
   settings_create();
   g_parent = g_set;
-  set_label(12, L"Audio input:");
+  set_label(12, L"Receive from:");
+  h_rxin = mk(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP, ID_RXIN);
+  SendMessageW(h_rxin, CB_ADDSTRING, 0, (LPARAM)L"Sound card");
+  SendMessageW(h_rxin, CB_ADDSTRING, 0, (LPARAM)L"TCI");
+  set_label(44, L"Audio input:");
   h_device = mk(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, ID_DEVICE);
-  set_label(44, L"Channel:");
+  set_label(76, L"Channel:");
   h_source = mk(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP, ID_SOURCE);
   SendMessageW(h_source, CB_ADDSTRING, 0, (LPARAM)L"L+R");
   SendMessageW(h_source, CB_ADDSTRING, 0, (LPARAM)L"Left");
@@ -3917,10 +3933,6 @@ static void ui_create(void) {
   }
   h_toapp = mk(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP, ID_TOAPP);
   g_parent = g_set;
-  set_label(76, L"Receive from:");
-  h_rxin = mk(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP, ID_RXIN);
-  SendMessageW(h_rxin, CB_ADDSTRING, 0, (LPARAM)L"Sound card");
-  SendMessageW(h_rxin, CB_ADDSTRING, 0, (LPARAM)L"TCI");
   set_label(108, L"Transmit via:");
   h_txout = mk(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP, ID_TXOUT);
   SendMessageW(h_txout, CB_ADDSTRING, 0, (LPARAM)L"Off (receive only)");
@@ -3957,9 +3969,9 @@ static void ui_create(void) {
   h_theme = mk(L"BUTTON", L"Gold theme", BS_AUTOCHECKBOX | WS_TABSTOP, ID_THEME);
   {
     const int cx = 140;
-    MoveWindow(h_device, cx, 8, 280, 300, TRUE);
-    MoveWindow(h_source, cx, 40, 100, 200, TRUE);
-    MoveWindow(h_rxin, cx, 72, 160, 200, TRUE);
+    MoveWindow(h_rxin, cx, 8, 160, 200, TRUE);
+    MoveWindow(h_device, cx, 40, 280, 300, TRUE);
+    MoveWindow(h_source, cx, 72, 100, 200, TRUE);
     MoveWindow(h_txout, cx, 104, 160, 200, TRUE);
     MoveWindow(h_afsk, cx + 170, 103, 110, 24, TRUE);
     MoveWindow(h_com, cx, 136, 100, 300, TRUE);
@@ -6274,7 +6286,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       backends_open();
       EnableWindow(h_com, box_port_used());
       SetWindowTextW(h_efsk, S.tx_out == 4 ? L"WinKeyer\x2026" : L"EasyFSK\x2026");
-      EnableWindow(h_tciaddr, S.tx_out == 1 || S.rx_in == 1);
+      rxin_enable();
       af_win_refresh();
       wk_win_refresh();
     } else if (id >= ID_DXP0 && id < ID_DXP0 + 3 && code == BN_CLICKED) {
