@@ -91,7 +91,8 @@ typedef struct {
   int     to_app;        /* which decoder's text goes to the logger: 0 A, 1 B */
   /* 0.5.0: TCI and EasyFSK */
   int     rx_in;         /* 0 sound card, 1 TCI                             */
-  int     tx_out;        /* 0 off (receive only), 1 TCI (AFSK), 2 EasyFSK, 3 sound card, 4 WinKeyer */
+  int     tx_out;        /* 0 off (receive only), 1 TCI (AFSK), 2 EasyFSK, 3 sound card, 4 WinKeyer,
+                            5 microHAM Router FSK port (serial, 5N1.5) */
   int     fsk_com;       /* COM port number of the EasyFSK box              */
   int     fsk_baud;      /* the speed last set in the box (×100, 0 = never) */
   wchar_t tci_host[128];
@@ -154,6 +155,7 @@ typedef struct {
   int     wk_diddle;             /* 0 none, 1 blanks, 2 LTRS               */
   int     wk_stop15;             /* 1.5 stop bits (else 2)                 */
   int     wk_rev, wk_fskmap, wk_usos;
+  int     host_echo;     /* the transmitted text to the MMTTY host (TXM_CHAR) */
 } Settings;
 
 /* how AFSK from the sound card keys the radio */
@@ -173,8 +175,12 @@ static int afsk_tx(void) { return S.tx_out == 1 || S.tx_out == 3; }
 /* the EasyFSK box is in use: for FSK (2), or only for PTT and the PA
  * sequencer while the AFSK comes from the sound card (3) */
 static int fsk_box_used(void) { return S.tx_out == 2 || (S.tx_out == 3 && S.afsk_ptt == PTT_EASYFSK); }
-static int box_port_used(void) { return fsk_box_used() || S.tx_out == 4; }
-static int fsk_keyer(void) { return S.tx_out == 2 || S.tx_out == 4; }   /* a box keys FSK from our text */
+/* serial FSK (5): our own box emulator on a plain FSK port (microHAM Router
+ * FSK port, 5N1.5), PTT on its RTS; it takes the same fsk_* calls as the box */
+static int fsk_serial(void) { return S.tx_out == 5; }
+static int fsk_text(void) { return S.tx_out == 2 || S.tx_out == 5; }   /* our text via fsk_write */
+static int box_port_used(void) { return fsk_box_used() || S.tx_out == 4 || fsk_serial(); }
+static int fsk_keyer(void) { return S.tx_out == 2 || S.tx_out == 4 || fsk_serial(); }   /* FSK keyed from our text */
 
 static void ini_path(void) {
   /* ionotty.ini beside the EXE, whatever the EXE is called (it may be
@@ -293,7 +299,8 @@ static void settings_load(void) {
   for (int i = 0; i < 3; i++) if (S.fsize[i] < 7 || S.fsize[i] > 36) S.fsize[i] = 11;
   S.rx_in = ini_get_i(L"rx_input", S.rx_in) ? 1 : 0;
   S.tx_out = ini_get_i(L"tx_output", S.tx_out);
-  if (S.tx_out < 0 || S.tx_out > 4) S.tx_out = 0;
+  if (S.tx_out < 0 || S.tx_out > 5) S.tx_out = 0;
+  S.host_echo = ini_get_i(L"tx_host_echo", 1) != 0;
   S.wk_diddle = ini_get_i(L"wk_diddle", 2);
   if (S.wk_diddle < 0 || S.wk_diddle > 2) S.wk_diddle = 2;
   S.wk_stop15 = ini_get_i(L"wk_stop15", 1) != 0;
@@ -414,6 +421,7 @@ static void settings_save(void) {
   ini_set_i(L"font_c", S.fsize[2]);
   ini_set_i(L"rx_input", S.rx_in);
   ini_set_i(L"tx_output", S.tx_out);
+  ini_set_i(L"tx_host_echo", S.host_echo);
   WritePrivateProfileStringW(g_sec, L"out_device", S.out_device, g_ini);
   ini_set_i(L"out_channel", S.out_chan);
   ini_set_i(L"out_level_db_neg", -S.out_level_db);
@@ -3928,6 +3936,7 @@ static void ui_create(void) {
   SendMessageW(h_txout, CB_ADDSTRING, 0, (LPARAM)L"EasyFSK / TinyFSK");
   SendMessageW(h_txout, CB_ADDSTRING, 0, (LPARAM)L"Sound card (AFSK)");
   SendMessageW(h_txout, CB_ADDSTRING, 0, (LPARAM)L"WinKeyer 3.1 (FSK)");
+  SendMessageW(h_txout, CB_ADDSTRING, 0, (LPARAM)L"microHAM (FSK)");
   h_afsk = mk(L"BUTTON", L"Sound card\x2026", BS_PUSHBUTTON | WS_TABSTOP, ID_AFSKWIN);
   set_label(140, L"Box port (FSK):");
   h_com = mk(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, ID_COM);
@@ -4079,6 +4088,8 @@ static void set_tx(int tx) {
 enum { TXS_RX = 0, TXS_ON, TXS_DRAIN };
 static int    g_txs;                /* main thread                         */
 static int    g_tx_pending;         /* chars handed over, not yet keyed    */
+#define TX_ABORT_DROP_MS 1000
+static DWORD  g_abort_t;            /* when a TX was last aborted, 0 none  */
 static Fsk   *g_fsk;
 static Wk    *g_wk;                   /* WinKeyer (tx_out 4) */
 #define WM_WK   (WM_APP + 40)
@@ -4165,6 +4176,11 @@ static void tx_bufcount(void) {
 
 static const COLORREF TX_COLOR = RGB(150, 60, 0);
 
+/* the same for the microHAM port; its echo comes as a character starts */
+static void fsk_bufcount(void) {
+  if (g_pmap && fsk_serial()) InterlockedExchange(&g_pmap->txBuffCount, g_tx_pending > 1 ? g_tx_pending - 1 : 0);
+}
+
 /* ---- AFSK to a sound card (tx_out 3) -----------------------------------------
  * The playback device stays open while this output is chosen and plays
  * silence in RX: no click and no opening delay at each TX. PTT: RTS and/or
@@ -4227,6 +4243,9 @@ static void afsk_fill(float *mono, int n, int rate, double amp, UINT done_msg, W
     if (ne) { if (!g_txt_char1) g_txt_char1 = GetTickCount(); g_txt_charN = GetTickCount(); g_txt_chars += (unsigned)ne; }
     /* the echoes before "the tail has gone out": with both in one block
      * the last character came after tx_finish and was never shown */
+    char st[64];
+    const int ns = afsk_started(g_afsk, st, (int)sizeof st);
+    for (int i = 0; i < ns; i++) PostMessageW(g_hwnd, WM_TXUP, 3, (unsigned char)st[i]);
     for (int i = 0; i < ne; i++) PostMessageW(g_hwnd, WM_TXUP, 2, (unsigned char)echo[i]);
     if (!on && !g_tx_done_posted) {
       g_tx_done_posted = 1; g_tci_tx = 0;
@@ -4388,7 +4407,10 @@ static int box_lead_ms(void) {
 static void tx_status(void) {
   wchar_t b[200];
   const wchar_t *st = g_tune ? L"TUNE" : g_txs == TXS_ON ? L"TX" : g_txs == TXS_DRAIN ? L"TX (ending)" : L"RX";
-  if (S.tx_out == 2) {
+  if (fsk_serial()) {
+    if (!g_fsk) swprintf(b, 200, L"%ls · microHAM COM%d: cannot open (in use, or not an FSK port)", st, S.fsk_com);
+    else swprintf(b, 200, L"%ls · microHAM COM%d %.2f Bd, PTT on RTS", st, S.fsk_com, S.baud);
+  } else if (S.tx_out == 2) {
     if (!g_fsk) swprintf(b, 200, L"%ls · EasyFSK COM%d: cannot open", st, S.fsk_com);
     else {
       wchar_t bn[100];
@@ -4491,6 +4513,10 @@ static void backends_reopen(int reconnect) {
   if (fsk_box_used()) g_fsk = fsk_open(S.fsk_com, g_hwnd, WM_FSK);
   if (S.tx_out == 4) g_wk = wk_open(S.fsk_com, g_hwnd, WM_WK);
   fsk_sync_reset();
+  if (fsk_serial()) {
+    g_fsk = fsk_open_serial(S.fsk_com, g_hwnd, WM_FSK);
+    fsk_serial_params(g_fsk, S.baud, S.tx_lead_ms, S.tx_tail_ms, 0);
+  }
   wk_sync_reset();
   if (want_tci && g_tci) tci_set_rx_audio(g_tci, S.rx_in == 1);
   else if (want_tci) {
@@ -4506,8 +4532,7 @@ static void backends_reopen(int reconnect) {
 static void backends_open(void) { backends_reopen(0); }
 
 /* What goes out on the air, in every pane (A, B and C) and to
- * every DXLog window ("TX|"); never to the MMTTY host, which shows its
- * own text. '\r' = a new line. C prints what it heard 1.5–4 s late, so
+ * every DXLog window ("TX|"); the MMTTY host gets it from host_echo(). '\r' = a new line. C prints what it heard 1.5–4 s late, so
  * its copy waits until C has caught up after the TX (tx_c_due), else C's
  * last received words would land in the middle of the TX text. */
 static char  g_txc[2048];
@@ -4561,7 +4586,7 @@ static void fskmon_begin(void) {
   afsk_start(g_mafsk);
   FskCfg c;
   fsk_cfg(g_fsk, &c);
-  const int lead = S.tx_out == 4 ? S.tx_lead_ms : (c.pa_lead > 0 ? c.pa_lead : 0) + (c.ptt_lead > 0 ? c.ptt_lead : 0);
+  const int lead = S.tx_out == 4 || fsk_serial() ? S.tx_lead_ms : (c.pa_lead > 0 ? c.pa_lead : 0) + (c.ptt_lead > 0 ? c.ptt_lead : 0);
   g_mon_hold = (int)(lead * AUDIO_FS / 1000.0);
   g_mon_t0 = GetTickCount();
   g_mon_done = 0;
@@ -4647,7 +4672,7 @@ static void tx_begin(void) {
       KillTimer(g_hwnd, ID_T_BOXEND);
       if (S.afsk_ptt == PTT_EASYFSK) ptt_set(1);   /* '[' again, in case ']' went */
     }
-    if (S.tx_out == 2) { fsk_write(g_fsk, "[", 1); fskmon_begin(); }
+    if (fsk_text()) { fsk_write(g_fsk, "[", 1); fskmon_begin(); }
     if (S.tx_out == 4) { wk_begin(g_wk); fskmon_begin(); }
     tx_status();
     return;
@@ -4657,7 +4682,8 @@ static void tx_begin(void) {
   set_tx(1);
   post_app(TXM_PTTEVENT, 1);
   tx_show('\r');
-  if (S.tx_out == 2) {
+  if (fsk_text()) {
+    if (fsk_serial()) fsk_serial_params(g_fsk, S.baud, S.tx_lead_ms, S.tx_tail_ms, 0);
     fsk_write(g_fsk, "[", 1);
     fskmon_begin();
   } else if (S.tx_out == 4) {
@@ -4681,9 +4707,12 @@ static void tx_begin(void) {
 static void tx_char(int c) {
   if (c >= 'a' && c <= 'z') c -= 32;
   if (!rtx_sendable(c)) return;
-  if (S.tx_out == 2) {
+  /* the rest of a text the host was still sending when it was stopped: not
+   * kept for the start of the next transmission */
+  if (g_txs == TXS_RX && g_abort_t && GetTickCount() - g_abort_t < TX_ABORT_DROP_MS) return;
+  if (fsk_text()) {
     char b = (char)c;
-    if (fsk_write(g_fsk, &b, 1) == 1) { g_tx_pending++; fskmon_char(c); }
+    if (fsk_write(g_fsk, &b, 1) == 1) { g_tx_pending++; fsk_bufcount(); fskmon_char(c); }
   } else if (S.tx_out == 4) {
     if (g_wk) { if (wk_char(g_wk, c)) g_tx_pending++; fskmon_char(c); }
   } else if (afsk_tx()) {
@@ -4698,9 +4727,9 @@ static void tx_char(int c) {
 /* RX once the text is out */
 static void tx_end(void) {
   if (g_txs == TXS_RX) return;
-  if (S.tx_out == 0) { tx_finish(); return; }
+  if (S.tx_out == 0 || (fsk_serial() && !g_fsk)) { tx_finish(); return; }
   g_txs = TXS_DRAIN;
-  if (S.tx_out == 2) { fsk_write(g_fsk, "]", 1); fskmon_end(); }
+  if (fsk_text()) { fsk_write(g_fsk, "]", 1); fskmon_end(); }
   else if (S.tx_out == 4) { if (g_wk) { wk_end(g_wk); fskmon_end(); } else tx_finish(); }
   else {
     EnterCriticalSection(&g_txlock);
@@ -4723,8 +4752,9 @@ static void tx_drained(void) {
 }
 
 static void tx_abort(void) {
+  if (g_txs != TXS_RX) { g_abort_t = GetTickCount(); if (!g_abort_t) g_abort_t = 1; }
   tune_cancel();                      /* Stop, or the logger's abort, ends Tune too */
-  if (S.tx_out == 2 && g_fsk) fsk_write(g_fsk, "\\", 1);
+  if (fsk_text() && g_fsk) fsk_write(g_fsk, "\\", 1);
   if (S.tx_out == 4 && g_wk) wk_abort(g_wk);
   fskmon_stop();
   if (afsk_tx()) {
@@ -4807,8 +4837,14 @@ static void tune_off(void) {          /* ID_T_TUNEOFF */
   tx_status();
 }
 
+/* As MMTTY: the host gets the transmitted text back (TXM_CHAR), each
+ * character as it starts. ini tx_host_echo=0 turns it off. */
+static void host_echo(int c) { if (S.host_echo) post_app(TXM_CHAR, c); }
+
 static void tx_echo(int c) {
   if (g_tx_pending > 0) g_tx_pending--;
+  if (!afsk_tx()) host_echo(c);       /* AFSK: already when it started     */
+  fsk_bufcount();
   if (c == '\r') return;
   tx_show(c == '\n' ? '\r' : c);
 }
@@ -5494,7 +5530,7 @@ static void af_show(void) {
 static void tx_send_text(void) {      /* the Send button */
   wchar_t w[512];
   GetWindowTextW(h_txtext, w, 512);
-  if (S.tx_out == 0) { SetWindowTextW(h_txstat, L"choose TX first: TCI, EasyFSK or sound card"); g_txmsg[0] = 0; return; }
+  if (S.tx_out == 0) { SetWindowTextW(h_txstat, L"choose TX first: TCI, EasyFSK, sound card, WinKeyer or microHAM"); g_txmsg[0] = 0; return; }
   tx_begin();
   tx_char('\r'); tx_char('\n');
   for (wchar_t *p = w; *p; p++) if (*p < 128) tx_char(*p);
@@ -5750,6 +5786,7 @@ static void on_tick(void) {
   if (g_remote && !g_pmap) shm_open();
   if (g_pmap) {
     if (S.tx_out == 1) { EnterCriticalSection(&g_txlock); tx_bufcount(); LeaveCriticalSection(&g_txlock); }
+    else if (fsk_serial()) fsk_bufcount();
     else g_pmap->txBuffCount = g_tx_pending;
   }
   fsk_sync();
@@ -5945,8 +5982,8 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
   }
 #endif
   case WM_FSK:
-    if (w == FSK_EV_ECHO) { if (g_txs != TXS_RX && S.tx_out == 2) tx_echo((int)l); }   /* 3: PTT only, no text */
-    else if (w == FSK_EV_RX) { if (g_txs != TXS_RX) tx_finish(); }
+    if (w == FSK_EV_ECHO) { if (g_txs != TXS_RX && fsk_text()) tx_echo((int)l); }   /* 3: PTT only, no text */
+    else if (w == FSK_EV_RX) { if (g_txs != TXS_RX && !fsk_rx_stale(g_fsk, l)) tx_finish(); }
     else if (w == FSK_EV_LOST) { fsk_close(g_fsk); g_fsk = NULL; tx_finish(); }
     else if (w == FSK_EV_CFG) fsk_sync();
     tx_status();
@@ -6012,6 +6049,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       SetTimer(h, ID_T_TCIEND, ms, NULL);
     }
     else if (w == 2 && g_txs != TXS_RX) tx_echo((int)l);
+    else if (w == 3 && g_txs != TXS_RX) host_echo((int)l);
     return 0;
   case WM_APP + 1:          /* database downloads finished (w = ok, l = failed) */
     scp_reload();

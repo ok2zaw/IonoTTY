@@ -11,6 +11,15 @@
  * prints its whole configuration, which is parsed here (FskCfg).
  * GPL-3.0-or-later.
  */
+/* The same interface also drives the FSK port of the microHAM Router (or a
+ * UART that does 45.45 Bd 5N1.5) with no box, after a patch by SV1DPJ:
+ * fsk_open_serial() runs an emulator of the box protocol above in its own
+ * thread. Baudot (core/tx.c) is written as 5-bit UART characters, about one
+ * character ahead of the air; PTT is RTS of the same port (tick "PTT" next
+ * to the FSK port in the Router). A character is echoed when it goes to the
+ * port, so text dropped by an abort is not echoed. FSK_EV_RX carries the
+ * number of '[' handled so far (see fsk_rx_stale).
+ */
 #ifndef FSK_H
 #define FSK_H
 #include <windows.h>
@@ -33,6 +42,15 @@ typedef struct {
 
 /* Opens COMn (1..255) and starts its reader. NULL if the port can't open. */
 Fsk  *fsk_open(int com, HWND hwnd, UINT msg);
+/* Serial FSK (no box). NULL if the port can't open or refuses 5N1.5. */
+Fsk  *fsk_open_serial(int com, HWND hwnd, UINT msg);
+/* Serial FSK: speed (45.45/50/75/100), mark before the first character and
+ * after the last (ms), PTT line (0 RTS, 1 DTR, 2 both). Taken at the next
+ * '['. No effect on a box. */
+void  fsk_serial_params(Fsk *f, double baud, int lead_ms, int tail_ms, int ptt_line);
+/* An FSK_EV_RX (its lParam) from before the last '[' was written: PTT is on
+ * again or about to be. Always 0 for a box. */
+int   fsk_rx_stale(const Fsk *f, LPARAM l);
 void  fsk_close(Fsk *f);
 int   fsk_write(Fsk *f, const char *s, int n);
 int   fsk_ready(const Fsk *f);        /* "cmd:" seen since the port opened */

@@ -276,7 +276,7 @@ A decoder that is switched off disappears together with its pane.
 | Channel | L+R, Left, Right (SO2R) or Stereo RX (two antennas, see below) |
 | Receive from | Sound card or TCI |
 | Transmit via | Off (receive only), TCI (AFSK), EasyFSK / TinyFSK, or Sound card (AFSK). The **Sound card…** button opens the AFSK settings (section 6.7) |
-| Box port (FSK) | COM port of the EasyFSK box or the WinKeyer |
+| Box port (FSK) | COM port of the EasyFSK box or the WinKeyer, or the FSK port of the microHAM Router |
 | TCI server | address and port, default `localhost:40001` |
 | TCI log >> | opens the diagnostic log (TCI, DXLog UDP, decoder C warnings), with Reconnect, Copy and Clear buttons |
 | PTT lead / tail ms | AFSK (TCI and sound card): silence with PTT on before the first tone and after the last. The radio switches and settles without RF; no carrier before or after the text (default 150 / 50 ms, 30 ms at least) |
@@ -542,6 +542,25 @@ wiring and pins.
 4. The WinKeyer adds FIGS / LTRS itself and sends a new line as CR CR LF
    LTRS. Stop / Esc from the logger empties its buffer and ends the
    transmission at once.
+
+### 6.9 FSK transmit through microHAM
+microHAM interfaces (microKEYER, MK2R and others with an FSK channel) key FSK
+through a virtual port made by the microHAM Router.
+1. In the Router create a virtual port, assign it to the **FSK** channel and
+   tick **PTT** beside it (PTT goes over the RTS line). Leave “Strict bps”
+   off.
+2. Settings → Transmit via: **microHAM (FSK)**, Box port (FSK): that port.
+   The logger must not have it open.
+3. PTT lead / tail come from Settings. The speed follows the RTTY speed,
+   always 5 bits and 1.5 stop bits.
+4. If the radio keys mark and space the wrong way round, change the polarity
+   in the Router or in the radio. **Rev** in IonoTTY has no effect on FSK
+   through microHAM.
+5. Stop / Esc from the logger ends the transmission at once.
+
+This option is meant for microHAM. Ordinary USB–COM adapters often cannot do
+45 Bd with 5 bits; “cannot open” under the TX text means that the port is in
+use or refused these settings.
 
 ## 7. Troubleshooting
 

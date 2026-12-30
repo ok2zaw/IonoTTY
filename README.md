@@ -299,6 +299,16 @@ in `txBuffCount` in shared memory. Decoding pauses while transmitting.
   (the same `tx_lead_ms`, `tx_tail_ms` as Settings). Wiring: the
   [K1EL WKUSB manual](https://k1elsystems.com/files/WKUSB_Manual_v1.3.pdf). Test: `tools/wk_emu.py com5 log.txt` (a WinKeyer
   on a pty for Wine), `IONOTTY_SHOW_WK=1` opens the window.
+- **microHAM** (Settings → Transmit via → microHAM (FSK), the Router's FSK
+  port in Box port (FSK); after a patch by Vasilis SV1DPJ): the port is
+  opened at 45 (= 45.45) / 50 / 75 / 100 Bd, 5 data bits, 1.5 stop bits, and
+  gets Baudot codes about one character ahead of the air; PTT is RTS of the
+  same port, with PTT lead / tail (`tx_lead_ms`, `tx_tail_ms`). Polarity is
+  set in the Router. Abort purges the port and drops RTS.
+- While transmitting, the host gets the text back as `TXM_CHAR`, as from
+  MMTTY: with TCI, the sound card and microHAM as each character starts,
+  with EasyFSK and WinKeyer when the box echoes it. ini `tx_host_echo=0`
+  turns it off.
 - **TCI** (ExpertSDR2/3 and others): one network connection. Receive:
   IonoTTY requests 12 kS/s audio (`AUDIO_START:0`) and decodes it instead
   of the sound card. Transmit: `TRX:0,true,tci;`, then every `TxChrono`
@@ -481,6 +491,11 @@ shipped with the EXE).
 
 ## Changelog
 
+- **Next:** FSK transmit through the microHAM Router's FSK port (Settings →
+  Transmit via → microHAM (FSK), guide chapter 6.9), after a patch by
+  Vasilis SV1DPJ. The transmitted text goes back to the logger as
+  `TXM_CHAR`, as from MMTTY. Fixed: characters the logger still sent after
+  Stop went out at the start of the next transmission.
 - **1.2.3:** Mark preset 915 Hz (Elecraft K3) in Settings (Windows and
   macOS). The WinKeyer… window has the PTT lead / tail fields too (the same
   values as Settings, sent to the keyer) and explains USOS (sending) against

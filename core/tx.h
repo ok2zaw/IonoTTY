@@ -71,6 +71,9 @@ int   afsk_render(Afsk *a, RttyTx *t, int end, float *out, int n,
 /* Stop at once (abort): a 5 ms fade, then silence (no quiet tail). */
 void  afsk_abort(Afsk *a);
 int   afsk_active(const Afsk *a);
+/* The text characters whose start bit has gone out since the last call (at
+ * most cap; at most 64 are kept). Returns how many. */
+int   afsk_started(Afsk *a, char *out, int cap);
 
 #ifdef __cplusplus
 }

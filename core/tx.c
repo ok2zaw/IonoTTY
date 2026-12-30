@@ -109,6 +109,8 @@ struct Afsk {
   double kf;
   double env, kenv;   /* envelope 0..1, its ramp per sample               */
   int    aborted;     /* no quiet tail after an abort                     */
+  char   st[64];      /* characters started, for afsk_started()           */
+  int    nst;
 };
 
 Afsk *afsk_new(const AfskParams *p) {
@@ -127,6 +129,7 @@ Afsk *afsk_new(const AfskParams *p) {
 void afsk_free(Afsk *a) { free(a); }
 
 void afsk_start(Afsk *a) {
+  a->nst = 0;
   a->state = a->p.quiet_lead_s > 0 ? A_QLEAD : A_LEAD;
   a->aborted = 0;
   a->phase = 0;
@@ -149,6 +152,13 @@ static int char_level(const Afsk *a, double t) {
   return 1;                                     /* stop                     */
 }
 
+int afsk_started(Afsk *a, char *out, int cap) {
+  const int n = a->nst < cap ? a->nst : cap;
+  for (int i = 0; i < n; i++) out[i] = a->st[i];
+  for (int i = n; i < a->nst; i++) a->st[i - n] = a->st[i];
+  a->nst -= n;
+  return n;
+}
 int afsk_render(Afsk *a, RttyTx *t, int end, float *out, int n,
                 char *echo, int *necho, int echocap) {
   for (int i = 0; i < n; i++) {
@@ -168,6 +178,7 @@ int afsk_render(Afsk *a, RttyTx *t, int end, float *out, int n,
     case A_LEAD:
       if (a->t >= a->p.lead_s * a->p.rate) {
         a->code = rtx_next_code(t, end, &a->ascii);
+        if (a->code >= 0 && a->ascii && a->nst < (int)sizeof a->st) a->st[a->nst++] = (char)a->ascii;
         if (a->code < 0) { a->state = A_TAIL; a->t = 0; break; }
         a->state = A_CHAR;
         a->t = 0;
@@ -179,6 +190,7 @@ int afsk_render(Afsk *a, RttyTx *t, int end, float *out, int n,
         if (a->ascii && echo && *necho < echocap) echo[(*necho)++] = (char)a->ascii;
         a->t -= (6.0 + a->p.stop_bits) * a->bit;
         a->code = rtx_next_code(t, end, &a->ascii);
+        if (a->code >= 0 && a->ascii && a->nst < (int)sizeof a->st) a->st[a->nst++] = (char)a->ascii;
         if (a->code < 0) { a->state = A_TAIL; a->t = 0; break; }
       }
       mark = char_level(a, a->t);

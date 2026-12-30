@@ -262,7 +262,7 @@ Vypnutý dekodér zmizí i se svým oknem.
 | Channel | L+R, Left, Right (SO2R), nebo Stereo RX (dvě antény, viz níže) |
 | Receive from | Sound card, nebo TCI |
 | Transmit via | Off (jen příjem), TCI (AFSK), EasyFSK / TinyFSK, nebo Sound card (AFSK). Tlačítko **Sound card…** otevře nastavení AFSK (kapitola 6.7) |
-| Box port (FSK) | COM port krabičky EasyFSK nebo WinKeyeru |
+| Box port (FSK) | COM port krabičky EasyFSK, WinKeyeru nebo FSK port z microHAM Routeru |
 | TCI server | adresa a port, výchozí `localhost:40001` |
 | TCI log >> | rozbalí diagnostický log (TCI, DXLog UDP, varování dekodéru C), s tlačítky Reconnect, Copy a Clear |
 | PTT lead / tail ms | AFSK (TCI i zvuková karta): ticho s PTT před prvním tónem a po posledním. Rádio se přepne a ustálí bez RF, nosná nikdy nejde před ani po textu (výchozí 150 / 50 ms, nejméně 30 ms) |
@@ -513,6 +513,23 @@ WinKeyer od K1EL s firmwarem **3.1 nebo novějším** umí klíčovat RTTY FSK
    s UOS přečtou „599 001“ jako „599 PPQ“.
 4. FIGS / LTRS přidává WinKeyer sám; konec řádku pošle jako CR CR LF LTRS.
    Stop / Esc z loggeru vyprázdní buffer WinKeyeru a vysílání hned ukončí.
+
+### 6.9 Vysílání FSK přes microHAM
+Rozhraní microHAM (microKEYER, MK2R a další s kanálem FSK) klíčují FSK přes
+virtuální port, který vytvoří microHAM Router.
+1. V Routeru vytvořte virtuální port, přiřaďte ho kanálu **FSK** a zaškrtněte
+   vedle něj **PTT** (PTT jde po lince RTS). „Strict bps“ nechte vypnuté.
+2. Settings → Transmit via: **microHAM (FSK)**, Box port (FSK): tento port.
+   Logger ho nesmí mít otevřený.
+3. PTT lead / tail se berou ze Settings. Rychlost je podle RTTY rychlosti,
+   vždy 5 bitů a 1,5 stop bitu.
+4. Když rádio klíčuje mark a space obráceně, otočte polaritu v Routeru nebo
+   v rádiu. **Rev** v IonoTTY na FSK z microHAM vliv nemá.
+5. Stop / Esc z loggeru ukončí vysílání hned.
+
+Volba je určená pro microHAM. Obyčejné převodníky USB–COM často neumí
+45 Bd s 5 bity; stav „cannot open“ pod textem TX znamená, že port je
+obsazený nebo takové nastavení odmítl.
 
 ## 7. Řešení problémů
 

@@ -293,7 +293,7 @@ Ein ausgeschalteter Decoder verschwindet mitsamt seinem Fenster.
 | Channel | L+R, Left, Right (SO2R) oder Stereo RX (zwei Antennen, siehe unten) |
 | Receive from | Sound card oder TCI |
 | Transmit via | Off (nur Empfang), TCI (AFSK), EasyFSK / TinyFSK oder Sound card (AFSK). Die Taste **Sound card…** öffnet die AFSK-Einstellungen (Abschnitt 6.7) |
-| Box port (FSK) | COM-Port der EasyFSK-Box oder des WinKeyers |
+| Box port (FSK) | COM-Port der EasyFSK-Box oder des WinKeyers, oder der FSK-Port des microHAM Routers |
 | TCI server | Adresse und Port, Standard `localhost:40001` |
 | TCI log >> | öffnet das Diagnose-Log (TCI, DXLog UDP, Warnungen von Decoder C) mit den Tasten Reconnect, Copy und Clear |
 | PTT lead / tail ms | AFSK (TCI und Soundkarte): Stille mit PTT vor dem ersten und nach dem letzten Ton. Das Funkgerät schaltet um und beruhigt sich ohne HF; kein Träger vor oder nach dem Text (Standard 150 / 50 ms, mindestens 30 ms) |
@@ -572,6 +572,25 @@ hat Masse, **FSK** und **PTT**; Verdrahtung und Pins zeigt das
 4. FIGS / LTRS fügt der WinKeyer selbst ein, ein Zeilenende sendet er als
    CR CR LF LTRS. Stop / Esc vom Logger leert seinen Puffer und beendet das
    Senden sofort.
+
+### 6.9 FSK-Senden über microHAM
+microHAM-Interfaces (microKEYER, MK2R und andere mit FSK-Kanal) tasten FSK
+über einen virtuellen Port, den der microHAM Router anlegt.
+1. Im Router einen virtuellen Port anlegen, dem Kanal **FSK** zuweisen und
+   daneben **PTT** ankreuzen (PTT läuft über die RTS-Leitung). „Strict bps“
+   ausgeschaltet lassen.
+2. Settings → Transmit via: **microHAM (FSK)**, Box port (FSK): dieser Port.
+   Der Logger darf ihn nicht geöffnet haben.
+3. PTT lead / tail kommen aus Settings. Die Geschwindigkeit folgt der
+   RTTY-Geschwindigkeit, immer 5 Bit und 1,5 Stoppbits.
+4. Tastet das Funkgerät Mark und Space vertauscht, die Polarität im Router
+   oder im Funkgerät umkehren. **Rev** in IonoTTY wirkt nicht auf FSK über
+   microHAM.
+5. Stop / Esc vom Logger beendet das Senden sofort.
+
+Die Option ist für microHAM gedacht. Gewöhnliche USB-COM-Adapter können oft
+keine 45 Bd mit 5 Bit; „cannot open“ unter dem TX-Text bedeutet, dass der
+Port belegt ist oder diese Einstellung ablehnt.
 
 ## 7. Fehlersuche
 
