@@ -73,7 +73,7 @@ void  afsk_start(Afsk *a);
  * tail (and the quiet tail) has gone out (the rest of out is silence). */
 int   afsk_render(Afsk *a, RttyTx *t, int end, float *out, int n,
                   char *echo, int *necho, int echocap);
-/* Stop at once (abort): a 5 ms fade, then silence (no quiet tail). */
+/* Stop at once (abort): a 5 ms fade, then the quiet tail. */
 void  afsk_abort(Afsk *a);
 int   afsk_active(const Afsk *a);
 /* The characters of t due for the echo (rtx_report) since the last call (at

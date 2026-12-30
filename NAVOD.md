@@ -42,7 +42,7 @@ Další jazyky: [English](GUIDE.md) · [Deutsch](ANLEITUNG.md)
   volba **Using VAC** pro virtuální kabel do SDR (kapitola 6.7).
 - **Náběh a doběh vysílání jako ticho s PTT** (TCI i zvukovka): žádná
   nosná před textem a po něm, nejméně 30 ms. Stop / Esc utne tóny hned,
-  PTT pustí až po dohrání bufferu; přes TCI se TRX vypne až po dohrání
+  PTT pustí až po PTT tail a dohrání bufferu; přes TCI se TRX vypne až po dohrání
   bufferu SDR, takže se zbytek textu nepřenese do dalšího vysílání.
 - **Vlastní signál ve spektru a vodopádu** při vysílání (View → Show the
   TX signal in spectrum and waterfall, výchozí zapnuto): TCI, zvukovka
@@ -483,8 +483,8 @@ a vysílání přes TCI.
 6. Ticho s PTT před tóny a po nich nastavíte v Settings (PTT lead / tail ms).
    Tón začne hned zarážkou (1,5 bitu mark) a skončí posledním stop bitem.
 7. PTT se pustí až po dohrání zvuku z bufferu (obvykle 50–100 ms), takže se
-   poslední znak neusekne. Stop nebo Esc z loggeru utne tóny hned a PTT
-   pustí po dohrání bufferu.
+   poslední znak neusekne. Stop nebo Esc z loggeru utne tóny hned, PTT
+   ale ještě drží po dobu PTT tail a do dohrání bufferu.
 8. **Using VAC (PTT +300 ms)**: zaškrtněte, když jde zvuk přes virtuální
    kabel (VAC) do SDR. SDR čte kabel jen během TX, takže by v něm po
    puštění PTT zůstal konec textu a vyšel by na začátku dalšího vysílání.

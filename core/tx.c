@@ -116,7 +116,7 @@ struct Afsk {
   double f1, f2;      /* frequency smoothing (two one-pole stages)        */
   double kf;
   double env, kenv;   /* envelope 0..1, its ramp per sample               */
-  int    aborted;     /* no quiet tail after an abort                     */
+  int    aborted;     /* only the fade and the quiet tail are left        */
   char   st[64];      /* for afsk_reported()                              */
   int    nst;
 };
@@ -148,7 +148,8 @@ void afsk_start(Afsk *a) {
 void afsk_abort(Afsk *a) {
   if (a->state == A_IDLE) return;
   a->aborted = 1;
-  a->state = a->state == A_QLEAD || a->state == A_QTAIL ? A_IDLE : A_FADE;
+  if (a->state == A_QLEAD) a->state = A_IDLE;     /* no tone yet: no tail     */
+  else if (a->state != A_QTAIL) a->state = A_FADE;
 }
 int  afsk_active(const Afsk *a) { return a->state != A_IDLE; }
 
@@ -228,7 +229,7 @@ int afsk_render(Afsk *a, RttyTx *t, int end, float *out, int n,
       a->env -= a->kenv;
       if (a->env <= 0) {
         a->env = 0;
-        a->state = !a->aborted && a->p.quiet_tail_s > 0 ? A_QTAIL : A_IDLE;
+        a->state = a->p.quiet_tail_s > 0 ? A_QTAIL : A_IDLE;
         a->t = 0;
       }
     } else if (a->env < 1.0) {
