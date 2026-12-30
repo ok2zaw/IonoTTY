@@ -127,6 +127,8 @@ V okně GRITTY jsou **nejisté znaky** (GRITTY je označuje jako weak) zobrazen�
 |---|---|
 | Background color… | Barva pozadí okna. |
 | Text color… | Barva dekódovaného textu. |
+| My TX text color… | Jen okna IonoTTY: barva textu, který sám vysíláš. |
+| My TX text color – automatic | Jen okna IonoTTY: zpět na výchozí barvu (oranžová na tmavém pozadí, hnědá na světlém). |
 | Font and size… | Písmo a velikost (nejlépe neproporcionální, např. Consolas). |
 | Larger font / Smaller font | Zvětší nebo zmenší písmo o krok. Totéž dělá **Ctrl + kolečko myši**. |
 | Highlight callsigns | Zapne nebo vypne barevné pozadí značek. |
@@ -147,6 +149,7 @@ port=52060
 wipekey=%w
 backcolor=#000000
 forecolor=#90EE90
+txcolor=
 fontname=Consolas
 fontsize=10
 highlight=1
@@ -163,6 +166,7 @@ scpfile=
 | `host` | Jen GRITTY: adresa PC, na kterém GRITTY běží (127.0.0.1). |
 | `wipekey` | Klávesa pro vymazání vstupního řádku v syntaxi SendKeys (`%w` = Alt+W). |
 | `backcolor`, `forecolor` | Barva pozadí a textu okna. |
+| `txcolor` | Jen IonoTTY: barva textu, který sám vysíláš (prázdné = automaticky). |
 | `fontname`, `fontsize` | Písmo a velikost. |
 | `highlight`, `usescp` | Zvýraznění značek a kontrola MASTER.SCP (1 = zapnuto, 0 = vypnuto). |
 | `callback`, `dupeback`, `unknownback` | Pozadí nových značek / značek v logu / značek mimo SCP. |

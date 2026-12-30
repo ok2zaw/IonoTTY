@@ -339,6 +339,15 @@ anglicky):</p>
 <td>Barva dekódovaného textu.</td>
 </tr>
 <tr class="odd">
+<td>My TX text color…</td>
+<td>Jen okna IonoTTY: barva textu, který sám vysíláš.</td>
+</tr>
+<tr class="even">
+<td>My TX text color – automatic</td>
+<td>Jen okna IonoTTY: zpět na výchozí barvu (oranžová na tmavém pozadí,
+hnědá na světlém).</td>
+</tr>
+<tr class="odd">
 <td>Font and size…</td>
 <td>Písmo a velikost (nejlépe neproporcionální, např. Consolas).</td>
 </tr>
@@ -398,14 +407,15 @@ class="sourceCode ini"><code class="sourceCode ini"><span id="cb1-1"><a href="#c
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="dt">wipekey</span><span class="ot">=</span><span class="st">%w</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="dt">backcolor</span><span class="ot">=</span><span class="st">#000000</span></span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="dt">forecolor</span><span class="ot">=</span><span class="st">#90EE90</span></span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="dt">fontname</span><span class="ot">=</span><span class="st">Consolas</span></span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="dt">fontsize</span><span class="ot">=</span><span class="dv">10</span></span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="dt">highlight</span><span class="ot">=</span><span class="dv">1</span></span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="dt">usescp</span><span class="ot">=</span><span class="dv">1</span></span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="dt">callback</span><span class="ot">=</span><span class="st">#00468C</span></span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="dt">dupeback</span><span class="ot">=</span><span class="st">#6E6E6E</span></span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="dt">unknownback</span><span class="ot">=</span><span class="st">#965000</span></span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="dt">scpfile</span><span class="ot">=</span></span></code></pre></div>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="dt">txcolor</span><span class="ot">=</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="dt">fontname</span><span class="ot">=</span><span class="st">Consolas</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="dt">fontsize</span><span class="ot">=</span><span class="dv">10</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="dt">highlight</span><span class="ot">=</span><span class="dv">1</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="dt">usescp</span><span class="ot">=</span><span class="dv">1</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="dt">callback</span><span class="ot">=</span><span class="st">#00468C</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="dt">dupeback</span><span class="ot">=</span><span class="st">#6E6E6E</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="dt">unknownback</span><span class="ot">=</span><span class="st">#965000</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="dt">scpfile</span><span class="ot">=</span></span></code></pre></div>
 <table>
 <thead>
 <tr class="header">
@@ -432,28 +442,33 @@ class="sourceCode ini"><code class="sourceCode ini"><span id="cb1-1"><a href="#c
 <td>Barva pozadí a textu okna.</td>
 </tr>
 <tr class="odd">
+<td><code>txcolor</code></td>
+<td>Jen IonoTTY: barva textu, který sám vysíláš (prázdné =
+automaticky).</td>
+</tr>
+<tr class="even">
 <td><code>fontname</code>, <code>fontsize</code></td>
 <td>Písmo a velikost.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>highlight</code>, <code>usescp</code></td>
 <td>Zvýraznění značek a kontrola MASTER.SCP (1 = zapnuto, 0 =
 vypnuto).</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>callback</code>, <code>dupeback</code>,
 <code>unknownback</code></td>
 <td>Pozadí nových značek / značek v logu / značek mimo SCP.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>scpfile</code></td>
 <td>Cesta k MASTER.SCP (prázdné = hledat automaticky).</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>weakcolor</code></td>
 <td>Jen GRITTY: barva písma nejistých znaků.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>rawlog</code></td>
 <td>Jen GRITTY: 1 = zapisovat surová data z GRITTY do
 <code>ExtDecoder_gritty_raw.log</code>.</td>

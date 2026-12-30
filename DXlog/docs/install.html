@@ -344,6 +344,15 @@ this example the colors were changed in the menu.</em></p>
 <td>Color of the decoded text.</td>
 </tr>
 <tr class="odd">
+<td>My TX text color…</td>
+<td>IonoTTY windows only: color of the text you transmit.</td>
+</tr>
+<tr class="even">
+<td>My TX text color – automatic</td>
+<td>IonoTTY windows only: back to the default (orange on a dark
+background, brown on a light one).</td>
+</tr>
+<tr class="odd">
 <td>Font and size…</td>
 <td>Font face and size (a monospaced font such as Consolas works
 best).</td>
@@ -404,14 +413,15 @@ class="sourceCode ini"><code class="sourceCode ini"><span id="cb1-1"><a href="#c
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="dt">wipekey</span><span class="ot">=</span><span class="st">%w</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="dt">backcolor</span><span class="ot">=</span><span class="st">#000000</span></span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="dt">forecolor</span><span class="ot">=</span><span class="st">#90EE90</span></span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="dt">fontname</span><span class="ot">=</span><span class="st">Consolas</span></span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="dt">fontsize</span><span class="ot">=</span><span class="dv">10</span></span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="dt">highlight</span><span class="ot">=</span><span class="dv">1</span></span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="dt">usescp</span><span class="ot">=</span><span class="dv">1</span></span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="dt">callback</span><span class="ot">=</span><span class="st">#00468C</span></span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="dt">dupeback</span><span class="ot">=</span><span class="st">#6E6E6E</span></span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="dt">unknownback</span><span class="ot">=</span><span class="st">#965000</span></span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="dt">scpfile</span><span class="ot">=</span></span></code></pre></div>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="dt">txcolor</span><span class="ot">=</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="dt">fontname</span><span class="ot">=</span><span class="st">Consolas</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="dt">fontsize</span><span class="ot">=</span><span class="dv">10</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="dt">highlight</span><span class="ot">=</span><span class="dv">1</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="dt">usescp</span><span class="ot">=</span><span class="dv">1</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="dt">callback</span><span class="ot">=</span><span class="st">#00468C</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="dt">dupeback</span><span class="ot">=</span><span class="st">#6E6E6E</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="dt">unknownback</span><span class="ot">=</span><span class="st">#965000</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="dt">scpfile</span><span class="ot">=</span></span></code></pre></div>
 <table>
 <thead>
 <tr class="header">
@@ -438,27 +448,32 @@ class="sourceCode ini"><code class="sourceCode ini"><span id="cb1-1"><a href="#c
 <td>Window background and text color.</td>
 </tr>
 <tr class="odd">
+<td><code>txcolor</code></td>
+<td>IonoTTY only: color of the text you transmit (empty =
+automatic).</td>
+</tr>
+<tr class="even">
 <td><code>fontname</code>, <code>fontsize</code></td>
 <td>Font face and size.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>highlight</code>, <code>usescp</code></td>
 <td>Callsign highlighting and MASTER.SCP check (1 = on, 0 = off).</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>callback</code>, <code>dupeback</code>,
 <code>unknownback</code></td>
 <td>Background of new / already logged / not-in-SCP callsigns.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>scpfile</code></td>
 <td>Path to MASTER.SCP (empty = search automatically).</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>weakcolor</code></td>
 <td>GRITTY only: text color of uncertain characters.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>rawlog</code></td>
 <td>GRITTY only: 1 = write raw GRITTY data to
 <code>ExtDecoder_gritty_raw.log</code>.</td>

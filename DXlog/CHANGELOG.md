@@ -1,5 +1,10 @@
 # Changelog: DXLog decoder windows
 
+## 1.6.0 (not released yet)
+
+- New menu items **My TX text color…** and **My TX text color – automatic**: choose the color of the text you transmit yourself (ini `txcolor=#RRGGBB`, empty = automatic: orange on a dark background, brown on a light one, as before). Text already in the window is recolored at once.
+- IonoTTY windows only (main window, UDP A, UDP B), each has its own setting.
+
 ## 1.5.3 (2026-12-19)
 
 - Fix: clicking a callsign could still keep the previous callsign in the DXLog Call field, now after the new one (`OK2XYZDL1ABC`). When DXLog misses Alt+W, the window now selects the whole Call field directly (no Shift+End keystroke, which DXLog sometimes missed too), so the new callsign replaces the old one. A number click fills the current field the same way.
