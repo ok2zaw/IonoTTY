@@ -4922,7 +4922,8 @@ static void tx_abort(void) {
     if (g_afsk) afsk_abort(g_afsk);
     LeaveCriticalSection(&g_txlock);
   }
-  /* AFSK: the tones fade out at once, but PTT stays until what the output
+  /* AFSK: the tones fade out at once, but PTT stays for the PTT tail (the
+   * sequencer's time between signal and PTT), and until what the output
    * (WM_TXDRAIN, then ID_T_DRAIN) or the SDR (WM_TXUP 1, then ID_T_TCIEND)
    * holds has played out. Dropped earlier, the rest of the text waited in a
    * virtual cable, the driver or the SDR and went out at the start of the
@@ -4940,7 +4941,7 @@ static void tx_abort(void) {
     host_rx();
     if (S.tx_out == 1) {
       /* while rendering: only in case no chrono comes any more */
-      SetTimer(g_hwnd, ID_T_TCIEND, rendering ? 1500 : tci_drain_ms(), NULL);
+      SetTimer(g_hwnd, ID_T_TCIEND, rendering ? 1500 + (UINT)(S.tx_tail_ms > 0 ? S.tx_tail_ms : 0) : tci_drain_ms(), NULL);
       tci_log("AFSK: abort, TRX off po dohrani");
     } else {
       if (!rendering) SetTimer(g_hwnd, ID_T_DRAIN, (UINT)out_drain_ms(), NULL);

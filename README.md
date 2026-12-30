@@ -500,7 +500,8 @@ shipped with the EXE).
   Stop went out at the start of the next transmission.
   After Stop on TCI, TRX stays on until the SDR has played out what it holds
   (about 0.5 s): its rest went out in the PTT lead of the next transmission.
-  The same with the sound card and the EasyFSK box as PTT.
+  The same with the sound card and the EasyFSK box as PTT. The PTT tail runs
+  after Stop / Esc too: it was left out, too short for a sequencer.
   The logger gets its end of TX at once, and a text sent meanwhile follows.
   A macro sent during the PTT tail of the one before goes out too, PTT stays
   on (TCI, sound card): it was lost, and the logger waited for its echo.

@@ -123,6 +123,27 @@ int main(void) {
     printf("%-6s abort fades out in 10 ms\n", ok ? "PASS" : "FAIL");
     afsk_free(a); rtx_free(t);
   }
+  /* abort: the quiet tail still runs, silent and in full */
+  {
+    AfskParams ap = { 12000, 2125, 2295, 45.45, 1.5, 0.033, 0, 0.5, 0, 0.5 };
+    Afsk *a = afsk_new(&ap);
+    RttyTx *t = rtx_new(TX_USOS_MMTTY);
+    float x[120];
+    int n = 0, loud = 0;
+    rtx_put(t, 'X');
+    afsk_start(a);
+    for (int i = 0; i < 10; i++) afsk_render(a, t, 0, x, 120, NULL, NULL, 0);
+    rtx_clear(t);
+    afsk_abort(a);
+    while (n < 200 && afsk_render(a, t, 1, x, 120, NULL, NULL, 0)) {
+      for (int i = 0; i < 120; i++) if (n > 0 && x[i] != 0) loud = 1;
+      n++;
+    }
+    const int ok = n >= 50 && n <= 51 && !loud;
+    if (!ok) fails++;
+    printf("%-6s abort keeps the quiet tail (%d ms)\n", ok ? "PASS" : "FAIL", n * 10);
+    afsk_free(a); rtx_free(t);
+  }
   /* a new text while the quiet tail runs goes out, wherever it comes */
   {
     int ok = 1;

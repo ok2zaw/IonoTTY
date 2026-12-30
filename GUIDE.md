@@ -44,7 +44,7 @@ Other languages: [Čeština](NAVOD.md) · [Deutsch](ANLEITUNG.md)
   and **Using VAC** for a virtual cable into an SDR (chapter 6.7).
 - **TX lead and tail as silence with PTT on** (TCI and sound card): no
   carrier before or after the text, 30 ms at least. Stop / Esc cuts the
-  tones at once and drops PTT once the buffer has played out; over TCI the
+  tones at once and drops PTT after the tail, once the buffer is out; over TCI the
   TRX goes off only after the SDR's buffer has played out, so no rest of
   the text leaks into the next transmission.
 - **Your own signal on the spectrum and waterfall** while transmitting
@@ -509,8 +509,8 @@ receive from the sound card and transmit over TCI.
    the last stop bit.
 7. PTT drops only once the buffered audio has played out (usually
    50–100 ms), so the last character is not cut. Stop, or Esc in the
-   logger, cuts the tones at once and drops PTT once the buffers have
-   played out.
+   logger, cuts the tones at once; PTT stays on for the PTT tail and until
+   the buffers have played out.
 8. **Using VAC (PTT +300 ms)**: tick it when the audio goes through a
    virtual cable (VAC) into an SDR. The SDR reads the cable only in TX, so
    the end of the text would stay in it after PTT drops and go out at the

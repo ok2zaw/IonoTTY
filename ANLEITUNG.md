@@ -49,7 +49,7 @@ Andere Sprachen: [Čeština](NAVOD.md) · [English](GUIDE.md)
   (Kapitel 6.7).
 - **Vor- und Nachlauf als Stille mit PTT** (TCI und Soundkarte): kein
   Träger vor oder nach dem Text, mindestens 30 ms. Stop / Esc schneidet die
-  Töne sofort ab, PTT fällt erst nach dem Ausspielen des Puffers; über TCI
+  Töne sofort ab, PTT fällt erst nach Nachlauf und Ausspielen des Puffers; über TCI
   geht TRX erst aus, wenn der Puffer des SDR ausgespielt ist, damit kein
   Textrest in die nächste Sendung rutscht.
 - **Das eigene Signal in Spektrum und Wasserfall** beim Senden (View →
@@ -538,8 +538,8 @@ von der Soundkarte und Senden über TCI.
    letzten Stoppbit.
 7. PTT fällt erst, wenn der gepufferte Ton ausgespielt ist (meist
    50–100 ms), das letzte Zeichen wird nicht abgeschnitten. Stop oder Esc
-   im Logger bricht die Töne sofort ab, PTT fällt nach dem Ausspielen der
-   Puffer.
+   im Logger bricht die Töne sofort ab, PTT bleibt noch für den Nachlauf und bis
+   zum Ausspielen der Puffer.
 8. **Using VAC (PTT +300 ms)**: ankreuzen, wenn der Ton über ein virtuelles
    Kabel (VAC) zum SDR geht. Das SDR liest das Kabel nur beim Senden, das
    Textende bliebe nach dem Abfallen von PTT darin und käme zu Beginn der
