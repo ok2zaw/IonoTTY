@@ -4154,6 +4154,8 @@ static int    g_txs;                /* main thread                         */
 static int    g_tx_pending;         /* chars handed over, not yet keyed    */
 #define TX_ABORT_DROP_MS 250
 static int    g_aborting;           /* AFSK stopped, PTT until the tones held downstream are out */
+static int    g_trx_off_wait;       /* TCI: our TRX off not confirmed by the SDR yet */
+static DWORD  g_trx_off_t;
 static DWORD  g_abort_t;            /* the last abort, or character dropped after it; 0 none */
 static char   g_boxq[4096];         /* EasyFSK: characters not echoed yet  */
 static int    g_boxn;
@@ -4226,7 +4228,7 @@ static void late_tx(LateQ *q, Dxl *d, int c) {
 static void logger_char(int c) {
   /* C prints 1-4 s late: not into the middle of the text we transmit, which
    * the host gets back too (host_echo); it follows after the TX */
-  if (g_txs != TXS_RX && S.host_echo) {
+  if (g_txs != TXS_RX && !g_aborting && S.host_echo) {
     if (g_heldn < (int)sizeof g_held) g_held[g_heldn++] = (char)c;
   } else post_app(TXM_CHAR, c);
   late_rx(&g_late_dxl, g_dxl, c);
@@ -4718,6 +4720,25 @@ static void fskmon_tick(void) {
   }
 }
 
+/* The host is back in RX: the event, then the RX text held for it. After an
+ * abort at once, not when PTT has dropped: a logger may start its next text
+ * meanwhile, and one that takes us for still in TX sends no new RXM_PTT. */
+static void host_rx(void) {
+  post_app(TXM_PTTEVENT, 0);
+  if (g_heldn) {
+    post_app(TXM_CHAR, '\r'); post_app(TXM_CHAR, '\n');
+    for (int i = 0; i < g_heldn; i++) post_app(TXM_CHAR, (unsigned char)g_held[i]);
+    g_heldn = 0;
+  }
+}
+
+/* TRX off. The SDR confirms it, maybe only after the next TX has begun:
+ * that answer must not end the new one (WM_TCI). */
+static void tci_trx_off(void) {
+  if (tci_up(g_tci)) { g_trx_off_wait = 1; g_trx_off_t = GetTickCount(); }
+  tci_cmd(g_tci, "TRX:0,false;");
+}
+
 static void tx_finish(void) {
   fskmon_stop();
   EnterCriticalSection(&g_txlock);
@@ -4729,17 +4750,13 @@ static void tx_finish(void) {
   KillTimer(g_hwnd, ID_T_TCIEND);
   if (S.tx_out == 3 && g_ptt_on && !g_tune) ptt_set(0);
   const int was = g_txs != TXS_RX;
+  const int told = g_aborting;        /* the host knows since the abort */
   g_txs = TXS_RX;
   g_aborting = 0;
   g_tx_pending = 0;
   if (!g_tune) set_tx(0);
   if (was) {
-    post_app(TXM_PTTEVENT, 0);
-    if (g_heldn) {
-      post_app(TXM_CHAR, '\r'); post_app(TXM_CHAR, '\n');
-      for (int i = 0; i < g_heldn; i++) post_app(TXM_CHAR, (unsigned char)g_held[i]);
-      g_heldn = 0;
-    }
+    if (!told) host_rx();
     tx_show('\r');
     for (int k = 0; k < NPANE; k++) rx_flush(k);
   }
@@ -4781,9 +4798,15 @@ static void tx_begin(void) {
     /* the tail may be out already (the SDR or the sound card playing out
      * what it holds, or the box ending): start again, PTT stays */
     const int restart = afsk_tx() && (!g_tci_tx || g_aborting);
-    if (g_aborting) { g_aborting = 0; g_abort_t = 0; g_tx_pending = 0; }
+    const int again = g_aborting;
+    if (again) { g_aborting = 0; g_abort_t = 0; g_tx_pending = 0; }
     if (restart) afsk_begin_locked(0);
     LeaveCriticalSection(&g_txlock);
+    if (again) {                      /* for the host and the panes a new TX */
+      post_app(TXM_PTTEVENT, 1);
+      tx_c_begin();
+      tx_show('\r');
+    }
     if (restart) {
       KillTimer(g_hwnd, ID_T_TCIEND);
       KillTimer(g_hwnd, ID_T_DRAIN);
@@ -4910,8 +4933,11 @@ static void tx_abort(void) {
     g_tx_end = 1;
     const int rendering = g_tci_tx && g_afsk && g_afsk_started;
     if (!rendering) g_tci_tx = 0;
+    tx_bufcount();
     LeaveCriticalSection(&g_txlock);
+    g_tx_pending = 0;
     g_txs = TXS_DRAIN;
+    host_rx();
     if (S.tx_out == 1) {
       /* while rendering: only in case no chrono comes any more */
       SetTimer(g_hwnd, ID_T_TCIEND, rendering ? 1500 : tci_drain_ms(), NULL);
@@ -4930,7 +4956,7 @@ static void tx_abort(void) {
 static void tx_abort_now(void) {
   tx_abort();
   if (g_txs == TXS_RX) return;
-  if (S.tx_out == 1) tci_cmd(g_tci, "TRX:0,false;");
+  if (S.tx_out == 1) tci_trx_off();
   if (S.tx_out == 3 && S.afsk_ptt == PTT_EASYFSK && g_fsk) fsk_write(g_fsk, "\\", 1);
   tx_finish();
 }
@@ -6126,7 +6152,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     if (w == ID_T_TUNEOFF) { tune_off(); return 0; }
     if (w == ID_T_TCIEND) {
       KillTimer(h, ID_T_TCIEND);
-      if (g_txs != TXS_RX && (!g_tci_tx || g_aborting)) { tci_cmd(g_tci, "TRX:0,false;"); tx_finish(); }
+      if (g_txs != TXS_RX && (!g_tci_tx || g_aborting)) { tci_trx_off(); tx_finish(); }
       return 0;
     }
     on_tick();
@@ -6218,6 +6244,14 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       tx_status();
       return 0;
     }
+    if (w == TCI_EV_TRX && g_trx_off_wait) {
+      g_trx_off_wait = 0;
+      if (!l && GetTickCount() - g_trx_off_t < 2000) {   /* the answer to our own TRX off */
+        if (g_txs != TXS_RX) tci_log("TRX off: pozdni potvrzeni predchoziho vysilani");
+        tx_status();
+        return 0;
+      }
+    }
     if (w == TCI_EV_TRX && !l && g_txs != TXS_RX && S.tx_out == 1) tx_finish();  /* dropped at the radio */
     if (w == TCI_EV_DOWN && g_txs != TXS_RX && S.tx_out == 1) tx_finish();
     tx_status();
@@ -6236,7 +6270,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       SetTimer(h, ID_T_TCIEND, ms, NULL);
     }
     else if (w == 2 && g_txs != TXS_RX) tx_echo((int)l);
-    else if (w == 3 && g_txs != TXS_RX) host_echo((int)l);
+    else if (w == 3 && g_txs != TXS_RX && !g_aborting) host_echo((int)l);
     return 0;
   case WM_APP + 1:          /* database downloads finished (w = ok, l = failed) */
     scp_reload();

@@ -33,6 +33,10 @@ state = {"audio": False, "tx": False, "stop": False}
 # TCI_EMU_BUF=n: play TX audio n blocks late, as an SDR does; what is left
 # when TRX goes off stays and plays at the next TRX on ("air" log lines)
 BUF = int(os.environ.get("TCI_EMU_BUF", "0"))
+LAT = float(os.environ.get("TCI_EMU_LAT", "0")) / 1000   # trx answers come that many ms late
+def answer(b):
+    if LAT: threading.Timer(LAT, send, (1, b)).start()
+    else: send(1, b)
 fifo = []; air = {"on": 0.0, "run": False, "loud": None}
 def play():
     if not air["run"] and len(fifo) < BUF: return
@@ -79,9 +83,9 @@ try:
                 if lc.startswith("audio_start"): state["audio"] = True
                 elif lc.startswith("trx:0,true"):
                     air.update(on=time.time(), run=False, loud=None); lg(f"held from before: {len(fifo)}, loud {sum(max(map(abs, b)) > 0.01 for b in fifo)}")
-                    state["tx"] = True; send(1, b"trx:0,true;")
+                    state["tx"] = True; answer( b"trx:0,true;")
                 elif lc.startswith("trx:0,false"):
-                    state["tx"] = False; send(1, b"trx:0,false;")
+                    state["tx"] = False; answer( b"trx:0,false;")
         elif op == 2:
             f = struct.unpack("<16I", d[:64])
             if f[6] == 2:
