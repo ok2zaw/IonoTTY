@@ -502,6 +502,8 @@ shipped with the EXE).
   (about 0.5 s): its rest went out in the PTT lead of the next transmission.
   The same with the sound card and the EasyFSK box as PTT.
   The logger gets its end of TX at once, and a text sent meanwhile follows.
+  A macro sent during the PTT tail of the one before goes out too, PTT stays
+  on (TCI, sound card): it was lost, and the logger waited for its echo.
   Pane C and its DXLog window show the transmitted text as it goes out; what
   C still prints of the text heard before goes in front of it (in DXLog on a
   line of its own).

@@ -176,6 +176,11 @@ int afsk_render(Afsk *a, RttyTx *t, int end, float *out, int n,
                 char *echo, int *necho, int echocap) {
   for (int i = 0; i < n; i++) {
     int mark = 1;
+    /* TX was asked for again while the tail ran: PTT is still on, go on */
+    if (!end && !a->aborted && (a->state == A_TAIL || a->state == A_FADE || a->state == A_QTAIL)) {
+      a->state = A_LEAD;
+      a->t = 0;
+    }
     switch (a->state) {
     case A_IDLE:
       out[i] = 0.0f;
