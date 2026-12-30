@@ -176,7 +176,7 @@ vrátí View → Reset pane sizes.
 
 Barva znaku v okně ukazuje jistotu dekodéru: černá je jistý znak, šedá
 nejistý. **Modrá značka v závorce** (např. `(OK2ZAW)`) je návrh ze sloučených databází značek (MASTER.SCP, LoTW, call history).
-Hnědě se ve všech oknech (A, B i C) ukazuje odvysílaný text; v okně C až chvíli po konci vysílání, až C dopíše, co slyšel před ním. Do oken v DXLogu (od verze 1.5.0) jde také, jinou barvou.
+Hnědě se ve všech oknech (A, B i C) ukazuje odvysílaný text; pozdní slova, která C dopisuje ještě během vysílání, se v okně C vloží před něj. Do oken v DXLogu (od verze 1.5.0) jde také, jinou barvou.
 
 **Dvojklik na značku** v kterémkoli okně ji pošle do okna DXLogu (`CALL|…`,
 viz kapitola 8).

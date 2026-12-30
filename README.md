@@ -497,6 +497,9 @@ shipped with the EXE).
   Vasilis SV1DPJ. The transmitted text goes back to the logger as
   `TXM_CHAR`, as from MMTTY. Fixed: characters the logger still sent after
   Stop went out at the start of the next transmission.
+  Pane C and its DXLog window show the transmitted text as it goes out; what
+  C still prints of the text heard before goes in front of it (in DXLog on a
+  line of its own).
 - **1.2.3:** Mark preset 915 Hz (Elecraft K3) in Settings (Windows and
   macOS). The WinKeyer… window has the PTT lead / tail fields too (the same
   values as Settings, sent to the keyer) and explains USOS (sending) against

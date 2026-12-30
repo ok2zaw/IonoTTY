@@ -28,6 +28,9 @@ const char *deep_net_error(void);
 DeepDec *deep_new(double fs, double mark, double space, int rev, double hop_s);
 /* the window (s, 4..12) and the merger's edge guard (s); before any take */
 void     deep_set_window(DeepDec *d, double win_s, double guard_s);
+/* A transmission starts here in the audio: characters heard before the last
+ * mark come out with RttyChar.before = 1 (no mark: 0). */
+void     deep_mark(DeepDec *d);
 int      deep_window_len(const DeepDec *d);       /* samples               */
 /* mean seconds from a character's middle to its window's end, so far */
 double   deep_mean_lag(const DeepDec *d);

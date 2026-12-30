@@ -67,6 +67,7 @@ typedef struct {
   unsigned char code;     /* the 5-bit ITA2 code                            */
   unsigned char fig;      /* 1 = read in the figures shift                  */
   unsigned char conf;     /* 0..255: the weakest of its 7 bit decisions     */
+  unsigned char before;   /* decoder C: 1 = heard before deep_mark()        */
   float         llr[5];   /* data bits, first sent first; > 0 = mark (1),
                            * in log-likelihood units (≈ ln P(1)/P(0))       */
 } RttyChar;

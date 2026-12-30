@@ -34,6 +34,7 @@ struct DeepDec {
   int64_t next;           /* the next window's start                     */
   int64_t hop;
   int     win;            /* window, samples                              */
+  int64_t mark;           /* deep_mark(): nout then                       */
   double  lag_sum;
   long    lag_n;
   uint32_t windows;
@@ -95,6 +96,8 @@ void deep_set_window(DeepDec *d, double win_s, double guard_s) {
   skim_drtty_merge_free(d->merge);
   d->merge = skim_drtty_merge_new((int64_t)llround(guard_s * DEEP_RATE), 0.45 * (7.5 / 45.45 * DEEP_RATE));
 }
+
+void deep_mark(DeepDec *d) { d->mark = d->nout; }
 
 int deep_window_len(const DeepDec *d) { return d->win; }
 double deep_mean_lag(const DeepDec *d) { return d->lag_n ? d->lag_sum / d->lag_n : 0.0; }
@@ -392,6 +395,7 @@ int deep_merge(DeepDec *d, int64_t start, const DeepTokens *t, double min_p, Rtt
     memset(o, 0, sizeof *o);
     o->c = c;
     o->code = k->code;
+    o->before = k->sample < d->mark;
     o->fig = (unsigned char)d->ita2.figs;
     double conf = k->score * 255.0;
     o->conf = (unsigned char)(conf < 0 ? 0 : conf > 255 ? 255 : conf);

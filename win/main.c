@@ -1985,6 +1985,7 @@ typedef struct {
   int      run_n;
   COLORREF run_col;
   int      last_cr;
+  int      run_before;         /* pane C: heard before the last TX (g_txc_*) */
 } Pane;
 static Pane g_pane[NPANE];
 
@@ -2011,6 +2012,14 @@ static void pane_font(int k, int step) {
   SendMessageW(h_rx[k], WM_VSCROLL, SB_BOTTOM, 0);
 }
 
+static const COLORREF TX_COLOR = RGB(150, 60, 0);
+/* C prints what it heard 1-4 s late, so also during a TX and after it. What
+ * it heard before the last TX started (RttyChar.before) goes into pane C in
+ * front of the TX text. Kept for that: how much stands in the pane since
+ * that start (positions of the edit control), and in the held text while
+ * the pane is paused. */
+static int g_txc_on, g_txc_len, g_txc_hold;
+
 /* Pause (0.11.0): while pane k is paused its text goes here, with each
  * character's colour, and is written out on Play. The newest HOLD_N kept. */
 #define HOLD_N 60000
@@ -2025,7 +2034,17 @@ static void hold_add(int k, const wchar_t *t, int n, COLORREF col) {
     memmove(g_hold_c[k], g_hold_c[k] + drop, (g_hold_n[k] - drop) * sizeof(COLORREF));
     g_hold_n[k] -= drop;
   }
-  for (int i = 0; i < n; i++) { g_hold_t[k][g_hold_n[k] + i] = t[i]; g_hold_c[k][g_hold_n[k] + i] = col; }
+  int at = g_hold_n[k];
+  if (k == 2 && g_txc_on) {           /* C's late words before the TX text   */
+    if (!g_pane[2].run_before) g_txc_hold += n;
+    else {
+      const int mv = g_txc_hold < at ? g_txc_hold : at;
+      at -= mv;
+      memmove(g_hold_t[k] + at + n, g_hold_t[k] + at, mv * sizeof(wchar_t));
+      memmove(g_hold_c[k] + at + n, g_hold_c[k] + at, mv * sizeof(COLORREF));
+    }
+  }
+  for (int i = 0; i < n; i++) { g_hold_t[k][at + i] = t[i]; g_hold_c[k][at + i] = col; }
   g_hold_n[k] += n;
 }
 
@@ -2038,6 +2057,16 @@ static void rx_write(int k, const wchar_t *text, COLORREF col) {
     len = GetWindowTextLengthW(hr);
   }
   SendMessageW(hr, EM_SETSEL, len, len);
+  const int block = k == 2 && g_txc_on;
+  CHARRANGE e0 = { 0, 0 }, e1;
+  if (block) {                       /* the real end: len counts CR LF pairs */
+    SendMessageW(hr, EM_EXGETSEL, 0, (LPARAM)&e0);
+    if (g_pane[2].run_before && g_txc_len > 0) {
+      const LONG at = e0.cpMin > g_txc_len ? e0.cpMin - g_txc_len : 0;
+      e1.cpMin = e1.cpMax = at;
+      SendMessageW(hr, EM_EXSETSEL, 0, (LPARAM)&e1);
+    }
+  }
   CHARFORMAT2W cf;
   memset(&cf, 0, sizeof cf);
   cf.cbSize = sizeof cf;
@@ -2046,6 +2075,10 @@ static void rx_write(int k, const wchar_t *text, COLORREF col) {
   cf.yHeight = S.fsize[k] * 20;
   SendMessageW(hr, EM_SETCHARFORMAT, SCF_SELECTION, (LPARAM)&cf);
   SendMessageW(hr, EM_REPLACESEL, FALSE, (LPARAM)text);
+  if (block && !g_pane[2].run_before) {
+    SendMessageW(hr, EM_EXGETSEL, 0, (LPARAM)&e1);
+    if (e1.cpMax > e0.cpMin) g_txc_len += e1.cpMax - e0.cpMin;
+  }
   SendMessageW(hr, WM_VSCROLL, SB_BOTTOM, 0);
 }
 
@@ -2062,14 +2095,27 @@ static void rx_flush(int k) {
 static void hold_release(int k) {
   static wchar_t b[2049];
   int i = 0;
+  /* pane C: first what was heard before the last TX, for the place in front
+   * of the TX text that may stand in the pane already (rx_write) */
+  const int n0 = k == 2 && g_txc_on ? g_hold_n[k] - g_txc_hold : 0, was = g_pane[k].run_before;
   while (i < g_hold_n[k]) {
     const COLORREF col = g_hold_c[k][i];
     int n = 0;
-    while (i < g_hold_n[k] && g_hold_c[k][i] == col && n < 2048) b[n++] = g_hold_t[k][i++];
+    const int end = i < n0 ? n0 : g_hold_n[k];
+    g_pane[k].run_before = i < n0;
+    while (i < end && g_hold_c[k][i] == col && n < 2048) b[n++] = g_hold_t[k][i++];
     b[n] = 0;
     rx_write(k, b, col);
   }
+  g_pane[k].run_before = was;
+  if (k == 2) g_txc_hold = 0;
   g_hold_n[k] = 0;
+}
+
+/* the next text of pane C was heard before the last TX (1) or not (0) */
+static void rx_before(int k, int before) {
+  if (g_pane[k].run_before != before) rx_flush(k);
+  g_pane[k].run_before = before;
 }
 
 static void rx_put(int k, wchar_t c, COLORREF col) {
@@ -4066,6 +4112,9 @@ static void show_window(int show) {
 
 static void set_tx(int tx) {
   EnterCriticalSection(&g_lock);
+#ifdef IONOTTY_DEEP
+  if (!g_tx && tx && g_deep) deep_mark(g_deep);
+#endif
   if (g_tx && !tx) for (int i = 0; i < NDEC; i++) if (g_dec[i]) rtty_resync(g_dec[i]);
   g_tx = tx;
   InterlockedExchange(&g_txmon, tx && S.tx_spec && S.tx_out != 0);
@@ -4122,6 +4171,41 @@ static void dxl_open_all(void) {
   for (int k = 0; k < 3; k++) dxp_open(k);
 }
 
+/* The DXLog windows get the TX text as it goes out. Text a decoder still
+ * prints during the TX (C is late) goes on a line of its own, whole words,
+ * between two words of the TX text; what is left follows after the TX. */
+typedef struct { char b[1024]; int n; char last; } LateQ;
+static LateQ g_late_dxl, g_late_c;    /* the logger's stream, C's own        */
+static void late_flush(LateQ *q, Dxl *d, int all) {
+  int k = q->n, i = 0;
+  if (!all) {
+    if (q->last != ' ' && q->last != '\r') return;
+    while (k && q->b[k - 1] != ' ') k--;
+  }
+  if (!k) return;
+  while (i < k && q->b[i] == ' ') i++;
+  if (i < k) {
+    if (q->last != '\r') dxl_char(d, '\r');
+    for (; i < k; i++) dxl_char(d, (unsigned char)q->b[i]);
+    if (!all) { dxl_tx_char(d, '\r'); q->last = '\r'; }
+  }
+  q->n -= k;
+  memmove(q->b, q->b + k, (size_t)q->n);
+}
+static void late_rx(LateQ *q, Dxl *d, int c) {
+  if (g_txs == TXS_RX) { dxl_char(d, c); return; }
+  if (c == '\r' || c == '\n') c = ' ';
+  if (c == ' ' && q->n && q->b[q->n - 1] == ' ') return;
+  if (q->n < (int)sizeof q->b) q->b[q->n++] = (char)c;
+  if (c == ' ') late_flush(q, d, 0);
+}
+static void late_tx(LateQ *q, Dxl *d, int c) {
+  dxl_tx_char(d, c);
+  q->last = (char)c;
+  if (g_txs == TXS_RX) late_flush(q, d, 1);   /* the TX has ended */
+  else if (c == ' ') late_flush(q, d, 0);
+}
+
 /* a character of the logger's text: to the MMTTY host and to DXLog */
 static void logger_char(int c) {
   /* C prints 1-4 s late: not into the middle of the text we transmit, which
@@ -4129,7 +4213,7 @@ static void logger_char(int c) {
   if (g_txs != TXS_RX && S.host_echo) {
     if (g_heldn < (int)sizeof g_held) g_held[g_heldn++] = (char)c;
   } else post_app(TXM_CHAR, c);
-  dxl_char(g_dxl, c);
+  late_rx(&g_late_dxl, g_dxl, c);
 }
 
 /* the pane whose text goes to the logger was cleared */
@@ -4182,7 +4266,6 @@ static void tx_bufcount(void) {
   InterlockedExchange(&g_pmap->txBuffCount, q > 1 ? q - 1 : 0);
 }
 
-static const COLORREF TX_COLOR = RGB(150, 60, 0);
 
 /* the same for the microHAM port; its echo comes as a character starts */
 static void fsk_bufcount(void) {
@@ -4539,34 +4622,22 @@ static void backends_reopen(int reconnect) {
 }
 static void backends_open(void) { backends_reopen(0); }
 
-/* What goes out on the air, in every pane (A, B and C) and to
- * every DXLog window ("TX|"); the MMTTY host gets it from host_echo(). '\r' = a new line. C prints what it heard 1.5–4 s late, so
- * its copy waits until C has caught up after the TX (tx_c_due), else C's
- * last received words would land in the middle of the TX text. */
-static char  g_txc[2048];
-static int   g_txc_n;
-static DWORD g_txc_due;               /* 0 = not waiting                    */
-static void tx_c_flush(void) {
-  for (int i = 0; i < g_txc_n; i++) {
-    rx_put(2, g_txc[i] == '\r' ? L'\r' : (wchar_t)g_txc[i], TX_COLOR);
-    dxl_tx_char(g_dxp[2], g_txc[i]);
-  }
-  g_txc_n = 0;
-  g_txc_due = 0;
-}
+/* What goes out on the air, at once in every pane (A, B and C) and to
+ * every DXLog window ("TX|"); the MMTTY host gets it from host_echo().
+ * '\r' = a new line. C's late words: rx_write (pane C), LateQ (DXLog). */
 static void tx_show(int c) {
-  for (int k = 0; k < 2; k++) rx_put(k, c == '\r' ? L'\r' : (wchar_t)c, TX_COLOR);
-  dxl_tx_char(g_dxl, c);
+  rx_before(2, 0);
+  for (int k = 0; k < NPANE; k++) rx_put(k, c == '\r' ? L'\r' : (wchar_t)c, TX_COLOR);
+  late_tx(&g_late_dxl, g_dxl, c);
   for (int k = 0; k < 2; k++) dxl_tx_char(g_dxp[k], c);
-  if (g_txc_n == (int)sizeof g_txc) tx_c_flush();
-  g_txc[g_txc_n++] = (char)c;
+  late_tx(&g_late_c, g_dxp[2], c);
 }
-/* the end of a TX: C's copy goes out once C has printed what it heard */
-static void tx_c_later(void) {
-  g_txc_due = GetTickCount() + (S.deep_mode ? 4500 : 1500);
-  if (!g_txc_due) g_txc_due = 1;
+/* a TX starts: a new block in pane C */
+static void tx_c_begin(void) {
+  rx_flush(2);
+  g_txc_on = 1;
+  g_txc_len = g_txc_hold = 0;
 }
-
 static void tune_stop(int now);
 static void tune_cancel(void);
 
@@ -4648,7 +4719,6 @@ static void tx_finish(void) {
       g_heldn = 0;
     }
     tx_show('\r');
-    tx_c_later();
     for (int k = 0; k < NPANE; k++) rx_flush(k);
   }
   tx_status();
@@ -4713,6 +4783,7 @@ static void tx_begin(void) {
   g_tx_pending = 0;
   set_tx(1);
   post_app(TXM_PTTEVENT, 1);
+  tx_c_begin();
   tx_show('\r');
   if (fsk_text()) {
     if (fsk_serial()) fsk_serial_params(g_fsk, S.baud, S.tx_lead_ms, S.tx_tail_ms, 0);
@@ -5917,13 +5988,24 @@ static void on_tick(void) {
   /* 0.9.0: "Logger: C" while C can't run (off, not 45.45/170, no network):
    * A goes to the logger instead */
   if (live == 2 && g_deep_state != 1) live = 0;
-  if (g_txc_due && g_txs == TXS_RX && (int)(GetTickCount() - g_txc_due) >= 0) tx_c_flush();
   for (int k = 0; k < NPANE; k++) {
     /* MMTTY's SQ; not on C, whose text is seconds behind the level */
     if (k < NDEC && n[k] && S.sq && g_level < S.sqlvl) n[k] = 0;
     const int to_app = k == live;
     if (S.to_app >= 3 && k == 2) mix_c_add(text[k], n[k]);
     for (int i = 0; i < n[k]; i++) {
+      if (k == 2) {
+        /* after a TX: what C heard before it, then what it hears now, on a
+         * new line (pane C has them on both sides of the TX text) */
+        static int before, last;
+        if (before && !text[k][i].before && last != '\r' && last != '\n') {
+          late_rx(&g_late_c, g_dxp[2], '\r');
+          if (to_app) { logger_char('\r'); logger_char('\n'); g_mix_last = '\n'; }
+        }
+        before = text[k][i].before;
+        last = text[k][i].c;
+        rx_before(2, before);
+      }
       char sg[32], why;
       if (g_words[k] && words_feed(g_words[k], &text[k][i], sg, sizeof sg, &why) && S.scp_on) {
         rx_suggest(k, sg);
@@ -5934,7 +6016,8 @@ static void on_tick(void) {
         }
       }
       rx_char(k, &text[k][i]);
-      dxl_char(g_dxp[k], text[k][i].c);        /* the decoder's own output */
+      if (k == 2) late_rx(&g_late_c, g_dxp[k], text[k][i].c);
+      else dxl_char(g_dxp[k], text[k][i].c);   /* the decoder's own output */
       if (to_app) {
         /* back from C flowing alone: the live text on a new line */
         if (S.to_app >= 3 && g_mix_src && g_mix_last != '\r' && g_mix_last != '\n') { logger_char('\r'); logger_char('\n'); }
@@ -6342,6 +6425,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       SetWindowTextW(h_rx[k], L"");
       g_pane[k].run_n = 0;
       g_hold_n[k] = 0;
+      if (k == 2) g_txc_len = g_txc_hold = 0;
       if (k == (S.to_app <= 2 ? S.to_app : S.to_app - 3) || (k == 2 && S.to_app >= 3)) logger_clr();
       dxl_cmd(g_dxp[k], "CLR", "");
     } else if (id >= ID_PAUSE && id < ID_PAUSE + NPANE) {
@@ -6353,6 +6437,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       SetFocus(g_hwnd);
     } else if (id == ID_M_CLEAR) {
       for (int k = 0; k < NPANE; k++) { SetWindowTextW(h_rx[k], L""); g_pane[k].run_n = 0; g_hold_n[k] = 0; }
+      g_txc_len = g_txc_hold = 0;
       logger_clr();
       for (int j = 0; j < 3; j++) dxl_cmd(g_dxp[j], "CLR", "");
     } else if (id == ID_M_EXIT) {
@@ -6463,6 +6548,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       do_ham();
     } else if (id == ID_CLEAR) {
       for (int k = 0; k < NPANE; k++) { SetWindowTextW(h_rx[k], L""); g_pane[k].run_n = 0; }
+      g_txc_len = g_txc_hold = 0;
       logger_clr();
       for (int j = 0; j < 3; j++) dxl_cmd(g_dxp[j], "CLR", "");
     }
