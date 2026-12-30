@@ -272,9 +272,9 @@ A decoder that is switched off disappears together with its pane.
 
 | Item | Meaning |
 |---|---|
-| Audio input | sound card for receive |
-| Channel | L+R, Left, Right (SO2R) or Stereo RX (two antennas, see below) |
 | Receive from | Sound card or TCI |
+| Audio input | sound card for receive; greyed out with TCI |
+| Channel | L+R, Left, Right (SO2R) or Stereo RX (two antennas, see below); greyed out with TCI |
 | Transmit via | Off (receive only), TCI (AFSK), EasyFSK / TinyFSK, or Sound card (AFSK). The **Sound card…** button opens the AFSK settings (section 6.7) |
 | Box port (FSK) | COM port of the EasyFSK box or the WinKeyer, or the FSK port of the microHAM Router |
 | TCI server | address and port, default `localhost:40001` |

@@ -258,9 +258,9 @@ Vypnutý dekodér zmizí i se svým oknem.
 
 | Položka | Význam |
 |---|---|
-| Audio input | zvuková karta pro příjem |
-| Channel | L+R, Left, Right (SO2R), nebo Stereo RX (dvě antény, viz níže) |
 | Receive from | Sound card, nebo TCI |
+| Audio input | zvuková karta pro příjem; při TCI zašedlé |
+| Channel | L+R, Left, Right (SO2R), nebo Stereo RX (dvě antény, viz níže); při TCI zašedlé |
 | Transmit via | Off (jen příjem), TCI (AFSK), EasyFSK / TinyFSK, nebo Sound card (AFSK). Tlačítko **Sound card…** otevře nastavení AFSK (kapitola 6.7) |
 | Box port (FSK) | COM port krabičky EasyFSK, WinKeyeru nebo FSK port z microHAM Routeru |
 | TCI server | adresa a port, výchozí `localhost:40001` |

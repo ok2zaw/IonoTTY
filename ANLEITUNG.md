@@ -289,9 +289,9 @@ Ein ausgeschalteter Decoder verschwindet mitsamt seinem Fenster.
 
 | Element | Bedeutung |
 |---|---|
-| Audio input | Soundkarte für den Empfang |
-| Channel | L+R, Left, Right (SO2R) oder Stereo RX (zwei Antennen, siehe unten) |
 | Receive from | Sound card oder TCI |
+| Audio input | Soundkarte für den Empfang; bei TCI ausgegraut |
+| Channel | L+R, Left, Right (SO2R) oder Stereo RX (zwei Antennen, siehe unten); bei TCI ausgegraut |
 | Transmit via | Off (nur Empfang), TCI (AFSK), EasyFSK / TinyFSK oder Sound card (AFSK). Die Taste **Sound card…** öffnet die AFSK-Einstellungen (Abschnitt 6.7) |
 | Box port (FSK) | COM-Port der EasyFSK-Box oder des WinKeyers, oder der FSK-Port des microHAM Routers |
 | TCI server | Adresse und Port, Standard `localhost:40001` |
