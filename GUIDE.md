@@ -1,11 +1,27 @@
 # IonoTTY by OK2ZAW: user guide
 
-Program version 1.2.3. This guide describes what IonoTTY can do and how to
+Program version 1.3.0. This guide describes what IonoTTY can do and how to
 connect it to a logger and a radio. At the end it shows what the
 communication with the DXLog windows and with the EasyFSK/TinyFSK box looks
 like.
 
 Other languages: [Čeština](NAVOD.md) · [Deutsch](ANLEITUNG.md)
+
+**New in 1.3.0:**
+
+- **FSK transmit through microHAM** (Settings → Transmit via → microHAM
+  (FSK), chapter 6.9): FSK and PTT through the microHAM Router's virtual
+  port. After a patch by Vasilis SV1DPJ.
+- **The logger gets the transmitted text back** character by character, as
+  from MMTTY. Pane C and its DXLog window show it as it goes out too.
+- **A macro sent during the PTT tail** continues the transmission before it.
+  Over TCI and the sound card it used to get lost, and the logger waited
+  until Esc.
+- **The PTT tail runs after Stop / Esc too** (TCI and sound card): the tones
+  end at once and PTT stays on in silence for the time set. The rest of the
+  stopped text no longer goes out at the start of the next transmission.
+- **Settings**: Receive from comes first, and fields that the chosen input
+  or output does not use are greyed out.
 
 **New in 1.2.3:**
 
@@ -44,7 +60,7 @@ Other languages: [Čeština](NAVOD.md) · [Deutsch](ANLEITUNG.md)
   and **Using VAC** for a virtual cable into an SDR (chapter 6.7).
 - **TX lead and tail as silence with PTT on** (TCI and sound card): no
   carrier before or after the text, 30 ms at least. Stop / Esc cuts the
-  tones at once and drops PTT after the tail, once the buffer is out; over TCI the
+  tones at once and drops PTT once the buffer has played out; over TCI the
   TRX goes off only after the SDR's buffer has played out, so no rest of
   the text leaks into the next transmission.
 - **Your own signal on the spectrum and waterfall** while transmitting

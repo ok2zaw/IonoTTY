@@ -1,4 +1,4 @@
-# IonoTTY by OK2ZAW (1.2.3): RTTY for Windows with an MMTTY interface, and for macOS
+# IonoTTY by OK2ZAW (1.3.0): RTTY for Windows with an MMTTY interface, and for macOS
 
 IonoTTY takes audio from a sound card or over TCI, decodes RTTY and passes
 the text to a logger exactly like **MMTTY in remote mode**. A logger
@@ -493,21 +493,22 @@ shipped with the EXE).
 
 ## Changelog
 
-- **Next:** FSK transmit through the microHAM Router's FSK port (Settings →
+- **1.3.0:** FSK transmit through the microHAM Router's FSK port (Settings →
   Transmit via → microHAM (FSK), guide chapter 6.9), after a patch by
-  Vasilis SV1DPJ. The transmitted text goes back to the logger as
-  `TXM_CHAR`, as from MMTTY. Fixed: characters the logger still sent after
-  Stop went out at the start of the next transmission.
-  After Stop on TCI, TRX stays on until the SDR has played out what it holds
-  (about 0.5 s): its rest went out in the PTT lead of the next transmission.
-  The same with the sound card and the EasyFSK box as PTT. The PTT tail runs
-  after Stop / Esc too: it was left out, too short for a sequencer.
-  The logger gets its end of TX at once, and a text sent meanwhile follows.
-  A macro sent during the PTT tail of the one before goes out too, PTT stays
-  on (TCI, sound card): it was lost, and the logger waited for its echo.
-  Pane C and its DXLog window show the transmitted text as it goes out; what
-  C still prints of the text heard before goes in front of it (in DXLog on a
-  line of its own).
+  Vasilis SV1DPJ; this version of it has not been on a real microHAM
+  interface yet. The transmitted text goes back to the logger as `TXM_CHAR`,
+  as from MMTTY (`tx_host_echo=0` in `ionotty.ini` turns that off). Pane C
+  and its DXLog window show the transmitted text as it goes out; what C
+  still prints of the text heard before goes in front of it (in DXLog on a
+  line of its own). Settings: Receive from comes first, fields the chosen
+  input or output does not use are greyed out.
+  Fixed, TCI and sound card: a macro sent during the PTT tail of the one
+  before was lost and the logger waited for its echo until Esc, now it goes
+  on with PTT still on; the PTT tail runs after Stop / Esc too; after Stop
+  over TCI, TRX went off while the SDR still held a rest of the text, which
+  went out in the PTT lead of the next transmission. Fixed on all outputs:
+  characters the logger still sent after Stop went out at the start of the
+  next transmission.
 - **1.2.3:** Mark preset 915 Hz (Elecraft K3) in Settings (Windows and
   macOS). The WinKeyer… window has the PTT lead / tail fields too (the same
   values as Settings, sent to the keyer) and explains USOS (sending) against

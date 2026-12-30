@@ -8,12 +8,30 @@
 </head><body>
 <section id="ionotty-by-ok2zaw-user-guide" class="level1">
 <h1>IonoTTY by OK2ZAW: user guide</h1>
-<p>Program version 1.2.3. This guide describes what IonoTTY can do and
+<p>Program version 1.3.0. This guide describes what IonoTTY can do and
 how to connect it to a logger and a radio. At the end it shows what the
 communication with the DXLog windows and with the EasyFSK/TinyFSK box
 looks like.</p>
 <p>Other languages: <a href="navod.html">Čeština</a> · <a
 href="anleitung.html">Deutsch</a></p>
+<p><strong>New in 1.3.0:</strong></p>
+<ul>
+<li><strong>FSK transmit through microHAM</strong> (Settings → Transmit
+via → microHAM (FSK), chapter 6.9): FSK and PTT through the microHAM
+Router's virtual port. After a patch by Vasilis SV1DPJ.</li>
+<li><strong>The logger gets the transmitted text back</strong> character
+by character, as from MMTTY. Pane C and its DXLog window show it as it
+goes out too.</li>
+<li><strong>A macro sent during the PTT tail</strong> continues the
+transmission before it. Over TCI and the sound card it used to get lost,
+and the logger waited until Esc.</li>
+<li><strong>The PTT tail runs after Stop / Esc too</strong> (TCI and
+sound card): the tones end at once and PTT stays on in silence for the
+time set. The rest of the stopped text no longer goes out at the start
+of the next transmission.</li>
+<li><strong>Settings</strong>: Receive from comes first, and fields that
+the chosen input or output does not use are greyed out.</li>
+</ul>
 <p><strong>New in 1.2.3:</strong></p>
 <ul>
 <li><strong>Mark 915 Hz</strong> (Elecraft K3) in the preset list.</li>
@@ -215,10 +233,10 @@ Reset pane sizes resets them all.</p>
 sure character, grey an unsure one. <strong>A blue call in
 brackets</strong> (e.g. <code>(OK2ZAW)</code>) is a suggestion from the
 merged callsign databases (MASTER.SCP, LoTW, call history). Transmitted
-text is shown in brown in every pane (A, B and C); in pane C a moment
-after the end of the transmission, once C has printed what it heard
-before it. It also goes to the DXLog windows (1.5.0 or later), in its
-own colour.</p>
+text is shown in brown in every pane (A, B and C) as it goes out; words
+that C still prints during the transmission go in before it in pane C.
+It also goes to the DXLog windows (1.5.0 or later), in its own
+colour.</p>
 <p><strong>Double-clicking a call</strong> in any pane sends it to the
 DXLog window (<code>CALL|…</code>, see chapter 8).</p>
 </section>
@@ -329,16 +347,17 @@ ones.</li>
 </thead>
 <tbody>
 <tr class="odd">
-<td>Audio input</td>
-<td>sound card for receive</td>
-</tr>
-<tr class="even">
-<td>Channel</td>
-<td>L+R, Left, Right (SO2R) or Stereo RX (two antennas, see below)</td>
-</tr>
-<tr class="odd">
 <td>Receive from</td>
 <td>Sound card or TCI</td>
+</tr>
+<tr class="even">
+<td>Audio input</td>
+<td>sound card for receive; greyed out with TCI</td>
+</tr>
+<tr class="odd">
+<td>Channel</td>
+<td>L+R, Left, Right (SO2R) or Stereo RX (two antennas, see below);
+greyed out with TCI</td>
 </tr>
 <tr class="even">
 <td>Transmit via</td>
@@ -348,7 +367,8 @@ ones.</li>
 </tr>
 <tr class="odd">
 <td>Box port (FSK)</td>
-<td>COM port of the EasyFSK box or the WinKeyer</td>
+<td>COM port of the EasyFSK box or the WinKeyer, or the FSK port of the
+microHAM Router</td>
 </tr>
 <tr class="even">
 <td>TCI server</td>
@@ -720,8 +740,8 @@ tail ms). The tone starts with one stop bit (1.5 bits of mark) and ends
 with the last stop bit.</li>
 <li>PTT drops only once the buffered audio has played out (usually
 50–100 ms), so the last character is not cut. Stop, or Esc in the
-logger, cuts the tones at once and drops PTT once the buffers have
-played out.</li>
+logger, cuts the tones at once; PTT stays on for the PTT tail and until
+the buffers have played out.</li>
 <li><strong>Using VAC (PTT +300 ms)</strong>: tick it when the audio
 goes through a virtual cable (VAC) into an SDR. The SDR reads the cable
 only in TX, so the end of the text would stay in it after PTT drops and
@@ -759,6 +779,27 @@ stations using UOS read “599 001” as “599 PPQ”.</li>
 LF LTRS. Stop / Esc from the logger empties its buffer and ends the
 transmission at once.</li>
 </ol>
+</section>
+<section id="69-fsk-transmit-through-microham" class="level3">
+<h3>6.9 FSK transmit through microHAM</h3>
+<p>microHAM interfaces (microKEYER, MK2R and others with an FSK channel)
+key FSK through a virtual port made by the microHAM Router.</p>
+<ol type="1">
+<li>In the Router create a virtual port, assign it to the
+<strong>FSK</strong> channel and tick <strong>PTT</strong> beside it
+(PTT goes over the RTS line). Leave “Strict bps” off.</li>
+<li>Settings → Transmit via: <strong>microHAM (FSK)</strong>, Box port
+(FSK): that port. The logger must not have it open.</li>
+<li>PTT lead / tail come from Settings. The speed follows the RTTY
+speed, always 5 bits and 1.5 stop bits.</li>
+<li>If the radio keys mark and space the wrong way round, change the
+polarity in the Router or in the radio. <strong>Rev</strong> in IonoTTY
+has no effect on FSK through microHAM.</li>
+<li>Stop / Esc from the logger ends the transmission at once.</li>
+</ol>
+<p>This option is meant for microHAM. Ordinary USB–COM adapters often
+cannot do 45 Bd with 5 bits; “cannot open” under the TX text means that
+the port is in use or refused these settings.</p>
 </section>
 </section>
 <section id="7-troubleshooting" class="level2">

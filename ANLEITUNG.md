@@ -1,11 +1,28 @@
 # IonoTTY by OK2ZAW: Anleitung
 
-Programmversion 1.2.3. Die Anleitung beschreibt, was IonoTTY kann und wie
+Programmversion 1.3.0. Die Anleitung beschreibt, was IonoTTY kann und wie
 man es mit Logger und Funkgerät verbindet. Am Ende zeigt sie, wie die
 Kommunikation mit den DXLog-Fenstern und mit der EasyFSK/TinyFSK-Box
 aussieht.
 
 Andere Sprachen: [Čeština](NAVOD.md) · [English](GUIDE.md)
+
+**Neu in 1.3.0:**
+
+- **FSK-Senden über microHAM** (Settings → Transmit via → microHAM (FSK),
+  Kapitel 6.9): FSK und PTT über den virtuellen Port des microHAM Routers.
+  Nach einem Patch von Vasilis SV1DPJ.
+- **Der Logger bekommt den gesendeten Text zurück**, Zeichen für Zeichen wie
+  von MMTTY. Auch Fenster C und sein DXLog-Fenster zeigen ihn sofort.
+- **Ein Makro während des PTT-Nachlaufs** setzt die laufende Sendung fort.
+  Über TCI und Soundkarte ging es bisher verloren, und der Logger wartete
+  bis Esc.
+- **Der PTT-Nachlauf gilt auch nach Stop / Esc** (TCI und Soundkarte): Die
+  Töne enden sofort, PTT bleibt für die eingestellte Zeit in Stille an. Der
+  Rest des abgebrochenen Textes geht nicht mehr am Anfang der nächsten
+  Sendung hinaus.
+- **Settings**: Receive from steht an erster Stelle; Felder, die der
+  gewählte Ein- oder Ausgang nicht benutzt, sind ausgegraut.
 
 **Neu in 1.2.3:**
 
@@ -49,7 +66,7 @@ Andere Sprachen: [Čeština](NAVOD.md) · [English](GUIDE.md)
   (Kapitel 6.7).
 - **Vor- und Nachlauf als Stille mit PTT** (TCI und Soundkarte): kein
   Träger vor oder nach dem Text, mindestens 30 ms. Stop / Esc schneidet die
-  Töne sofort ab, PTT fällt erst nach Nachlauf und Ausspielen des Puffers; über TCI
+  Töne sofort ab, PTT fällt erst nach dem Ausspielen des Puffers; über TCI
   geht TRX erst aus, wenn der Puffer des SDR ausgespielt ist, damit kein
   Textrest in die nächste Sendung rutscht.
 - **Das eigene Signal in Spektrum und Wasserfall** beim Senden (View →

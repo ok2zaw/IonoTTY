@@ -8,11 +8,28 @@
 </head><body>
 <section id="ionotty-by-ok2zaw-návod" class="level1">
 <h1>IonoTTY by OK2ZAW: návod</h1>
-<p>Verze programu 1.2.3. Návod popisuje, co IonoTTY umí, jak ho zapojit
+<p>Verze programu 1.3.0. Návod popisuje, co IonoTTY umí, jak ho zapojit
 s loggerem a rádiem, a na konci ukazuje, jak vypadá komunikace s okny
 DXLogu a s krabičkou EasyFSK/TinyFSK.</p>
 <p>Další jazyky: <a href="guide.html">English</a> · <a
 href="anleitung.html">Deutsch</a></p>
+<p><strong>Novinky ve verzi 1.3.0:</strong></p>
+<ul>
+<li><strong>Vysílání FSK přes microHAM</strong> (Settings → Transmit via
+→ microHAM (FSK), kapitola 6.9): FSK a PTT přes virtuální port microHAM
+Routeru. Podle úpravy od Vasilise SV1DPJ.</li>
+<li><strong>Logger dostává odvysílaný text zpátky</strong> znak po
+znaku, jako od MMTTY. Vysílaný text se hned při vysílání ukazuje i v
+okně C a v jeho okně v DXLogu.</li>
+<li><strong>Makro poslané během PTT tail</strong> naváže na předchozí
+vysílání. Dřív se přes TCI a zvukovku ztratilo a logger zůstal čekat až
+do Esc.</li>
+<li><strong>PTT tail platí i po Stop / Esc</strong> (TCI a zvukovka):
+tóny skončí hned a PTT drží v tichu po nastavenou dobu. Zbytek
+přerušeného textu už nejde ven na začátku dalšího vysílání.</li>
+<li><strong>Settings</strong>: volba Receive from je první a pole, která
+se zvoleným vstupem nebo výstupem nesouvisí, jsou zašedlá.</li>
+</ul>
 <p><strong>Novinky ve verzi 1.2.3:</strong></p>
 <ul>
 <li><strong>Mark 915 Hz</strong> (Elecraft K3) v seznamu presetů.</li>
@@ -208,9 +225,9 @@ Dvojklik na táhlo vrátí automatickou velikost, všechno naráz vrátí View
 šedá nejistý. <strong>Modrá značka v závorce</strong> (např.
 <code>(OK2ZAW)</code>) je návrh ze sloučených databází značek
 (MASTER.SCP, LoTW, call history). Hnědě se ve všech oknech (A, B i C)
-ukazuje odvysílaný text; v okně C až chvíli po konci vysílání, až C
-dopíše, co slyšel před ním. Do oken v DXLogu (od verze 1.5.0) jde také,
-jinou barvou.</p>
+ukazuje odvysílaný text; pozdní slova, která C dopisuje ještě během
+vysílání, se v okně C vloží před něj. Do oken v DXLogu (od verze 1.5.0)
+jde také, jinou barvou.</p>
 <p><strong>Dvojklik na značku</strong> v kterémkoli okně ji pošle do
 okna DXLogu (<code>CALL|…</code>, viz kapitola 8).</p>
 </section>
@@ -320,16 +337,17 @@ přečtených značek, o 17–36 % méně chybných.</li>
 </thead>
 <tbody>
 <tr class="odd">
-<td>Audio input</td>
-<td>zvuková karta pro příjem</td>
-</tr>
-<tr class="even">
-<td>Channel</td>
-<td>L+R, Left, Right (SO2R), nebo Stereo RX (dvě antény, viz níže)</td>
-</tr>
-<tr class="odd">
 <td>Receive from</td>
 <td>Sound card, nebo TCI</td>
+</tr>
+<tr class="even">
+<td>Audio input</td>
+<td>zvuková karta pro příjem; při TCI zašedlé</td>
+</tr>
+<tr class="odd">
+<td>Channel</td>
+<td>L+R, Left, Right (SO2R), nebo Stereo RX (dvě antény, viz níže); při
+TCI zašedlé</td>
 </tr>
 <tr class="even">
 <td>Transmit via</td>
@@ -339,7 +357,8 @@ přečtených značek, o 17–36 % méně chybných.</li>
 </tr>
 <tr class="odd">
 <td>Box port (FSK)</td>
-<td>COM port krabičky EasyFSK nebo WinKeyeru</td>
+<td>COM port krabičky EasyFSK, WinKeyeru nebo FSK port z microHAM
+Routeru</td>
 </tr>
 <tr class="even">
 <td>TCI server</td>
@@ -695,8 +714,8 @@ efekty (vylepšení) a nechte hlasitost výstupu pevnou.</li>
 tail ms). Tón začne hned zarážkou (1,5 bitu mark) a skončí posledním
 stop bitem.</li>
 <li>PTT se pustí až po dohrání zvuku z bufferu (obvykle 50–100 ms),
-takže se poslední znak neusekne. Stop nebo Esc z loggeru utne tóny hned
-a PTT pustí po dohrání bufferu.</li>
+takže se poslední znak neusekne. Stop nebo Esc z loggeru utne tóny hned,
+PTT ale ještě drží po dobu PTT tail a do dohrání bufferu.</li>
 <li><strong>Using VAC (PTT +300 ms)</strong>: zaškrtněte, když jde zvuk
 přes virtuální kabel (VAC) do SDR. SDR čte kabel jen během TX, takže by
 v něm po puštění PTT zůstal konec textu a vyšel by na začátku dalšího
@@ -734,6 +753,27 @@ zapnuté, jinak stanice s UOS přečtou „599 001“ jako „599 PPQ“.</li>
 LTRS. Stop / Esc z loggeru vyprázdní buffer WinKeyeru a vysílání hned
 ukončí.</li>
 </ol>
+</section>
+<section id="69-vysílání-fsk-přes-microham" class="level3">
+<h3>6.9 Vysílání FSK přes microHAM</h3>
+<p>Rozhraní microHAM (microKEYER, MK2R a další s kanálem FSK) klíčují
+FSK přes virtuální port, který vytvoří microHAM Router.</p>
+<ol type="1">
+<li>V Routeru vytvořte virtuální port, přiřaďte ho kanálu
+<strong>FSK</strong> a zaškrtněte vedle něj <strong>PTT</strong> (PTT
+jde po lince RTS). „Strict bps“ nechte vypnuté.</li>
+<li>Settings → Transmit via: <strong>microHAM (FSK)</strong>, Box port
+(FSK): tento port. Logger ho nesmí mít otevřený.</li>
+<li>PTT lead / tail se berou ze Settings. Rychlost je podle RTTY
+rychlosti, vždy 5 bitů a 1,5 stop bitu.</li>
+<li>Když rádio klíčuje mark a space obráceně, otočte polaritu v Routeru
+nebo v rádiu. <strong>Rev</strong> v IonoTTY na FSK z microHAM vliv
+nemá.</li>
+<li>Stop / Esc z loggeru ukončí vysílání hned.</li>
+</ol>
+<p>Volba je určená pro microHAM. Obyčejné převodníky USB–COM často neumí
+45 Bd s 5 bity; stav „cannot open“ pod textem TX znamená, že port je
+obsazený nebo takové nastavení odmítl.</p>
 </section>
 </section>
 <section id="7-řešení-problémů" class="level2">

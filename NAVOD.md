@@ -1,10 +1,26 @@
 # IonoTTY by OK2ZAW: návod
 
-Verze programu 1.2.3. Návod popisuje, co IonoTTY umí, jak ho zapojit
+Verze programu 1.3.0. Návod popisuje, co IonoTTY umí, jak ho zapojit
 s loggerem a rádiem, a na konci ukazuje, jak vypadá komunikace s okny
 DXLogu a s krabičkou EasyFSK/TinyFSK.
 
 Další jazyky: [English](GUIDE.md) · [Deutsch](ANLEITUNG.md)
+
+**Novinky ve verzi 1.3.0:**
+
+- **Vysílání FSK přes microHAM** (Settings → Transmit via → microHAM (FSK),
+  kapitola 6.9): FSK a PTT přes virtuální port microHAM Routeru. Podle
+  úpravy od Vasilise SV1DPJ.
+- **Logger dostává odvysílaný text zpátky** znak po znaku, jako od MMTTY.
+  Vysílaný text se hned při vysílání ukazuje i v okně C a v jeho okně
+  v DXLogu.
+- **Makro poslané během PTT tail** naváže na předchozí vysílání. Dřív se
+  přes TCI a zvukovku ztratilo a logger zůstal čekat až do Esc.
+- **PTT tail platí i po Stop / Esc** (TCI a zvukovka): tóny skončí hned
+  a PTT drží v tichu po nastavenou dobu. Zbytek přerušeného textu už nejde
+  ven na začátku dalšího vysílání.
+- **Settings**: volba Receive from je první a pole, která se zvoleným
+  vstupem nebo výstupem nesouvisí, jsou zašedlá.
 
 **Novinky ve verzi 1.2.3:**
 
@@ -42,7 +58,7 @@ Další jazyky: [English](GUIDE.md) · [Deutsch](ANLEITUNG.md)
   volba **Using VAC** pro virtuální kabel do SDR (kapitola 6.7).
 - **Náběh a doběh vysílání jako ticho s PTT** (TCI i zvukovka): žádná
   nosná před textem a po něm, nejméně 30 ms. Stop / Esc utne tóny hned,
-  PTT pustí až po PTT tail a dohrání bufferu; přes TCI se TRX vypne až po dohrání
+  PTT pustí až po dohrání bufferu; přes TCI se TRX vypne až po dohrání
   bufferu SDR, takže se zbytek textu nepřenese do dalšího vysílání.
 - **Vlastní signál ve spektru a vodopádu** při vysílání (View → Show the
   TX signal in spectrum and waterfall, výchozí zapnuto): TCI, zvukovka

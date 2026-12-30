@@ -8,12 +8,31 @@
 </head><body>
 <section id="ionotty-by-ok2zaw-anleitung" class="level1">
 <h1>IonoTTY by OK2ZAW: Anleitung</h1>
-<p>Programmversion 1.2.3. Die Anleitung beschreibt, was IonoTTY kann und
+<p>Programmversion 1.3.0. Die Anleitung beschreibt, was IonoTTY kann und
 wie man es mit Logger und Funkgerät verbindet. Am Ende zeigt sie, wie
 die Kommunikation mit den DXLog-Fenstern und mit der EasyFSK/TinyFSK-Box
 aussieht.</p>
 <p>Andere Sprachen: <a href="navod.html">Čeština</a> · <a
 href="guide.html">English</a></p>
+<p><strong>Neu in 1.3.0:</strong></p>
+<ul>
+<li><strong>FSK-Senden über microHAM</strong> (Settings → Transmit via →
+microHAM (FSK), Kapitel 6.9): FSK und PTT über den virtuellen Port des
+microHAM Routers. Nach einem Patch von Vasilis SV1DPJ.</li>
+<li><strong>Der Logger bekommt den gesendeten Text zurück</strong>,
+Zeichen für Zeichen wie von MMTTY. Auch Fenster C und sein DXLog-Fenster
+zeigen ihn sofort.</li>
+<li><strong>Ein Makro während des PTT-Nachlaufs</strong> setzt die
+laufende Sendung fort. Über TCI und Soundkarte ging es bisher verloren,
+und der Logger wartete bis Esc.</li>
+<li><strong>Der PTT-Nachlauf gilt auch nach Stop / Esc</strong> (TCI und
+Soundkarte): Die Töne enden sofort, PTT bleibt für die eingestellte Zeit
+in Stille an. Der Rest des abgebrochenen Textes geht nicht mehr am
+Anfang der nächsten Sendung hinaus.</li>
+<li><strong>Settings</strong>: Receive from steht an erster Stelle;
+Felder, die der gewählte Ein- oder Ausgang nicht benutzt, sind
+ausgegraut.</li>
+</ul>
 <p><strong>Neu in 1.2.3:</strong></p>
 <ul>
 <li><strong>Mark 915 Hz</strong> (Elecraft K3) in der Preset-Liste.</li>
@@ -343,17 +362,17 @@ richtig gelesene Rufzeichen, 17–36 % weniger falsche.</li>
 </thead>
 <tbody>
 <tr class="odd">
-<td>Audio input</td>
-<td>Soundkarte für den Empfang</td>
-</tr>
-<tr class="even">
-<td>Channel</td>
-<td>L+R, Left, Right (SO2R) oder Stereo RX (zwei Antennen, siehe
-unten)</td>
-</tr>
-<tr class="odd">
 <td>Receive from</td>
 <td>Sound card oder TCI</td>
+</tr>
+<tr class="even">
+<td>Audio input</td>
+<td>Soundkarte für den Empfang; bei TCI ausgegraut</td>
+</tr>
+<tr class="odd">
+<td>Channel</td>
+<td>L+R, Left, Right (SO2R) oder Stereo RX (zwei Antennen, siehe unten);
+bei TCI ausgegraut</td>
 </tr>
 <tr class="even">
 <td>Transmit via</td>
@@ -363,7 +382,8 @@ AFSK-Einstellungen (Abschnitt 6.7)</td>
 </tr>
 <tr class="odd">
 <td>Box port (FSK)</td>
-<td>COM-Port der EasyFSK-Box oder des WinKeyers</td>
+<td>COM-Port der EasyFSK-Box oder des WinKeyers, oder der FSK-Port des
+microHAM Routers</td>
 </tr>
 <tr class="even">
 <td>TCI server</td>
@@ -743,8 +763,8 @@ ms). Der Ton beginnt mit einem Stoppbit (1,5 Bit Mark) und endet mit dem
 letzten Stoppbit.</li>
 <li>PTT fällt erst, wenn der gepufferte Ton ausgespielt ist (meist
 50–100 ms), das letzte Zeichen wird nicht abgeschnitten. Stop oder Esc
-im Logger bricht die Töne sofort ab, PTT fällt nach dem Ausspielen der
-Puffer.</li>
+im Logger bricht die Töne sofort ab, PTT bleibt noch für den Nachlauf
+und bis zum Ausspielen der Puffer.</li>
 <li><strong>Using VAC (PTT +300 ms)</strong>: ankreuzen, wenn der Ton
 über ein virtuelles Kabel (VAC) zum SDR geht. Das SDR liest das Kabel
 nur beim Senden, das Textende bliebe nach dem Abfallen von PTT darin und
@@ -784,6 +804,29 @@ als „599 PPQ“.</li>
 als CR CR LF LTRS. Stop / Esc vom Logger leert seinen Puffer und beendet
 das Senden sofort.</li>
 </ol>
+</section>
+<section id="69-fsk-senden-über-microham" class="level3">
+<h3>6.9 FSK-Senden über microHAM</h3>
+<p>microHAM-Interfaces (microKEYER, MK2R und andere mit FSK-Kanal)
+tasten FSK über einen virtuellen Port, den der microHAM Router
+anlegt.</p>
+<ol type="1">
+<li>Im Router einen virtuellen Port anlegen, dem Kanal
+<strong>FSK</strong> zuweisen und daneben <strong>PTT</strong> ankreuzen
+(PTT läuft über die RTS-Leitung). „Strict bps“ ausgeschaltet
+lassen.</li>
+<li>Settings → Transmit via: <strong>microHAM (FSK)</strong>, Box port
+(FSK): dieser Port. Der Logger darf ihn nicht geöffnet haben.</li>
+<li>PTT lead / tail kommen aus Settings. Die Geschwindigkeit folgt der
+RTTY-Geschwindigkeit, immer 5 Bit und 1,5 Stoppbits.</li>
+<li>Tastet das Funkgerät Mark und Space vertauscht, die Polarität im
+Router oder im Funkgerät umkehren. <strong>Rev</strong> in IonoTTY wirkt
+nicht auf FSK über microHAM.</li>
+<li>Stop / Esc vom Logger beendet das Senden sofort.</li>
+</ol>
+<p>Die Option ist für microHAM gedacht. Gewöhnliche USB-COM-Adapter
+können oft keine 45 Bd mit 5 Bit; „cannot open“ unter dem TX-Text
+bedeutet, dass der Port belegt ist oder diese Einstellung ablehnt.</p>
 </section>
 </section>
 <section id="7-fehlersuche" class="level2">
