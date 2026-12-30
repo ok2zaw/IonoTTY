@@ -30,6 +30,17 @@ MOD = os.environ.get("TCI_EMU_MOD", "digu").encode()   # e.g. digl to test the m
 VFO = os.environ.get("TCI_EMU_VFO", "14085000").encode()
 send(1, b"protocol:ExpertSDR3,1.9;device:SunSDR2PRO;trx_count:2;vfo:0,0," + VFO + b";modulation:0," + MOD + b";ready;")
 state = {"audio": False, "tx": False, "stop": False}
+# TCI_EMU_BUF=n: play TX audio n blocks late, as an SDR does; what is left
+# when TRX goes off stays and plays at the next TRX on ("air" log lines)
+BUF = int(os.environ.get("TCI_EMU_BUF", "0"))
+fifo = []; air = {"on": 0.0, "run": False, "loud": None}
+def play():
+    if not air["run"] and len(fifo) < BUF: return
+    air["run"] = True
+    b = fifo.pop(0) if fifo else [0.0]
+    loud = max(abs(v) for v in b) > 0.01
+    if loud != air["loud"]:
+        air["loud"] = loud; lg(f"air {'TONE' if loud else 'silence'} {time.time()-air['on']:.2f} s after TRX on, {len(fifo)} blocks held")
 tx = []
 def streamer():
     pos = 0; nxt = time.time()
@@ -38,6 +49,7 @@ def streamer():
         time.sleep(max(0, nxt - time.time()))
         if state["tx"]:
             send(2, hdr(12000, 2048, 3))                     # TxChrono
+            if BUF: play()
         elif state["audio"]:
             blk = rx[pos:pos + 1024]; pos = (pos + 1024) % (len(rx) - 1024)
             if FMT == 0: data = array.array("h", [int(v * 32767) for x in blk for v in (x, x)]).tobytes()
@@ -66,6 +78,7 @@ try:
                 lc = cmd.lower()
                 if lc.startswith("audio_start"): state["audio"] = True
                 elif lc.startswith("trx:0,true"):
+                    air.update(on=time.time(), run=False, loud=None); lg(f"held from before: {len(fifo)}, loud {sum(max(map(abs, b)) > 0.01 for b in fifo)}")
                     state["tx"] = True; send(1, b"trx:0,true;")
                 elif lc.startswith("trx:0,false"):
                     state["tx"] = False; send(1, b"trx:0,false;")
@@ -74,6 +87,7 @@ try:
             if f[6] == 2:
                 vals = array.array("f"); vals.frombytes(d[64:64 + 4 * f[5]])
                 tx.extend(vals[::2])
+                if BUF: fifo.append(vals[::2])
         elif op == 8: break
 except (EOFError, ConnectionError, OSError) as e:
     lg(f"closed {e}")

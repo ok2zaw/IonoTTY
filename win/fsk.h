@@ -16,8 +16,9 @@
  * fsk_open_serial() runs an emulator of the box protocol above in its own
  * thread. Baudot (core/tx.c) is written as 5-bit UART characters, about one
  * character ahead of the air; PTT is RTS of the same port (tick "PTT" next
- * to the FSK port in the Router). A character is echoed when it goes to the
- * port, so text dropped by an abort is not echoed. FSK_EV_RX carries the
+ * to the FSK port in the Router). A character is echoed when it is the next
+ * to go to the port (rtx_report), so a logger that waits for the echo has
+ * time to answer, and an abort leaves at most two echoed ones unsent. FSK_EV_RX carries the
  * number of '[' handled so far (see fsk_rx_stale).
  */
 #ifndef FSK_H

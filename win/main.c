@@ -4153,6 +4153,7 @@ enum { TXS_RX = 0, TXS_ON, TXS_DRAIN };
 static int    g_txs;                /* main thread                         */
 static int    g_tx_pending;         /* chars handed over, not yet keyed    */
 #define TX_ABORT_DROP_MS 250
+static int    g_aborting;           /* AFSK stopped, PTT until the tones held downstream are out */
 static DWORD  g_abort_t;            /* the last abort, or character dropped after it; 0 none */
 static char   g_boxq[4096];         /* EasyFSK: characters not echoed yet  */
 static int    g_boxn;
@@ -4282,9 +4283,9 @@ static void tx_bufcount(void) {
 }
 
 
-/* the same for the microHAM port; its echo comes as a character starts */
+/* the same for the microHAM port; its echo has left out the one that may wait */
 static void fsk_bufcount(void) {
-  if (g_pmap && fsk_serial()) InterlockedExchange(&g_pmap->txBuffCount, g_tx_pending > 1 ? g_tx_pending - 1 : 0);
+  if (g_pmap && fsk_serial()) InterlockedExchange(&g_pmap->txBuffCount, g_tx_pending);
 }
 
 /* ---- AFSK to a sound card (tx_out 3) -----------------------------------------
@@ -4350,7 +4351,7 @@ static void afsk_fill(float *mono, int n, int rate, double amp, UINT done_msg, W
     /* the echoes before "the tail has gone out": with both in one block
      * the last character came after tx_finish and was never shown */
     char st[64];
-    const int ns = afsk_started(g_afsk, st, (int)sizeof st);
+    const int ns = afsk_reported(g_afsk, g_rtx, st, (int)sizeof st);
     for (int i = 0; i < ns; i++) PostMessageW(g_hwnd, WM_TXUP, 3, (unsigned char)st[i]);
     for (int i = 0; i < ne; i++) PostMessageW(g_hwnd, WM_TXUP, 2, (unsigned char)echo[i]);
     if (!on && !g_tx_done_posted) {
@@ -4503,6 +4504,11 @@ static void ptt_set(int on) {
 }
 
 /* the box's PA lead + PTT lead, as it last reported them */
+/* how long after the last tone the SDR may still play what it holds */
+static UINT tci_drain_ms(void) {
+  return g_txt_rate ? (UINT)(4000.0 * g_txt_len / g_txt_rate) + 150 : 300;
+}
+
 static int box_lead_ms(void) {
   if (S.afsk_ptt != PTT_EASYFSK || !g_fsk) return 0;
   FskCfg c;
@@ -4724,6 +4730,7 @@ static void tx_finish(void) {
   if (S.tx_out == 3 && g_ptt_on && !g_tune) ptt_set(0);
   const int was = g_txs != TXS_RX;
   g_txs = TXS_RX;
+  g_aborting = 0;
   g_tx_pending = 0;
   if (!g_tune) set_tx(0);
   if (was) {
@@ -4773,7 +4780,8 @@ static void tx_begin(void) {
     g_tx_end = 0;
     /* the tail may be out already (the SDR or the sound card playing out
      * what it holds, or the box ending): start again, PTT stays */
-    const int restart = afsk_tx() && !g_tci_tx;
+    const int restart = afsk_tx() && (!g_tci_tx || g_aborting);
+    if (g_aborting) { g_aborting = 0; g_abort_t = 0; g_tx_pending = 0; }
     if (restart) afsk_begin_locked(0);
     LeaveCriticalSection(&g_txlock);
     if (restart) {
@@ -4824,7 +4832,7 @@ static void tx_begin(void) {
 
 static void tx_char(int c) {
   if (c >= 'a' && c <= 'z') c -= 32;
-  if (!rtx_sendable(c)) return;
+  if (!rtx_sendable(c) || g_aborting) return;
   /* the rest of a text the host was still sending when it was stopped: not
    * kept for the start of the next transmission. A pause ends it. */
   if (g_txs == TXS_RX && g_abort_t) {
@@ -4879,6 +4887,7 @@ static void tx_drained(void) {
 }
 
 static void tx_abort(void) {
+  if (g_aborting) return;             /* stopped already, PTT about to drop */
   if (g_txs != TXS_RX) { g_abort_t = GetTickCount(); if (!g_abort_t) g_abort_t = 1; }
   tune_cancel();                      /* Stop, or the logger's abort, ends Tune too */
   if (fsk_text() && g_fsk) fsk_write(g_fsk, "\\", 1);
@@ -4889,25 +4898,40 @@ static void tx_abort(void) {
     if (g_rtx) rtx_clear(g_rtx);
     if (g_afsk) afsk_abort(g_afsk);
     LeaveCriticalSection(&g_txlock);
-    if (S.tx_out == 1 && g_txs != TXS_RX) tci_cmd(g_tci, "TRX:0,false;");
-    if (S.tx_out == 3 && g_txs != TXS_RX && S.afsk_ptt == PTT_EASYFSK && g_fsk) fsk_write(g_fsk, "\\", 1);
   }
-  /* sound card with PTT of its own: the tones fade out at once, but PTT
-   * stays until what the output holds has played out (WM_TXDRAIN, then
-   * ID_T_DRAIN). Dropped earlier, the rest of the text waited in a virtual
-   * cable / SDR driver and went out at the start of the next TX. */
-  if (S.tx_out == 3 && g_txs != TXS_RX && S.afsk_ptt != PTT_EASYFSK && g_odev_ok) {
+  /* AFSK: the tones fade out at once, but PTT stays until what the output
+   * (WM_TXDRAIN, then ID_T_DRAIN) or the SDR (WM_TXUP 1, then ID_T_TCIEND)
+   * holds has played out. Dropped earlier, the rest of the text waited in a
+   * virtual cable, the driver or the SDR and went out at the start of the
+   * next TX, in its PTT lead. */
+  if (afsk_tx() && g_txs != TXS_RX && (S.tx_out == 1 ? tci_up(g_tci) : g_odev_ok)) {
+    g_aborting = 1;
     EnterCriticalSection(&g_txlock);
     g_tx_end = 1;
     const int rendering = g_tci_tx && g_afsk && g_afsk_started;
     if (!rendering) g_tci_tx = 0;
     LeaveCriticalSection(&g_txlock);
     g_txs = TXS_DRAIN;
-    if (!rendering) SetTimer(g_hwnd, ID_T_DRAIN, (UINT)out_drain_ms(), NULL);
-    tci_log("AFSK: abort, PTT po dohrani (%d ms)", out_drain_ms());
+    if (S.tx_out == 1) {
+      /* while rendering: only in case no chrono comes any more */
+      SetTimer(g_hwnd, ID_T_TCIEND, rendering ? 1500 : tci_drain_ms(), NULL);
+      tci_log("AFSK: abort, TRX off po dohrani");
+    } else {
+      if (!rendering) SetTimer(g_hwnd, ID_T_DRAIN, (UINT)out_drain_ms(), NULL);
+      tci_log("AFSK: abort, PTT po dohrani (%d ms)", out_drain_ms());
+    }
     tx_status();
     return;
   }
+  tx_finish();
+}
+
+/* the output is about to change or close: no waiting for what it holds */
+static void tx_abort_now(void) {
+  tx_abort();
+  if (g_txs == TXS_RX) return;
+  if (S.tx_out == 1) tci_cmd(g_tci, "TRX:0,false;");
+  if (S.tx_out == 3 && S.afsk_ptt == PTT_EASYFSK && g_fsk) fsk_write(g_fsk, "\\", 1);
   tx_finish();
 }
 
@@ -4971,7 +4995,8 @@ static void tune_off(void) {          /* ID_T_TUNEOFF */
 }
 
 /* As MMTTY: the host gets the transmitted text back (TXM_CHAR), each
- * character as it starts. ini tx_host_echo=0 turns it off. */
+ * character when it is the next to be keyed (rtx_report), with a box when
+ * the box echoes it. ini tx_host_echo=0 turns it off. */
 static void host_echo(int c) { if (S.host_echo) post_app(TXM_CHAR, c); }
 
 /* The EasyFSK box prints more than echoes (the newline before "cmd:", its
@@ -4989,7 +5014,7 @@ static int box_echoed(int c) {
 
 static void tx_echo(int c) {
   if (g_tx_pending > 0) g_tx_pending--;
-  /* AFSK: already when it started */
+  /* AFSK: already before it started */
   if (S.tx_out == 2 ? box_echoed(c) : !afsk_tx()) host_echo(c);
   fsk_bufcount();
   if (c == '\r') return;
@@ -5521,7 +5546,7 @@ static LRESULT CALLBACK af_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       if (S.out_chan < 0 || S.out_chan > 2) S.out_chan = 0;
     } else if (id == ID_AF_DEV || id == ID_AF_PTT || id == ID_AF_COM) {
       tune_cancel();
-      tx_abort();
+      tx_abort_now();
       if (id == ID_AF_DEV) {
         const int sel = (int)SendDlgItemMessageW(h, ID_AF_DEV, CB_GETCURSEL, 0, 0);
         if (sel <= 0) S.out_device[0] = 0;
@@ -6101,7 +6126,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     if (w == ID_T_TUNEOFF) { tune_off(); return 0; }
     if (w == ID_T_TCIEND) {
       KillTimer(h, ID_T_TCIEND);
-      if (g_txs != TXS_RX && !g_tci_tx) { tci_cmd(g_tci, "TRX:0,false;"); tx_finish(); }
+      if (g_txs != TXS_RX && (!g_tci_tx || g_aborting)) { tci_cmd(g_tci, "TRX:0,false;"); tx_finish(); }
       return 0;
     }
     on_tick();
@@ -6206,7 +6231,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
        * after the last block cut the end of the text, and the SDR played the
        * cut-off rest at the start of the next TX. Silence answers the
        * chronos meanwhile. */
-      const UINT ms = g_txt_rate ? (UINT)(4000.0 * g_txt_len / g_txt_rate) + 150 : 300;
+      const UINT ms = tci_drain_ms();
       tci_log("TX: TRX off za %u ms (SDR dohraje buffer)", ms);
       SetTimer(h, ID_T_TCIEND, ms, NULL);
     }
@@ -6468,7 +6493,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       S.sugg_to_app = SendMessageW(h_scp2app, BM_GETCHECK, 0, 0) == BST_CHECKED;
     } else if ((id == ID_RXIN || id == ID_TXOUT || id == ID_COM) && code == CBN_SELCHANGE) {
       tune_cancel();
-      tx_abort();
+      tx_abort_now();
       S.rx_in = (int)SendMessageW(h_rxin, CB_GETCURSEL, 0, 0) == 1;
       S.tx_out = (int)SendMessageW(h_txout, CB_GETCURSEL, 0, 0);
       S.fsk_com = (int)SendMessageW(h_com, CB_GETCURSEL, 0, 0) + 1;
@@ -6535,7 +6560,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       tcilog_refresh();
     } else if (id == ID_TCIRECON && code == BN_CLICKED) {
       SetFocus(g_hwnd);               /* commits an edited address first */
-      tx_abort();
+      tx_abort_now();
       backends_reopen(1);
     } else if (id == ID_TCIADDR && code == EN_KILLFOCUS) {
       wchar_t b[160];
@@ -6605,7 +6630,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
 #ifdef IONOTTY_DEEP
     g_deep_quit = 1;
 #endif
-    tx_abort();
+    tx_abort_now();
     backends_close(0);
     if (g_dxl) { dxl_stop(g_dxl); g_dxl = NULL; }
     for (int k = 0; k < 3; k++) if (g_dxp[k]) { dxl_stop(g_dxp[k]); g_dxp[k] = NULL; }

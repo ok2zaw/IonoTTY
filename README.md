@@ -306,7 +306,8 @@ in `txBuffCount` in shared memory. Decoding pauses while transmitting.
   same port, with PTT lead / tail (`tx_lead_ms`, `tx_tail_ms`). Polarity is
   set in the Router. Abort purges the port and drops RTS.
 - While transmitting, the host gets the text back as `TXM_CHAR`, as from
-  MMTTY: with TCI, the sound card and microHAM as each character starts,
+  MMTTY: with TCI, the sound card and microHAM about one character
+  ahead of the air (a logger that waits for it has time to answer),
   with EasyFSK and WinKeyer when the box echoes it. RX text that a decoder
   prints during the TX (C is late) goes to the host after it. ini
   `tx_host_echo=0` turns both off.
@@ -497,6 +498,9 @@ shipped with the EXE).
   Vasilis SV1DPJ. The transmitted text goes back to the logger as
   `TXM_CHAR`, as from MMTTY. Fixed: characters the logger still sent after
   Stop went out at the start of the next transmission.
+  After Stop on TCI, TRX stays on until the SDR has played out what it holds
+  (about 0.5 s): its rest went out in the PTT lead of the next transmission.
+  The same with the sound card and the EasyFSK box as PTT.
   Pane C and its DXLog window show the transmitted text as it goes out; what
   C still prints of the text heard before goes in front of it (in DXLog on a
   line of its own).
