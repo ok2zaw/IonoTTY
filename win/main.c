@@ -1873,12 +1873,17 @@ static void ui_fill_devices(void) {
   SendMessageW(h_device, CB_SETCURSEL, sel, 0);
 }
 
-/* what the chosen input uses: the sound card's device and channel mean
- * nothing while the audio comes over TCI */
-static void rxin_enable(void) {
+/* Settings: only what the chosen input and output use. The sound card's
+ * device and channel mean nothing while the audio comes over TCI; the box
+ * window is for EasyFSK (also as the PTT of the sound card) and WinKeyer. */
+static void settings_enable(void) {
   EnableWindow(h_device, S.rx_in != 1);
   EnableWindow(h_source, S.rx_in != 1);
   EnableWindow(h_tciaddr, S.tx_out == 1 || S.rx_in == 1);
+  EnableWindow(h_afsk, S.tx_out == 3);
+  EnableWindow(h_com, box_port_used());
+  EnableWindow(h_efsk, fsk_box_used() || S.tx_out == 4);
+  SetWindowTextW(h_efsk, S.tx_out == 4 ? L"WinKeyer\x2026" : L"EasyFSK\x2026");
 }
 
 static void ui_sync(void) {
@@ -1902,9 +1907,7 @@ static void ui_sync(void) {
   SendMessageW(h_rxin, CB_SETCURSEL, S.rx_in, 0);
   SendMessageW(h_txout, CB_SETCURSEL, S.tx_out, 0);
   SendMessageW(h_com, CB_SETCURSEL, S.fsk_com >= 1 && S.fsk_com <= 32 ? S.fsk_com - 1 : 0, 0);
-  EnableWindow(h_com, box_port_used());
-  SetWindowTextW(h_efsk, S.tx_out == 4 ? L"WinKeyer\x2026" : L"EasyFSK\x2026");
-  rxin_enable();
+  settings_enable();
   SendMessageW(h_dxl, BM_SETCHECK, S.dxl_on ? BST_CHECKED : BST_UNCHECKED, 0);
   SendMessageW(h_top, BM_SETCHECK, S.topmost ? BST_CHECKED : BST_UNCHECKED, 0);
   SendMessageW(h_dark, BM_SETCHECK, S.dark ? BST_CHECKED : BST_UNCHECKED, 0);
@@ -6471,9 +6474,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       S.fsk_com = (int)SendMessageW(h_com, CB_GETCURSEL, 0, 0) + 1;
       audio_start();
       backends_open();
-      EnableWindow(h_com, box_port_used());
-      SetWindowTextW(h_efsk, S.tx_out == 4 ? L"WinKeyer\x2026" : L"EasyFSK\x2026");
-      rxin_enable();
+      settings_enable();
       af_win_refresh();
       wk_win_refresh();
     } else if (id >= ID_DXP0 && id < ID_DXP0 + 3 && code == BN_CLICKED) {
