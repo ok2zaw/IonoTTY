@@ -28,7 +28,9 @@ FMT = 0 if os.environ.get("TCI_EMU_FMT") == "int16" else 3        # TCI: 0 int16
 def hdr(rate, length, typ, fmt=3): return struct.pack("<16I", 0, rate, fmt, 0, 0, length, typ, 2, *([0] * 8))
 MOD = os.environ.get("TCI_EMU_MOD", "digu").encode()   # e.g. digl to test the mirrored spectrum
 VFO = os.environ.get("TCI_EMU_VFO", "14085000").encode()
-send(1, b"protocol:ExpertSDR3,1.9;device:SunSDR2PRO;trx_count:2;vfo:0,0," + VFO + b";modulation:0," + MOD + b";ready;")
+OFFS = os.environ.get("TCI_EMU_OFFS")                 # e.g. 1500: the DIGL / DIGU offset
+VER = os.environ.get("TCI_EMU_VER", "1.9").encode()
+send(1, b"protocol:ExpertSDR3," + VER + b";device:SunSDR2PRO;trx_count:2;vfo:0,0," + VFO + b";modulation:0," + MOD + b";ready;")
 state = {"audio": False, "tx": False, "stop": False}
 # TCI_EMU_BUF=n: play TX audio n blocks late, as an SDR does; what is left
 # when TRX goes off stays and plays at the next TRX on ("air" log lines)
@@ -85,6 +87,7 @@ try:
                 lg(f"cmd {cmd}")
                 lc = cmd.lower()
                 if lc.startswith("audio_start"): state["audio"] = True
+                elif OFFS and lc in ("digl_offset", "digu_offset"): answer((lc + ":" + OFFS + ";").encode())
                 elif lc.startswith("trx:0,true"):
                     air.update(on=time.time(), run=False, loud=None); lg(f"held from before: {len(fifo)}, loud {sum(max(map(abs, b)) > 0.01 for b in fifo)}")
                     state["tx"] = True; answer( b"trx:0,true;")

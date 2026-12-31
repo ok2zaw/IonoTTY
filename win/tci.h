@@ -27,7 +27,11 @@ typedef void (*TciTxFn)(void *user, float *lr, int n, int rate);
 enum { TCI_EV_UP = 1, TCI_EV_DOWN = 2, TCI_EV_TRX = 3 /* lParam = 1 TX, 0 RX */,
        TCI_EV_MODE = 4 /* lParam = 1 LSB/DIGL (audio mirrored against RF), 0 other */,
        TCI_EV_VFO = 5  /* lParam = TRX 0 VFO A, Hz */,
-       TCI_EV_VFOB = 6 /* lParam = TRX 0 VFO B, Hz */ };
+       TCI_EV_VFOB = 6 /* lParam = TRX 0 VFO B, Hz */,
+       /* The radio's Offset of DIGL / DIGU, Hz: its VFO shows the frequency of
+        * that audio tone, not the carrier. lParam = -1 mode without it, -2 not
+        * known (TCI before 1.9), else the offset. */
+       TCI_EV_OFFS = 7 };
 
 /* Starts the network thread; it connects, and reconnects every 3 s. */
 Tci  *tci_start(const char *host, int port, int rx_audio, HWND hwnd, UINT msg,

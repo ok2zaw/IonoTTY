@@ -123,6 +123,7 @@ struct Tci {
   CRITICAL_SECTION slock;
   char   server[64];
   char   mode[16];          /* MODULATION of TRX 0, lower case ("digl") */
+  int    offs[2];           /* DIGL_OFFSET, DIGU_OFFSET + 1; 0 = not known */
   unsigned rng;
   /* incoming message being assembled */
   unsigned char *msgbuf;
@@ -201,6 +202,11 @@ const char *tci_mode(const Tci *t) { return t ? t->mode : ""; }
 
 /* lower sideband: the audio is mirrored against RF (higher RF = lower audio) */
 static int mode_is_lsb(const char *m) { return !strcmp(m, "lsb") || !strcmp(m, "digl") || !strcmp(m, "cwl"); }
+
+static void post_offs(Tci *t) {
+  const int l = !strcmp(t->mode, "digl");
+  post(t, TCI_EV_OFFS, !l && strcmp(t->mode, "digu") ? -1 : t->offs[!l] ? t->offs[!l] - 1 : -2);
+}
 
 static void tick(Tci *t);
 
@@ -393,6 +399,11 @@ static void on_command(Tci *t, char *c) {
     ws_send(t, 1, "MODULATION:0;", 13);        /* ask, in case it was not sent yet */
     ws_send(t, 1, "VFO:0,0;", 8);
     ws_send(t, 1, "VFO:0,1;", 8);
+    const char *v = strrchr(t->server, ' ');   /* "expertsdr3 1.9": older ones do not know these */
+    if (v && atof(v + 1) >= 1.9) {
+      ws_send(t, 1, "DIGL_OFFSET;", 12);
+      ws_send(t, 1, "DIGU_OFFSET;", 12);
+    }
   } else if (!strcmp(c, "vfo") && arg) {
     /* "vfo:0,0,14085000" — TRX 0, channel A (1 = B), Hz */
     if (arg[0] == '0' && arg[1] == ',' && (arg[2] == '0' || arg[2] == '1') && arg[3] == ',') {
@@ -404,7 +415,11 @@ static void on_command(Tci *t, char *c) {
     if (arg[0] == '0' && arg[1] == ',') {
       snprintf(t->mode, sizeof t->mode, "%s", arg + 2);
       post(t, TCI_EV_MODE, mode_is_lsb(t->mode));
+      post_offs(t);
     }
+  } else if ((!strcmp(c, "digl_offset") || !strcmp(c, "digu_offset")) && arg) {
+    const int o = atoi(arg);
+    if (o >= 0 && o <= 4000) { t->offs[c[3] == 'u'] = o + 1; post_offs(t); }
   } else if (!strcmp(c, "trx") && arg) {
     if (arg[0] == '0' && arg[1] == ',') post(t, TCI_EV_TRX, strncmp(arg + 2, "true", 4) == 0);
   }
@@ -646,6 +661,7 @@ static DWORD WINAPI net(LPVOID arg) {
       if (t->stop) { g_bye = GetTickCount(); if (!g_bye) g_bye = 1; }
       t->server[0] = 0;
       t->mode[0] = 0;
+      t->offs[0] = t->offs[1] = 0;
       post(t, TCI_EV_DOWN, 0);
       if (!t->stop) tci_log("Odpojeno (RX audio ramcu celkem %u)", t->rx_total);
     }

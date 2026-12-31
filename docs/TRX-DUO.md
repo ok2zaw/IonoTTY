@@ -59,6 +59,13 @@ to several, separated by a space (`127.0.0.1:12060 127.0.0.1:12061`).
 A radio in FSK often shows the mark frequency instead of the carrier: tick
 *N1MM's frequency is the mark* and the SDR is set so that it falls on the mark.
 
+ExpertSDR's DIGL and DIGU are LSB and USB with the VFO moved by an *Offset*
+(Options, Device, TX): the VFO shows the RF of that audio tone. With mark 2125,
+shift 170 and Offset 1500 the pair's middle lies 710 Hz below the VFO; with
+Offset 2125 the VFO shows the mark. The carrier = VFO + Offset in DIGL, VFO -
+Offset in DIGU. IonoTTY reads it over TCI from protocol 1.9 on; for an older
+one, and for N1MM with such a radio, type it into *DIGL/U offset*.
+
 IonoTTY only listens to N1MM, it does not tune the radio.
 
 ## The band window
