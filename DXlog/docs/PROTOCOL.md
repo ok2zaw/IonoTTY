@@ -44,7 +44,7 @@ Requests (any number in one datagram):
 | `src1`, `src2` | what VFO A / B follows: `here`, `tci`, `n1mm`, `dxlog` |
 | `hz1`, `hz2` | sets VFO A / B; ignored while it follows something |
 | `mode` | `A`, `B`, `AS`, `BS` (S = Stereo RX, opens its window) |
-| `vfo` | `A`, `B`: the other VFO, one antenna or Stereo RX stays, no window comes up |
+| `vfo` | `A`, `B`: that VFO as it was left, with one antenna or Stereo RX; no window comes up |
 | `ant` | `1`, `2` |
 | `show` | `band`, `sdr`, `main`: brings that window up |
 

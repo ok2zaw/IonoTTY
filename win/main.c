@@ -148,6 +148,7 @@ typedef struct {
   int     sdr_hz[2], sdr_lsb[2]; /* each VFO's dial when nothing leads it  */
   int     sdr_follow[2];         /* who leads it: 0 nobody, 1 the radio's same VFO over TCI, 2 N1MM's radio 1 / 2, 3 DXLog's, from its SDR window */
   int     sdr_ant;               /* the antenna outside Stereo RX: 1 IN1, 2 IN2 */
+  int     sdr_stereo[2];         /* what a VFO was left in: 1 = Stereo RX (the current one: see source) */
   int     n1mm_port;             /* where N1MM's RadioInfo comes (UDP)     */
   int     dig_offs;              /* the radio's Offset in DIGL / DIGU, Hz; -1 = as TCI says */
   int     dig_mark;              /* the Offset is the mark of Settings, whatever that is */
@@ -335,6 +336,8 @@ static void settings_load(void) {
     if (S.sdr_follow[v] < 0 || S.sdr_follow[v] > 3) S.sdr_follow[v] = 0;
   }
   S.sdr_ant = ini_get_i(L"sdr_antenna", S.source == 2 ? 2 : 1) == 2 ? 2 : 1;
+  S.sdr_stereo[0] = ini_get_i(L"sdr_stereo_a", 0) != 0;
+  S.sdr_stereo[1] = ini_get_i(L"sdr_stereo_b", 0) != 0;
   S.n1mm_port = ini_get_i(L"n1mm_port", N1MM_PORT);
   if (S.n1mm_port < 1025 || S.n1mm_port > 65535) S.n1mm_port = N1MM_PORT;
   S.dig_offs = ini_get_i(L"radio_dig_offset", -1);
@@ -476,6 +479,8 @@ static void settings_save(void) {
   WritePrivateProfileStringW(g_sec, L"sdr_host", S.sdr_host, g_ini);
   ini_set_i(L"sdr_vfo", S.sdr_vfo);
   ini_set_i(L"sdr_antenna", S.sdr_ant);
+  ini_set_i(L"sdr_stereo_a", S.sdr_vfo == 0 ? S.source == 3 : S.sdr_stereo[0]);
+  ini_set_i(L"sdr_stereo_b", S.sdr_vfo == 1 ? S.source == 3 : S.sdr_stereo[1]);
   ini_set_i(L"n1mm_port", S.n1mm_port);
   ini_set_i(L"n1mm_freq_is_mark", S.n1mm_mark);
   ini_set_i(L"radio_dig_offset", S.dig_offs);
@@ -4204,9 +4209,11 @@ static void sdr_khz_read(HWND f, int v) {
 }
 
 /* What is decoded here: a VFO, from antenna 1, 2 or both (source 3). */
+static int g_sdr_quiet;                      /* the choice is DXLog's, not a click: no window comes up */
 static void sdr_choose(int vfo, int source) {
   const int was = spec_mirrored(), stereo = source == 3 && S.source != 3;
   if (vfo != S.sdr_vfo) {
+    S.sdr_stereo[S.sdr_vfo] = S.source == 3;
     S.sdr_vfo = vfo;
     sdr_listen(g_sdr, vfo);
 #ifdef IONOTTY_DIV
@@ -4223,7 +4230,7 @@ static void sdr_choose(int vfo, int source) {
   sdr_win_refresh();
 #ifdef IONOTTY_DIV
   div_win_values();
-  if (stereo && !g_div_w) div_show();
+  if (stereo && !g_div_w && !g_sdr_quiet) div_show();
 #else
   (void)stereo;
 #endif
@@ -4870,8 +4877,12 @@ static void ctl_do(const char *t) {
 #endif
     chosen = 1;
   }
-  if (sdrctl_get(t, "vfo", b, sizeof b) && (b[0] == 'A' || b[0] == 'B') && S.sdr_vfo != (b[0] == 'B'))
-    sdr_choose(b[0] == 'B', S.source);       /* DXLog changed radios: one antenna or Stereo stays, no window comes up */
+  if (sdrctl_get(t, "vfo", b, sizeof b) && (b[0] == 'A' || b[0] == 'B') && S.sdr_vfo != (b[0] == 'B')) {
+    g_sdr_quiet = 1;                         /* DXLog changed radios: the other VFO as it was left */
+    sdr_choose(b[0] == 'B', S.sdr_stereo[b[0] == 'B'] ? 3 : S.sdr_ant);
+    g_sdr_quiet = 0;
+    chosen = 1;
+  }
   if (sdrctl_get(t, "show", b, sizeof b)) {
     if (!strcmp(b, "band")) { if (!g_pan_w) pan_show(); ctl_raise(g_pan_w); }
     else if (!strcmp(b, "sdr")) { if (!g_sdr_w) sdr_show(); ctl_raise(g_sdr_w); }
