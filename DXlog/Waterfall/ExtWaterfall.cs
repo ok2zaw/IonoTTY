@@ -500,13 +500,26 @@ namespace DXLog.net
                         g.CompositingMode = CompositingMode.SourceOver;
                     }
                     DrawAxis(g, r, c, font, w, sh, ah);
-                    if (sh == 0 && r.Of != "") TextRenderer.DrawText(g, r.Of, font, new Point(1, wt + 1), c.Mark, c.Bg);
+                    if (sh == 0 && r.Of != "") VfoBadge(g, r.Of, wt);
                     if (r.Tx) Badge(g, "TX signal", font, c, w, sh > 0 ? 2 : wt + 2);
                 }
                 if (_busy) Message(g, "UDP port " + UdpPort + " is used by another program or window.\nRight-click: UDP port…", font, w, h);
                 else if (!_live)
                     Message(g, "No spectrum from IonoTTY on UDP port " + UdpPort
                         + ".\n" + _hint, font, w, h);
+            }
+        }
+
+        // stejné barvy jako štítek v okně s textem (Sdr/ExtVfo.cs)
+        private static int VfoBadge(Graphics g, string s, int y)
+        {
+            using (var f = new Font("Segoe UI", 9f, FontStyle.Bold))
+            {
+                Size z = TextRenderer.MeasureText(g, s, f);
+                using (var b = new SolidBrush(s.EndsWith("B") ? Color.FromArgb(24, 135, 70) : Color.FromArgb(35, 105, 205)))
+                    g.FillRectangle(b, 0, y, z.Width + 2, z.Height + 2);
+                TextRenderer.DrawText(g, s, f, new Point(1, y + 1), Color.White);
+                return z.Width + 2;
             }
         }
 
@@ -578,8 +591,7 @@ namespace DXLog.net
             int x0 = 0;
             if (r.Of != "")
             {
-                TextRenderer.DrawText(g, r.Of, font, new Point(0, 0), c.Mark);
-                x0 = TextRenderer.MeasureText(g, r.Of, font).Width;
+                x0 = VfoBadge(g, r.Of, 0) + 2;
             }
             if (h >= 60) TextRenderer.DrawText(g, r.DivDb.ToString("0.#", CultureInfo.InvariantCulture) + " dB/div", font, new Point(x0, 0), c.Text);
         }

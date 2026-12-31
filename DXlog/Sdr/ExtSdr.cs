@@ -1,6 +1,6 @@
 // ExtSdr.cs – Custom Form pro DXLog.net: ovládání SDR (TRX-DUO), ze kterého
 // přijímá IonoTTY. Volby VFO A / B a Stereo A / B, anténa, kmitočet obou VFO a
-// kdo ho vede. Okno posílá IonoTTY kmitočty rádií z DXLogu, takže SDR sleduje
+// zisk ze sterea. Koho VFO sledují, se volí jen v IonoTTY. Okno posílá IonoTTY kmitočty rádií z DXLogu, takže SDR sleduje
 // rádio i bez TCI. Popis zpráv: win/sdrctl.h a DXlog/docs/PROTOCOL.md.
 //
 // Build: .NET Framework 4.8, x86, reference na DXLog.net.exe (build.bat).
@@ -58,9 +58,9 @@ namespace DXLog.net
         private Button _ant, _band;
         private readonly Label[] _name = new Label[2], _side = new Label[2];
         private readonly TextBox[] _khz = new TextBox[2];
-        private readonly Button[] _src = new Button[2];
         private Label _status;
-        private ContextMenuStrip _menu, _srcMenu;
+        private GainBar _bar;
+        private ContextMenuStrip _menu;
         private ToolTip _tip;
 
         public ExtSdr() { BuildUi(); }
@@ -88,7 +88,7 @@ namespace DXLog.net
             Text = Title;
             FormID = CusFormID;
             Name = "ExtSdrIonoTTY";              // DXLog rozlišuje okna podle Name a FormID
-            ClientSize = new Size(390, 112);
+            ClientSize = new Size(390, 88);
             LoadConfig();
             _tip = new ToolTip();
             string[] mt = { "VFO A", "VFO B", "Stereo A", "Stereo B" };
@@ -111,15 +111,15 @@ namespace DXLog.net
                 _khz[v].MouseUp += (s, e) => { if (!_khz[k].ReadOnly && _khz[k].SelectionLength == 0) _khz[k].SelectAll(); };
                 _khz[v].LostFocus += (s, e) => ShowState();
                 _khz[v].MouseWheel += (s, e) => Step(k, Math.Sign(e.Delta));
-                _tip.SetToolTip(_khz[v], "Type kHz and Enter, or turn the wheel (100 Hz, with Ctrl 1 kHz), when it is \"set here\"");
-                _src[v] = new Button { FlatStyle = FlatStyle.Flat, TabStop = false, UseMnemonic = false };
-                _src[v].Click += (s, e) => { _tip.Hide(_src[k]); FillSrcMenu(k); _srcMenu.Show(_src[k], 0, _src[k].Height); };
-                _tip.SetToolTip(_src[v], "Which dial this VFO follows");
-                Controls.AddRange(new Control[] { _name[v], _khz[v], _side[v], _src[v] });
+                Controls.AddRange(new Control[] { _name[v], _khz[v], _side[v] });
             }
             _status = new Label { AutoSize = false, TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false };
             Controls.Add(_status);
-            _srcMenu = new ContextMenuStrip();
+            _bar = new GainBar();
+            _tip.SetToolTip(_bar, "Stereo RX: what combining the two antennas gives over the better one.\n"
+                + "Green, right of the line (+): it helps. Red, left of it (\u2212): it is worse than one antenna.\n"
+                + "\u2013: no station yet, or a mode with a fixed phase (Manual, Sum), which is not measured.");
+            Controls.Add(_bar);
             _menu = new ContextMenuStrip();
             _menu.Opening += (s, e) => { FillMenu(); e.Cancel = false; };
             FillMenu();
@@ -148,17 +148,23 @@ namespace DXLog.net
                 sum += part[i];
             }
             y += h + 4;
+            int kw = TextRenderer.MeasureText("00000.00", _khz[0].Font).Width + 8, lsb = TextRenderer.MeasureText("LSB", Font).Width + 4;
+            bool one = w >= 2 * (m + 24 + kw + lsb);     // obě VFO vedle sebe, v úzkém okně pod sebou
             for (int v = 0; v < 2; v++)
             {
-                int kw = TextRenderer.MeasureText("00000.00", _khz[v].Font).Width + 8, sw = TextRenderer.MeasureText("LSB", Font).Width + 4;
-                _name[v].SetBounds(m, y, 18, h);
-                _khz[v].SetBounds(m + 20, y + (h - _khz[v].Height) / 2, kw, h);
-                _side[v].SetBounds(m + 24 + kw, y, sw, h);
-                int x = m + 28 + kw + sw;
-                _src[v].SetBounds(x, y, Math.Max(60, w - m - x), h);
-                y += h + 3;
+                int x = m + (one && v == 1 ? (w - m) / 2 : 0), xe = one && v == 0 ? m + (w - m) / 2 : w;
+                _name[v].SetBounds(x, y, 18, h);
+                _khz[v].SetBounds(x + 20, y + (h - _khz[v].Height) / 2, kw, h);
+                _side[v].SetBounds(x + 24 + kw, y, Math.Max(lsb, xe - x - 26 - kw), h);
+                if (!one || v == 1) y += h + 3;
             }
-            _status.SetBounds(m, y, w - 2 * m, Math.Max(h - 4, ClientSize.Height - y - 2));
+            int sh = Math.Max(h - 4, Math.Min(h + 4, ClientSize.Height - y - 2));
+            int st = TextRenderer.MeasureText("IN1 -100  IN2 -100 dBFS", Font).Width + 4;
+            bool beside = w - 2 * m - st >= 130;
+            _status.Tag = beside ? st : 0;               // šířka textu, když je vedle něj ukazatel
+            _status.SetBounds(m, y, _bar.Visible && beside ? st : w - 2 * m, _bar.Visible || beside ? sh : Math.Max(sh, ClientSize.Height - y - 2));
+            if (beside) _bar.SetBounds(m + st + 2, y, w - 2 * m - st - 2, sh);
+            else _bar.SetBounds(m, y + sh + 2, w - 2 * m, sh);
         }
 
         private struct Pal { public Color Bg, Text, Dim, Face, Edge, On, OnText, Field; }
@@ -189,8 +195,10 @@ namespace DXLog.net
             Pal p = P;
             BackColor = p.Bg;
             foreach (Label l in new[] { _name[0], _name[1], _side[0], _side[1], _status }) { l.BackColor = p.Bg; l.ForeColor = p.Text; }
-            for (int v = 0; v < 2; v++) { _khz[v].BackColor = p.Field; _khz[v].ForeColor = p.Text; Paint1(_src[v], false); }
+            for (int v = 0; v < 2; v++) { _khz[v].BackColor = p.Field; _khz[v].ForeColor = p.Text; }
             Paint1(_band, false);
+            _bar.Light = Light;
+            _bar.Invalidate();
         }
 
         private static void Set(Control c, string t) { if (c.Text != t) c.Text = t; }
@@ -218,15 +226,25 @@ namespace DXLog.net
                 Color fc = ro ? p.Dim : p.Text;
                 if (_khz[v].ForeColor != fc) _khz[v].ForeColor = fc;
                 if (ro || !_khz[v].Focused) Set(_khz[v], ok ? (hz / 1000.0).ToString("0.00", CultureInfo.InvariantCulture) : "");
-                Set(_side[v], ok ? Val("sb" + n) : "");
-                Set(_src[v], run ? SrcName(v, Val("src" + n)) + (Val("src" + n) != "here" && !led ? "  (no frequency yet)" : "") + "  \u25BC" : "");
-                _src[v].Enabled = run;
+                string src = Val("src" + n);
+                Set(_side[v], !ok ? "" : Val("sb" + n) + (src == "dxlog" && !led ? "  no frequency yet" : src == "dxlog" ? "" : "  " + SrcName(src)));
+                string tip = !run ? "" : src == "here"
+                    ? "Type kHz and Enter, or turn the wheel (100 Hz, with Ctrl 1 kHz).\nTo follow DXLog: right-click, SDR settings in IonoTTY."
+                    : "Follows " + (src == "dxlog" ? "DXLog radio " + n : SrcName(src)) + ". Set in IonoTTY: right-click, SDR settings.";
+                if (_tip.GetToolTip(_khz[v]) != tip) _tip.SetToolTip(_khz[v], tip);
                 bool act = mode.Length > 0 && mode[0] == 'A' + v;
                 Color nc = act ? p.On : p.Text;
                 if (_name[v].ForeColor != nc) _name[v].ForeColor = nc;
             }
             Set(_status, Status());
+            bool stereo = mode.EndsWith("S");
+            double g;
+            bool has = double.TryParse(Val("gain"), NumberStyles.Float, CultureInfo.InvariantCulture, out g);
+            _bar.Set(stereo, stereo && has ? g : double.NaN);
+            bool bar = run && Val("rx") == "run" && !(stereo && Val("same") == "1");
+            if (_bar.Visible != bar || _barOn != bar) { _barOn = bar; _bar.Visible = bar; Arrange(); }
         }
+        private bool _barOn;
 
         private string Status()
         {
@@ -237,25 +255,13 @@ namespace DXLog.net
                 case "search": return "IonoTTY is looking for the SDR\u2026";
                 case "busy": return "The SDR " + Val("ip") + " is in use by another program.";
             }
-            string s = "IN1 " + Val("in1") + "  IN2 " + Val("in2") + " dBFS";
-            if (Val("mode").EndsWith("S"))
-            {
-                if (Val("same") == "1") return "IN1 and IN2 are one input: no Stereo RX (start.sh).";
-                s += Val("gain") != "" ? "   Stereo " + (Val("gain").StartsWith("-") ? "" : "+") + Val("gain") + " dB" : "   Stereo: no station yet";
-            }
-            return s;
+            if (Val("mode").EndsWith("S") && Val("same") == "1") return "IN1 and IN2 are one input: no Stereo RX (start.sh).";
+            return "IN1 " + Val("in1") + "  IN2 " + Val("in2") + " dBFS";
         }
 
-        private static string SrcName(int v, string s)
+        private static string SrcName(string s)
         {
-            string r = v == 0 ? "1" : "2";
-            switch (s)
-            {
-                case "dxlog": return "DXLog radio " + r;
-                case "tci": return "TCI VFO " + (v == 0 ? "A" : "B");
-                case "n1mm": return "N1MM radio " + r;
-                default: return "set here";
-            }
+            return s == "tci" ? "TCI" : s == "n1mm" ? "N1MM" : s == "dxlog" ? "DXLog" : "by hand";
         }
 
         private string Val(string k)
@@ -377,7 +383,7 @@ namespace DXLog.net
             bool jump = f != 0 && _focus != 0 && f != _focus && Jump && _live;
             if (f != 0) _focus = f;
             if (jump) Send(f == 2 ? "vfo=B;" : "vfo=A;");
-            else if (moved || unchecked(now - _tSent) >= 450) Send("");
+            else if (moved || unchecked(now - _tSent) >= (_barOn && Val("mode").EndsWith("S") ? 140 : 450)) Send("");   // ukazatel zisku ať je živý
             if (moved || unchecked(now - _tOther) >= 1500)      // i druhé okno IonoTTY může sledovat DXLog
             {
                 Out(Dials(), Port1 + 1 - Which);
@@ -406,18 +412,6 @@ namespace DXLog.net
             return new ToolStripMenuItem(text, null, (s, e) => { a(); BackToLog(); }) { Checked = on };
         }
 
-        private void FillSrcMenu(int v)
-        {
-            Empty(_srcMenu);
-            string now = Val("src" + (v + 1));
-            foreach (string s in new[] { "dxlog", "tci", "n1mm", "here" })
-            {
-                string k = s;
-                _srcMenu.Items.Add(Item(s == "here" ? "Set here (type it or use the wheel)" : "Follow " + SrcName(v, s), now == s,
-                    () => Send("src" + (v + 1) + "=" + k + ";")));
-            }
-        }
-
         private void FillMenu()
         {
             Empty(_menu);
@@ -441,6 +435,60 @@ namespace DXLog.net
             ShowState();
             Send("");
             SaveConfig();
+        }
+
+        // ================= zisk ze sterea =================
+        // Jako řádek Gain v okně Stereo RX v IonoTTY: 24 dílků po 0,75 dB od -6 do
+        // +12 dB, čárka je 0. Vpravo hodnota se znaménkem.
+        private sealed class GainBar : Control
+        {
+            public bool Light;
+            private bool _on;
+            private double _db = double.NaN;
+
+            public GainBar()
+            {
+                SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint
+                    | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+                SetStyle(ControlStyles.Selectable, false);
+                TabStop = false;
+                Visible = false;
+            }
+
+            public void Set(bool stereo, double db)
+            {
+                if (_on == stereo && (_db == db || double.IsNaN(_db) && double.IsNaN(db))) return;
+                _on = stereo; _db = db;
+                Invalidate();
+            }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                Graphics g = e.Graphics;
+                g.Clear(Parent != null ? Parent.BackColor : Color.Black);
+                Color text = Light ? Color.Black : Color.FromArgb(232, 228, 218), dim = Light ? Color.DimGray : Color.FromArgb(120, 120, 120);
+                const double lo = -6, step = 0.75;
+                const int n = 24;
+                int vw = TextRenderer.MeasureText("+00.0 dB", Font).Width + 2, w = Width - vw, h = Height;
+                if (w < 2 * n) return;
+                bool has = _on && !double.IsNaN(_db);
+                using (var b = new SolidBrush(Color.FromArgb(14, 18, 26))) g.FillRectangle(b, 0, 3, w, h - 6);
+                for (int k = 0; k < n; k++)
+                {
+                    double a = lo + k * step, z = a + step;
+                    bool lit = has && (_db >= 0 ? a >= -1e-9 && a < _db : z <= 1e-9 && z > _db);
+                    Color c = z <= 1e-9 ? Color.FromArgb(235, 80, 60) : a < 2.99 ? Color.FromArgb(120, 200, 90) : Color.FromArgb(60, 230, 110);
+                    if (!lit) c = Color.FromArgb(c.R / 5 + 12, c.G / 5 + 14, c.B / 5 + 20);
+                    int x0 = 1 + (w - 2) * k / n, x1 = 1 + (w - 2) * (k + 1) / n;
+                    using (var b = new SolidBrush(c)) g.FillRectangle(b, x0, 5, x1 - x0 - 1, h - 10);
+                }
+                using (var b = new SolidBrush(Light ? Color.Black : Color.FromArgb(232, 228, 218)))
+                    g.FillRectangle(b, (w - 2) * 8 / n, 1, 1, h - 2);            // 0 dB
+                string s = !_on ? "Stereo off" : !has ? "\u2013" : (_db < 0 ? "\u2212" : "+") + Math.Abs(_db).ToString("0.0", CultureInfo.InvariantCulture) + " dB";
+                Color tc = !has ? dim : _db < -0.05 ? (Light ? Color.FromArgb(190, 40, 20) : Color.FromArgb(255, 110, 90)) : text;
+                TextRenderer.DrawText(g, s, Font, new Rectangle(w, 0, vw, h), tc,
+                    TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+            }
         }
 
         // ================= ini =================

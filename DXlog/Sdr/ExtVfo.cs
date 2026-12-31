@@ -616,6 +616,8 @@ namespace DXLog.net
             if (n == 0) return;
             string t = CusWinName + " – VFO " + s;
             if (Text != t) Text = t;
+            if (_badge != null) _badge.Set(n);
+            PositionPauseButton();
             if (n == _radio) return;
             bool first = _radio == 0;
             _radio = n;
@@ -738,6 +740,7 @@ namespace DXLog.net
         private PauseButton _pauseBtn;
         private PauseButton _menuBtn;     // ≡ vedle pauzy: menu s nastavením (pravý klik je pro QTC)
         private ContextMenuStrip _menu;
+        private VfoBadge _badge;          // čí text to je, vlevo od ≡
         private bool _paused;
         private readonly ToolTip _pauseTip = new ToolTip { InitialDelay = 300 };
 
@@ -751,6 +754,10 @@ namespace DXLog.net
             _menuBtn.Click += (o, e) => { _rclickIdx = -1; _menu?.Show(_menuBtn, new Point(0, _menuBtn.Height)); };
             Controls.Add(_menuBtn);
             _menuBtn.BringToFront();
+            _badge = new VfoBadge();
+            Controls.Add(_badge);
+            _badge.BringToFront();
+            _pauseTip.SetToolTip(_badge, "The VFO this text is from. A click on a call goes to its radio.");
             _pauseTip.SetToolTip(_menuBtn, "Settings: colours, font, SCP, clear window");
             _rtb.Resize += (o, e) => PositionPauseButton();
             _rtb.KeyDown += (o, e) =>
@@ -770,6 +777,7 @@ namespace DXLog.net
                 _rtb.Left + Math.Max(0, _rtb.ClientSize.Width - _pauseBtn.Width - 3), _rtb.Top + 3);
             if (_menuBtn != null)
                 _menuBtn.Location = new Point(Math.Max(_rtb.Left, _pauseBtn.Left - _menuBtn.Width - 3), _pauseBtn.Top);
+            if (_badge != null) _badge.Location = new Point(Math.Max(_rtb.Left, _menuBtn.Left - _badge.Width - 3), _pauseBtn.Top);
         }
 
         private void UpdatePauseButton()
@@ -783,6 +791,38 @@ namespace DXLog.net
                 : "Pause: stop the text so you can read and select it (Space)");
             PositionPauseButton();
             _pauseBtn.Invalidate();
+        }
+
+        // Štítek VFO A (modrý) / VFO B (zelený), stejné barvy má i okno s vodopádem.
+        private sealed class VfoBadge : Control
+        {
+            private int _n;
+
+            public VfoBadge()
+            {
+                SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
+                SetStyle(ControlStyles.Selectable, false);
+                TabStop = false;
+                Visible = false;
+                Font = new Font("Segoe UI", 9f, FontStyle.Bold);
+                Size = new Size(TextRenderer.MeasureText("VFO B", Font).Width + 8, 20);
+            }
+
+            public void Set(int n)
+            {
+                if (n == _n) return;
+                _n = n;
+                Visible = true;
+                BringToFront();
+                Invalidate();
+            }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                e.Graphics.Clear(_n == 2 ? Color.FromArgb(24, 135, 70) : Color.FromArgb(35, 105, 205));
+                TextRenderer.DrawText(e.Graphics, _n == 2 ? "VFO B" : "VFO A", Font, ClientRectangle, Color.White,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+            }
         }
 
         // Owner-drawn tlačítko: v běhu dvě svislé čárky, v pauze oranžové

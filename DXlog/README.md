@@ -1,6 +1,6 @@
 # DXLog.net decoder windows for IonoTTY and GRITTY
 
-Text windows **1.6.0** (GRITTY 1.2.2), waterfall windows **1.1.0**, SDR windows **1.1.0**. See the [changelog](CHANGELOG.md).
+Text windows **1.6.0** (GRITTY 1.2.2), waterfall windows **1.1.1**, SDR windows **1.2.0**. See the [changelog](CHANGELOG.md).
 
 Custom Forms (plug-in windows) for the [DXLog.net](https://dxlog.net) contest logger. They show decoded RTTY text from an external decoder, and IonoTTY's waterfall and spectrum. Click a callsign or a number to put it into the DXLog entry line.
 
@@ -42,7 +42,7 @@ All windows can be open at the same time.
 - **Remote desktop:** choose a slower *Refresh*. The rows in between are averaged, so no signal is lost; the waterfall just runs slower and sends less data.
 
 ## SDR window
-`DXLogExtSdr.dll` adds the window *IonoTTY SDR*: it works the TRX-DUO that IonoTTY receives from (VFO A / B, Stereo A / B, antenna, frequency) and lets it follow DXLog's radios. See [TRX-DUO.md](../docs/TRX-DUO.md).
+`DXLogExtSdr.dll` adds the window *IonoTTY SDR*: it works the TRX-DUO that IonoTTY receives from (VFO A / B, Stereo A / B, antenna), shows the frequencies and the gain of Stereo RX, and lets it follow DXLog's radios. See [TRX-DUO.md](../docs/TRX-DUO.md).
 
 ## Installation
 Full guide with screenshots: **[English](docs/INSTALL.md)** ([PDF](docs/INSTALL.pdf)) · **[Česky](docs/INSTALL_cs.md)** ([PDF](docs/INSTALL_cs.pdf)) · **[Deutsch](docs/INSTALL_de.md)** ([PDF](docs/INSTALL_de.pdf)).

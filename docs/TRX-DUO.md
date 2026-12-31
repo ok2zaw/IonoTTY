@@ -123,9 +123,13 @@ works this receiver from DXLog, IonoTTY must run on the same computer
 
 - **VFO A / B, Stereo A / B, ANT, Band** are the buttons of the main window's
   row; Stereo opens the Stereo RX window.
-- Each VFO has its frequency and, right of it, the dial it follows: DXLog, TCI,
-  N1MM or *set here*. *Set here* is typed (Enter) or turned with the wheel,
-  100 Hz a step, with Ctrl 1 kHz.
+- Each VFO shows its frequency. Which dial it follows is set in IonoTTY only
+  (*SDR…*, for DXLog *DXLog radio 1 / 2*); another one than DXLog is named beside
+  it. *Set here* is typed (Enter) or turned with the wheel, 100 Hz a step, with
+  Ctrl 1 kHz.
+- The LED bar is the gain of Stereo RX over the better antenna, with its value:
+  green right of the line is +, red left of it is −. The mode Auto goes back to one
+  antenna rather than below it, so − comes up in the modes that null a signal.
 - The window sends DXLog's frequencies all the time, so *DXLog radio 1 / 2* works
   only while it is open. Closed, the SDR stays where it was.
 - Changing between radio 1 and 2 in DXLog (SO2V: VFO A and B) changes the VFO

@@ -1,5 +1,10 @@
 # Changelog: DXLog decoder windows
 
+## SDR windows 1.2.0, waterfall windows 1.1.1 (branch TRX-DUO)
+
+- *IonoTTY SDR*: a LED bar with the gain of Stereo RX, + or −, and its value. What the VFOs follow is chosen in IonoTTY only; the window is one row lower.
+- *IonoTTY other VFO* and the waterfall windows: a label in colour, VFO A blue, VFO B green.
+
 ## Waterfall windows 1.1.0 (branch TRX-DUO)
 
 - Second window *IonoTTY waterfall VFO B* (UDP port 52069, ini `ExtWaterfallB.ini`) in the same `DXLogExtWaterfall.dll`: the SDR's VFO B while IonoTTY receives both (*A + B*). *IonoTTY waterfall* then stays on VFO A. The VFO is named in the corner.
