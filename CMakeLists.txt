@@ -89,7 +89,7 @@ target_link_libraries(mkwav rttycore)
 
 if(WIN32)
   enable_language(RC)
-  add_executable(ionotty WIN32 win/main.c win/fsk.c win/wk.c win/tci.c win/hpsdr.c win/dxlog.c win/dxwf.c win/ionotty.rc)
+  add_executable(ionotty WIN32 win/main.c win/fsk.c win/wk.c win/tci.c win/hpsdr.c win/n1mm.c win/dxlog.c win/dxwf.c win/ionotty.rc)
   target_compile_definitions(ionotty PRIVATE UNICODE _UNICODE)
   target_link_libraries(ionotty rttycore gdi32 user32 shell32 ole32 urlmon wininet comdlg32 ws2_32 comctl32)
   if(IONOTTY_DEEP)
@@ -122,7 +122,7 @@ endif()
 # Win32 (mac/engine.c, port/plat.c for win/tci.c and win/dxlog.c), and on
 # the Mac the Cocoa application IonoTTY.app (mac/main.m).
 if(NOT WIN32)
-  add_library(ionoeng STATIC mac/engine.c mac/scope.c port/plat.c win/tci.c win/hpsdr.c win/dxlog.c)
+  add_library(ionoeng STATIC mac/engine.c mac/scope.c port/plat.c win/tci.c win/hpsdr.c win/n1mm.c win/dxlog.c)
   target_include_directories(ionoeng PUBLIC mac core port)
   target_link_libraries(ionoeng PUBLIC rttycore divcore)
   target_compile_definitions(ionoeng PUBLIC IONOTTY_DIV=1)

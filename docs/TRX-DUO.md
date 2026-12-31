@@ -39,13 +39,36 @@ them after each retune; the combiner starts afresh then.
 I/Q order: in his FPGA code the sine arm comes first in each sample, so the
 signal is Q + jI. *Swap I and Q* is there for an SDR that does it otherwise.
 
+## Frequency and what is decoded
+
+With *Receive from: SDR* the main window has a row for it: **VFO A**, **VFO B**
+(one antenna, **ANT 1 / 2** switches it), **Stereo A**, **Stereo B** (both
+antennas, opens the Stereo RX window), and the two frequencies in kHz. Each VFO
+takes its frequency from one of these (window *SDR…*):
+
+- *set here*: typed in the row, Enter;
+- *TCI*: VFO A or B of the radio's TCI server;
+- *N1MM*: radio 1 (VFO A) or 2 (VFO B) from N1MM's RadioInfo (`win/n1mm.c`).
+
+N1MM: Configurer, Broadcast Data, tick *Radio*, address `127.0.0.1:12060`. With
+one radio (SO2V) radio 1 is its VFO A and radio 2 its VFO B. It sends on every
+change and every 10 s. Two IonoTTY windows share the port: the first passes the
+packets on. Another program on the same port needs a port of its own; N1MM sends
+to several, separated by a space (`127.0.0.1:12060 127.0.0.1:12061`).
+
+A radio in FSK often shows the mark frequency instead of the carrier: tick
+*N1MM's frequency is the mark* and the SDR is set so that it falls on the mark.
+
+IonoTTY only listens to N1MM, it does not tune the radio.
+
 ## Tools
 
 - `tools/hpsdr_emu.py WAV` acts as the SDR (written from his server's source).
+- `tools/n1mm_emu.py` sends RadioInfo as N1MM does.
 - `sdr_rec` (Linux/macOS build) records a VFO's two antennas to a WAV.
 - `tests/test_iqrx.c`: sidebands, folding, phase and level.
 
 ## Not done yet
 
-Checked with the emulator only, not on a TRX-DUO. The DXLog window (frequency,
+Checked with the emulators only, not on a TRX-DUO or with N1MM. The DXLog window (frequency,
 antenna, radio 1 / 2, STEREO) and the Mac version are still to come.
