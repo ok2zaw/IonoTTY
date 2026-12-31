@@ -33,6 +33,22 @@ UDP unicast, default port **52064**, one binary datagram per spectrum frame (abo
 | 64 | f64 | VFO (Hz), 0 = not known |
 | 72 | u8 × n | values, audio frequency rising |
 
+# DXLog SDR window ↔ IonoTTY
+UDP on `127.0.0.1`, port **52066** (a second IonoTTY **52067**), ASCII text `IONOSDR1;key=value;key=value;…`. IonoTTY answers every datagram with its state, to the sender's port. The window sends at least twice a second and at once when DXLog's frequency changes. Frequencies are in Hz as the radio shows them.
+
+Requests (any number in one datagram):
+
+| Key | Value |
+|---|---|
+| `dx1`, `dx2` | DXLog's radio 1 / 2 (SO2V: VFO A / B), 0 = not known |
+| `src1`, `src2` | what VFO A / B follows: `here`, `tci`, `n1mm`, `dxlog` |
+| `hz1`, `hz2` | sets VFO A / B; ignored while it follows something |
+| `mode` | `A`, `B`, `AS`, `BS` (S = Stereo RX, opens its window) |
+| `ant` | `1`, `2` |
+| `show` | `band`, `sdr`, `main`: brings that window up |
+
+State: `ver`, `rx` (`off`, `search`, `busy`, `run`), `ip`, `mode`, `ant`, `in1`, `in2` (dBFS), `same` (1 = both receivers have one input), for each VFO `hz1`, `sb1` (`LSB`, `USB`), `src1`, `led1` (1 = it has a frequency from its source), and `gain` (dB, Stereo RX with a station). With `rx=off` nothing else is certain.
+
 # GRITTY interface (used by the GRITTY window)
 GRITTY is a TCP server (default port 7500) that sends JSON lines. After a line containing `mtSystemInfo`, the client sends
 `{"Command":"cmdRequestMessageTypes","Arguments":["mtCorrChar"]}` + CRLF.

@@ -1,6 +1,6 @@
 # DXLog.net decoder windows for IonoTTY and GRITTY
 
-Text windows **1.6.0** (GRITTY 1.2.2), waterfall window **1.0.0**. See the [changelog](CHANGELOG.md).
+Text windows **1.6.0** (GRITTY 1.2.2), waterfall window **1.0.0**, SDR window **1.0.0**. See the [changelog](CHANGELOG.md).
 
 Custom Forms (plug-in windows) for the [DXLog.net](https://dxlog.net) contest logger. They show decoded RTTY text from an external decoder, and IonoTTY's waterfall and spectrum. Click a callsign or a number to put it into the DXLog entry line.
 
@@ -11,6 +11,7 @@ Custom Forms (plug-in windows) for the [DXLog.net](https://dxlog.net) contest lo
 | IonoTTY UDP A | IonoTTY decoder A over UDP `127.0.0.1:52062` | `DXLogExtDecoder.dll` | `ExtDecoder_A.ini` |
 | IonoTTY UDP B | IonoTTY decoder B over UDP `127.0.0.1:52063` | `DXLogExtDecoder.dll` | `ExtDecoder_B.ini` |
 | IonoTTY waterfall | IonoTTY spectrum over UDP `127.0.0.1:52064` | `DXLogExtWaterfall.dll` | `ExtWaterfall.ini` |
+| IonoTTY SDR | controls IonoTTY's SDR (TRX-DUO) over UDP `127.0.0.1:52066` | `DXLogExtSdr.dll` | `ExtSdr.ini` |
 
 All windows can be open at the same time.
 
@@ -38,6 +39,9 @@ All windows can be open at the same time.
 - **Mouse wheel** changes the brightness, **Ctrl + wheel** the contrast. Drag the frequency scale to move the border between spectrum and waterfall, double-click it to reset.
 - **Remote desktop:** choose a slower *Refresh*. The rows in between are averaged, so no signal is lost; the waterfall just runs slower and sends less data.
 
+## SDR window
+`DXLogExtSdr.dll` adds the window *IonoTTY SDR*: it works the TRX-DUO that IonoTTY receives from (VFO A / B, Stereo A / B, antenna, frequency) and lets it follow DXLog's radios. See [TRX-DUO.md](../docs/TRX-DUO.md).
+
 ## Installation
 Full guide with screenshots: **[English](docs/INSTALL.md)** ([PDF](docs/INSTALL.pdf)) · **[Česky](docs/INSTALL_cs.md)** ([PDF](docs/INSTALL_cs.pdf)) · **[Deutsch](docs/INSTALL_de.md)** ([PDF](docs/INSTALL_de.pdf)).
 
@@ -51,6 +55,7 @@ Full guide with screenshots: **[English](docs/INSTALL.md)** ([PDF](docs/INSTALL.
 DXlog/
   IonoTTY/   source, project and build.bat for the IonoTTY window
   Waterfall/ source, project and build.bat for the waterfall window
+  Sdr/       source, project and build.bat for the SDR window
   Gritty/    source, project and build_gritty.bat for the GRITTY window
   release/   prebuilt DLLs (and optional .ini examples)
   docs/      INSTALL.md / INSTALL_cs.md / INSTALL_de.md (+ PDF/HTML), PROTOCOL.md, img/

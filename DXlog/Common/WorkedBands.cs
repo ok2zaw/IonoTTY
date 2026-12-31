@@ -127,6 +127,33 @@ namespace DXLog.net
             catch { return Unknown; }
         }
 
+        // Kmitočty (Hz), které mají sledovat VFO A a B přijímače: rádio 1 a 2, při
+        // jednom rádiu (SO2V) jeho VFO A a B. 0 = DXLog ho nezná.
+        public static void RadiosHz(object cdata, out long a, out long b)
+        {
+            a = b = 0;
+            if (cdata == null) return;
+            try
+            {
+                object tech = Get(cdata, "OPTechnique");
+                if (tech != null && tech.ToString() == "SO2V")
+                {
+                    a = Hz(GetDouble(cdata, "Radio1_FreqA", "Radio1_ActiveFreq"));
+                    b = Hz(GetDouble(cdata, "Radio1_FreqB"));
+                    return;
+                }
+                a = Hz(GetDouble(cdata, "Radio1_ActiveFreq", "Radio1_FreqA"));
+                b = tech != null && tech.ToString() == "SO2R" ? Hz(GetDouble(cdata, "Radio2_ActiveFreq"))
+                                                              : Hz(GetDouble(cdata, "Radio2_ActiveFreq", "Radio1_FreqB"));
+            }
+            catch { }
+        }
+
+        private static long Hz(double khz)
+        {
+            return double.IsNaN(khz) || khz < 10 || khz > 1e6 ? 0 : (long)Math.Round(khz * 1000.0);
+        }
+
         // ---------- reflexe ----------
         private const BindingFlags Flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
         private static readonly Dictionary<string, MemberInfo> _members = new Dictionary<string, MemberInfo>();

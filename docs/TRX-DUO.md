@@ -48,7 +48,8 @@ takes its frequency from one of these (window *SDR…*):
 
 - *set here*: typed in the row, Enter;
 - *TCI*: VFO A or B of the radio's TCI server;
-- *N1MM*: radio 1 (VFO A) or 2 (VFO B) from N1MM's RadioInfo (`win/n1mm.c`).
+- *N1MM*: radio 1 (VFO A) or 2 (VFO B) from N1MM's RadioInfo (`win/n1mm.c`);
+- *DXLog*: radio 1 or 2 from the DXLog window below (SO2V: VFO A or B).
 
 N1MM: Configurer, Broadcast Data, tick *Radio*, address `127.0.0.1:12060`. With
 one radio (SO2V) radio 1 is its VFO A and radio 2 its VFO B. It sends on every
@@ -88,6 +89,21 @@ here, in RF kHz (`core/pan.c`: 8192 points, 5.9 Hz, 12 frames a second).
 - Each IonoTTY window has a band window of its own VFO: two of them make a
   band view for VFO A and one for VFO B. Use the same build for both.
 
+## The DXLog window
+
+`DXlog/release/DXLogExtSdr.dll` adds *IonoTTY SDR* to DXLog's menu Custom. It
+works this receiver from DXLog, IonoTTY must run on the same computer
+(`win/sdrctl.c`, UDP 127.0.0.1:52066, the second IonoTTY 52067).
+
+- **VFO A / B, Stereo A / B, ANT, Band** are the buttons of the main window's
+  row; Stereo opens the Stereo RX window.
+- Each VFO has its frequency and, right of it, the dial it follows: DXLog, TCI,
+  N1MM or *set here*. *Set here* is typed (Enter) or turned with the wheel,
+  100 Hz a step, with Ctrl 1 kHz.
+- The window sends DXLog's frequencies all the time, so *DXLog radio 1 / 2* works
+  only while it is open. Closed, the SDR stays where it was.
+- Right-click: SDR settings, which of two IonoTTY windows it works, colours.
+
 ## Tools
 
 - `tools/hpsdr_emu.py WAV` acts as the SDR (written from his server's source).
@@ -97,5 +113,5 @@ here, in RF kHz (`core/pan.c`: 8192 points, 5.9 Hz, 12 frames a second).
 
 ## Not done yet
 
-Checked with the emulators only, not on a TRX-DUO or with N1MM. The DXLog window (frequency,
-antenna, radio 1 / 2, STEREO) and the Mac version are still to come.
+Reception and the frequencies were confirmed on a TRX-DUO; N1MM and the DXLog
+window are checked with imitations only. The Mac version is still to come.

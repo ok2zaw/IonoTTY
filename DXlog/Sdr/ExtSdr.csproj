@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Custom Form pro DXLog.net: ovládání SDR (TRX-DUO) v IonoTTY (UDP) -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <OutputType>Library</OutputType>
+    <PlatformTarget>x86</PlatformTarget>
+    <AssemblyName>DXLogExtSdr</AssemblyName>
+    <RootNamespace>DXLog.net</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <Version>1.0.0</Version>
+    <Product>DXLog SDR window for IonoTTY</Product>
+    <!-- Složka s DLL/EXE DXlogu. Výchozí: podsložka lib vedle projektu.
+         Jinak: dotnet build -p:DXLogDir="C:\Program Files (x86)\DXLog.net" -->
+    <DXLogDir Condition="'$(DXLogDir)' == ''">$(MSBuildProjectDirectory)\lib</DXLogDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="DXLog.net">
+      <HintPath>$(DXLogDir)\DXLog.net.exe</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="DXLogDAL">
+      <HintPath>$(DXLogDir)\DXLogDAL.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Common\WorkedBands.cs" Link="WorkedBands.cs" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

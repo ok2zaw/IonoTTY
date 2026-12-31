@@ -92,7 +92,7 @@ target_link_libraries(mkwav rttycore)
 
 if(WIN32)
   enable_language(RC)
-  add_executable(ionotty WIN32 win/main.c win/fsk.c win/wk.c win/tci.c win/hpsdr.c win/n1mm.c win/dxlog.c win/dxwf.c win/ionotty.rc)
+  add_executable(ionotty WIN32 win/main.c win/fsk.c win/wk.c win/tci.c win/hpsdr.c win/n1mm.c win/sdrctl.c win/dxlog.c win/dxwf.c win/ionotty.rc)
   target_compile_definitions(ionotty PRIVATE UNICODE _UNICODE)
   target_link_libraries(ionotty rttycore gdi32 user32 shell32 ole32 urlmon wininet comdlg32 ws2_32 comctl32)
   if(IONOTTY_DEEP)
