@@ -31,6 +31,7 @@ namespace DXLog.net
         // --- nastavení (%appdata%\DXLog.net\ExtSdr.ini) ---
         private int Which = 0;                   // 0 první, 1 druhé okno IonoTTY
         private bool Light = false;
+        private bool Jump = true;                // VFO A / B podle rádia, na kterém se v DXLogu pracuje
 
         private static string IniPath
         {
@@ -50,6 +51,7 @@ namespace DXLog.net
         private int _tAnswer, _tSent, _tOther;
         private bool _live;
         private long _dx1 = -1, _dx2 = -1;
+        private int _focus;                      // naposled zaměřené rádio, 0 = ještě neznámé
 
         private static readonly string[] Modes = { "A", "B", "AS", "BS" };
         private readonly Button[] _mode = new Button[4];
@@ -370,7 +372,12 @@ namespace DXLog.net
             IonoWorkedBands.RadiosHz(_cdata, out a, out b);
             bool moved = a != _dx1 || b != _dx2;
             _dx1 = a; _dx2 = b;
-            if (moved || unchecked(now - _tSent) >= 450) Send("");
+            // jen při přeskoku: ručně zvolené VFO vydrží do dalšího
+            int f = IonoWorkedBands.Focused(_cdata);
+            bool jump = f != 0 && _focus != 0 && f != _focus && Jump && _live;
+            if (f != 0) _focus = f;
+            if (jump) Send(f == 2 ? "vfo=B;" : "vfo=A;");
+            else if (moved || unchecked(now - _tSent) >= 450) Send("");
             if (moved || unchecked(now - _tOther) >= 1500)      // i druhé okno IonoTTY může sledovat DXLog
             {
                 Out(Dials(), Port1 + 1 - Which);
@@ -421,6 +428,7 @@ namespace DXLog.net
             _menu.Items.Add(Item("Control the first IonoTTY window", Which == 0, () => SetWhich(0)));
             _menu.Items.Add(Item("Control the second IonoTTY window", Which == 1, () => SetWhich(1)));
             _menu.Items.Add(new ToolStripSeparator());
+            _menu.Items.Add(Item("Change VFO A / B with the radio in use in DXLog", Jump, () => { Jump = !Jump; SaveConfig(); }));
             _menu.Items.Add(Item("Light colours", Light, () => { Light = !Light; Colour(); ShowState(); SaveConfig(); }));
         }
 
@@ -444,6 +452,7 @@ namespace DXLog.net
                     string l = line.Replace(" ", "").ToLowerInvariant();
                     if (l == "window=2") Which = 1;
                     else if (l == "light=1") Light = true;
+                    else if (l == "jump=0") Jump = false;
                 }
             }
             catch (Exception) { }                // zůstanou výchozí hodnoty
@@ -454,7 +463,7 @@ namespace DXLog.net
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(IniPath));
-                File.WriteAllLines(IniPath, new[] { "window=" + (Which + 1), "light=" + (Light ? 1 : 0) });
+                File.WriteAllLines(IniPath, new[] { "window=" + (Which + 1), "light=" + (Light ? 1 : 0), "jump=" + (Jump ? 1 : 0) });
             }
             catch (Exception) { }
         }

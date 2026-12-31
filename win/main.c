@@ -4870,6 +4870,8 @@ static void ctl_do(const char *t) {
 #endif
     chosen = 1;
   }
+  if (sdrctl_get(t, "vfo", b, sizeof b) && (b[0] == 'A' || b[0] == 'B') && S.sdr_vfo != (b[0] == 'B'))
+    sdr_choose(b[0] == 'B', S.source);       /* DXLog changed radios: one antenna or Stereo stays, no window comes up */
   if (sdrctl_get(t, "show", b, sizeof b)) {
     if (!strcmp(b, "band")) { if (!g_pan_w) pan_show(); ctl_raise(g_pan_w); }
     else if (!strcmp(b, "sdr")) { if (!g_sdr_w) sdr_show(); ctl_raise(g_sdr_w); }

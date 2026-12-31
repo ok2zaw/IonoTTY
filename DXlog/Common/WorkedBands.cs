@@ -149,6 +149,18 @@ namespace DXLog.net
             catch { }
         }
 
+        // Rádio, na kterém se právě pracuje: 1 nebo 2 (SO2V: VFO A nebo B), 0 = neznámé.
+        public static int Focused(object cdata)
+        {
+            if (cdata == null) return 0;
+            try
+            {
+                double r = GetDouble(cdata, "FocusedRadio", "ActiveRadio");
+                return r == 1 ? 1 : r == 2 ? 2 : 0;
+            }
+            catch { return 0; }
+        }
+
         private static long Hz(double khz)
         {
             return double.IsNaN(khz) || khz < 10 || khz > 1e6 ? 0 : (long)Math.Round(khz * 1000.0);

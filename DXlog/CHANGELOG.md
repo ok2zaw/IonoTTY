@@ -3,6 +3,7 @@
 ## SDR window 1.0.0 (branch TRX-DUO)
 
 - New window *IonoTTY SDR* in a DLL of its own, `DXLogExtSdr.dll`: VFO A / B, Stereo A / B, antenna and frequency of the TRX-DUO in IonoTTY, which can follow DXLog's radio 1 / 2 (SO2V: VFO A / B). Needs IonoTTY from the branch TRX-DUO.
+- Changing the radio in use in DXLog changes VFO A / B (or Stereo A / B) with it; can be turned off in the right-click menu.
 
 ## Waterfall window 1.0.0 (2026-12-31)
 

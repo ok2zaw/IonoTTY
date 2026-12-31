@@ -102,6 +102,10 @@ works this receiver from DXLog, IonoTTY must run on the same computer
   100 Hz a step, with Ctrl 1 kHz.
 - The window sends DXLog's frequencies all the time, so *DXLog radio 1 / 2* works
   only while it is open. Closed, the SDR stays where it was.
+- Changing between radio 1 and 2 in DXLog (SO2V: VFO A and B) changes the VFO
+  decoded here too: VFO A to VFO B, Stereo A to Stereo B. One antenna or Stereo
+  stays as last chosen. A VFO chosen by hand lasts until the next change. Off in
+  the right-click menu, as for two IonoTTY windows with one VFO each.
 - Right-click: SDR settings, which of two IonoTTY windows it works, colours.
 
 ## Tools
