@@ -63,6 +63,7 @@
 #include <commdlg.h>
 #include <time.h>
 #include "mmtty_proto.h"
+#include "hpsdr.h"
 
 #define APP_NAME    L"IonoTTY by OK2ZAW"
 #define APP_VERSION "1.4.0"
@@ -70,6 +71,8 @@
 #define VERID       "Ver1.70"        /* what hosts read from verMMTTY      */
 #define AUDIO_FS    11025.0
 #define TICK_MS     100
+#define SDR_HZ_MIN  10000
+#define SDR_HZ_MAX  61000000
 #define TX_LEADTAIL_MIN 30           /* ms: PTT lead / tail never shorter */
 
 /* ---- settings ------------------------------------------------------------ */
@@ -91,7 +94,7 @@ typedef struct {
   int     sugg_to_app;   /* also send " (CALL)" to the logger              */
   int     to_app;        /* which decoder's text goes to the logger: 0 A, 1 B */
   /* 0.5.0: TCI and EasyFSK */
-  int     rx_in;         /* 0 sound card, 1 TCI                             */
+  int     rx_in;         /* 0 sound card, 1 TCI, 2 SDR (HPSDR protocol)     */
   int     tx_out;        /* 0 off (receive only), 1 TCI (AFSK), 2 EasyFSK, 3 sound card, 4 WinKeyer,
                             5 microHAM Router FSK port (serial, 5N1.5) */
   int     fsk_com;       /* COM port number of the EasyFSK box              */
@@ -137,6 +140,12 @@ typedef struct {
   double  div_phase, div_ratio;  /* Manual: B against A, degrees and dB    */
   double  div_null_hz, div_null_bw;
   double  div_tc;                /* averaging, seconds                     */
+  /* the SDR (win/hpsdr.c): S.source 1 = its receiver 1, 2 = receiver 2, 3 = both */
+  wchar_t sdr_host[64];          /* "" = look for it in the network        */
+  int     sdr_vfo;               /* the VFO decoded here: 0 A, 1 B         */
+  int     sdr_hz[2], sdr_lsb[2]; /* each VFO's dial when nothing leads it  */
+  int     sdr_follow[2];         /* 1 = it follows the radio's same VFO over TCI */
+  int     sdr_swap;              /* I and Q the other way round            */
   int     spec_dir;              /* spectrum direction: 0 auto (TCI mode), 1 normal, 2 mirrored (LSB) */
   int     rf_scale;              /* RF kHz under the audio Hz (VFO from TCI) */
   int     conf_col;              /* received letters coloured by confidence */
@@ -197,6 +206,8 @@ static void ini_path(void) {
 /* settings of the program's earlier name (RTTYX 0.1–0.4): read once from
  * rttyx.ini, then saved to ionotty.ini */
 static const wchar_t *g_sec = L"ionotty";
+static const wchar_t *const SDR_KEY[2][3] = { { L"sdr_freq_a", L"sdr_lsb_a", L"sdr_follow_tci_a" },
+                                              { L"sdr_freq_b", L"sdr_lsb_b", L"sdr_follow_tci_b" } };
 static wchar_t g_ini_new[MAX_PATH];
 static void ini_migrate_begin(void) {
   if (GetFileAttributesW(g_ini) != INVALID_FILE_ATTRIBUTES) return;
@@ -303,7 +314,17 @@ static void settings_load(void) {
   S.fsize[1] = ini_get_i(L"font_b", S.fsize[1]);
   S.fsize[2] = ini_get_i(L"font_c", S.fsize[2]);
   for (int i = 0; i < 3; i++) if (S.fsize[i] < 7 || S.fsize[i] > 36) S.fsize[i] = 11;
-  S.rx_in = ini_get_i(L"rx_input", S.rx_in) ? 1 : 0;
+  S.rx_in = ini_get_i(L"rx_input", S.rx_in);
+  if (S.rx_in < 0 || S.rx_in > 2) S.rx_in = 0;
+  GetPrivateProfileStringW(g_sec, L"sdr_host", L"", S.sdr_host, 64, g_ini);
+  S.sdr_vfo = ini_get_i(L"sdr_vfo", 0) == 1;
+  for (int v = 0; v < 2; v++) {
+    S.sdr_hz[v] = ini_get_i(SDR_KEY[v][0], 14085000);
+    if (S.sdr_hz[v] < SDR_HZ_MIN || S.sdr_hz[v] > SDR_HZ_MAX) S.sdr_hz[v] = 14085000;
+    S.sdr_lsb[v] = ini_get_i(SDR_KEY[v][1], 1) != 0;
+    S.sdr_follow[v] = ini_get_i(SDR_KEY[v][2], 0) != 0;
+  }
+  S.sdr_swap = ini_get_i(L"sdr_swap_iq", 0) != 0;
   S.tx_out = ini_get_i(L"tx_output", S.tx_out);
   if (S.tx_out < 0 || S.tx_out > 5) S.tx_out = 0;
   S.host_echo = ini_get_i(L"tx_host_echo", 1) != 0;
@@ -428,6 +449,14 @@ static void settings_save(void) {
   ini_set_i(L"font_b", S.fsize[1]);
   ini_set_i(L"font_c", S.fsize[2]);
   ini_set_i(L"rx_input", S.rx_in);
+  WritePrivateProfileStringW(g_sec, L"sdr_host", S.sdr_host, g_ini);
+  ini_set_i(L"sdr_vfo", S.sdr_vfo);
+  for (int v = 0; v < 2; v++) {
+    ini_set_i(SDR_KEY[v][0], S.sdr_hz[v]);
+    ini_set_i(SDR_KEY[v][1], S.sdr_lsb[v]);
+    ini_set_i(SDR_KEY[v][2], S.sdr_follow[v]);
+  }
+  ini_set_i(L"sdr_swap_iq", S.sdr_swap);
   ini_set_i(L"tx_output", S.tx_out);
   ini_set_i(L"tx_host_echo", S.host_echo);
   WritePrivateProfileStringW(g_sec, L"out_device", S.out_device, g_ini);
@@ -801,7 +830,9 @@ static void on_audio(ma_device *dev, void *out, const void *in, ma_uint32 n) {
   RttyChar text[512];
   /* Left / Right belong to the sound card: Settings greys the channel out
    * with TCI, so one left over from the card must not pick a side there */
-  const int side = S.rx_in == 1 && !g_wav[0] ? 0 : S.source;
+  int side = S.rx_in == 1 && !g_wav[0] ? 0 : S.source;
+  /* the SDR's two antennas have any phase between them: never their plain sum */
+  if (S.rx_in == 2 && !g_wav[0] && side == 0) side = 1;
   while (n > 0) {
     ma_uint32 m = n > 4096 ? 4096 : n;
     EnterCriticalSection(&g_lock);
@@ -961,7 +992,52 @@ eof:
   return 0;
 }
 
+/* ---- the SDR (HPSDR protocol, win/hpsdr.c) ---- */
+#define WM_SDR (WM_APP + 41)
+static Sdr *g_sdr;
+static int  g_sdr_hz[2], g_sdr_lsb[2];      /* where its VFOs are tuned      */
+static long long g_tci_vfob;                /* TRX 0 VFO B from TCI, Hz      */
+static int       g_tci_lsb;                 /* TCI says TRX 0 is in LSB / DIGL */
+static long long g_tci_vfo;                 /* TRX 0 VFO A from TCI, Hz; 0 = not known */
+
+/* network thread: 12 kS/s stereo, left = IN1 */
+static void sdr_audio(void *user, const float *lr, int n, int rate, int retuned) {
+  (void)user;
+  static Resampler *rs;
+  static float out[2 * 4096];
+  if (S.rx_in != 2 || g_wav[0]) return;
+  if (!rs) rs = rs_new(rate, AUDIO_FS, 2);
+  if (!rs) return;
+#ifdef IONOTTY_DIV
+  if (retuned) {                            /* the antennas' phase is a new one */
+    EnterCriticalSection(&g_lock);
+    if (g_div) div_reset(g_div);
+    LeaveCriticalSection(&g_lock);
+  }
+#endif
+  const int k = rs_process(rs, lr, n, out);      /* n is a few dozen */
+  if (k > 0) on_audio(NULL, NULL, out, (ma_uint32)k);
+}
+
+/* The dials: the radio's over TCI once known, if asked for, else our own. */
+static int sdr_led(int v) {
+  const long long hz = v ? g_tci_vfob : g_tci_vfo;
+  return S.sdr_follow[v] && hz >= SDR_HZ_MIN && hz <= SDR_HZ_MAX;
+}
+static void sdr_dial(void) {
+  for (int v = 0; v < 2; v++) {
+    g_sdr_hz[v] = sdr_led(v) ? (int)(v ? g_tci_vfob : g_tci_vfo) : S.sdr_hz[v];
+    g_sdr_lsb[v] = sdr_led(v) ? g_tci_lsb : S.sdr_lsb[v];
+  }
+}
+static HWND g_hwnd;
+static void sdr_err(int state) {
+  if (S.rx_in != 2 || g_wav[0]) return;
+  wcscpy(g_audio_err, state == SDR_RUN ? L"" : state == SDR_BUSY ? L"SDR: in use by another program" : L"SDR: looking for it\x2026");
+}
+
 static void audio_stop(void) {
+  if (g_sdr) { sdr_stop(g_sdr); g_sdr = NULL; }
   if (g_wav_thread) {
     g_wav_stop = 1;
     WaitForSingleObject(g_wav_thread, 2000);
@@ -979,6 +1055,15 @@ static void audio_stop(void) {
 static int audio_start(void) {
   audio_stop();
   if (S.rx_in == 1 && !g_wav[0]) { g_audio_err[0] = 0; return 1; }   /* audio comes over TCI */
+  if (S.rx_in == 2 && !g_wav[0]) {
+    char host[200];
+    WideCharToMultiByte(CP_UTF8, 0, S.sdr_host, -1, host, sizeof host, NULL, NULL);
+    sdr_dial();
+    sdr_err(SDR_SEARCH);
+    const long hz[2] = { g_sdr_hz[0], g_sdr_hz[1] };
+    g_sdr = sdr_start(host, S.sdr_vfo, hz, g_sdr_lsb, S.sdr_swap, g_hwnd, WM_SDR, sdr_audio, NULL);
+    return g_sdr != NULL;
+  }
   if (g_wav[0]) {
     g_wav_stop = 0;
     g_wav_thread = CreateThread(NULL, 0, wav_thread, NULL, 0, NULL);
@@ -1035,7 +1120,6 @@ static wchar_t   g_shm_name[64] = L"MMTTY";
 static HANDLE    g_map;
 static COMARRAY *g_pmap;
 static int       g_disshared;
-static HWND      g_hwnd;
 static int       g_fig;
 /* last values sent (MMTTY's InitRemoteStat/RemoteStat: changes only) */
 static LONG r_height = -1, r_baud = -1, r_mark = -1, r_space = -1, r_switch = -1,
@@ -1309,7 +1393,7 @@ enum {
   ID_RXIN, ID_TXOUT, ID_COM, ID_TCIADDR, ID_TXTEXT, ID_TXSEND, ID_TXSTOP, ID_WF,
   ID_LEAD, ID_TAIL, ID_SETCLOSE, ID_CLRA, ID_CLRB, ID_CLRC, ID_RXC,
   ID_TCILOG, ID_TCILOGCOPY, ID_TCILOGCLR, ID_TCIRECON, ID_DXL, ID_DXLHOST, ID_DXLPORT,
-  ID_TOPMOST, ID_DARK, ID_THEME, ID_DXW, ID_DXWPORT,
+  ID_TOPMOST, ID_DARK, ID_THEME, ID_DXW, ID_DXWPORT, ID_SDRWIN,
   ID_DXP0 = 940, ID_DXPP0 = 950,      /* + pane: per-decoder UDP on / port */
   ID_FMINUS = 260, ID_FPLUS = 270,   /* + pane */
   ID_PANEHAM = 280,
@@ -1320,6 +1404,7 @@ enum {
   ID_M_DIR0 = 330,                    /* + 0 auto, 1 normal, 2 mirrored */
   ID_M_WFP0 = 350,                    /* + 0 as the theme, 1..7 the palettes */
   ID_M_DIV = 340, ID_M_DIVNULL, ID_M_DIVAUTO, ID_M_DIVOTHER,   /* STEREO RX (clear of ID_M_SPAN0..) */
+  ID_M_SDR = 344,
   ID_M_SPAN0 = 320,                   /* + index into g_spans */
 };
 static const int g_spans[] = { 0, 250, 350, 400, 500, 600, 700, 1000 };
@@ -1330,7 +1415,7 @@ static HMENU g_menu;
 
 static HWND h_device, h_source, h_mark, h_shift, h_baud, h_afc, h_rev, h_uos, h_sq,
             h_rx[NPANE], h_lab[NPANE], h_status, h_ham, h_clear, h_scp, h_scp2app, h_scpdl, h_toapp,
-            h_rxin, h_txout, h_com, h_efsk, h_afsk, h_tciaddr, h_txtext, h_txsend, h_txstop, h_txstat, h_wf,
+            h_rxin, h_sdr, h_txout, h_com, h_efsk, h_afsk, h_tciaddr, h_txtext, h_txsend, h_txstop, h_txstat, h_wf,
             h_lead, h_tail, h_clr[NPANE], h_fm[NPANE], h_fp[NPANE], h_paneham, h_ctlham, h_pause[NPANE], h_ctlnote,
             h_tcilog, h_tcilogbtn, h_tcilogcopy, h_tcilogclr, h_tcirecon,
             h_dxl, h_dxlhost, h_dxlport, h_dxp[3], h_dxpp[3], h_dxw, h_dxwport, h_top, h_dark, h_theme;
@@ -1781,7 +1866,7 @@ static void dk_panes(void) {
   }
 }
 
-static HWND g_about_w, g_db_w, g_ef_w, g_div_w, g_af_w, g_wk_w;
+static HWND g_sdr_w, g_about_w, g_db_w, g_ef_w, g_div_w, g_af_w, g_wk_w;
 static void af_win_refresh(void);
 /* dark mode on or off, in every window there is */
 static void dk_apply(void) {
@@ -1796,6 +1881,7 @@ static void dk_apply(void) {
   dk_window(g_af_w);
   dk_window(g_wk_w);
   dk_window(g_div_w);
+  dk_window(g_sdr_w);
   dk_panes();
   DrawMenuBar(g_hwnd);
 }
@@ -1884,16 +1970,19 @@ static void ui_fill_devices(void) {
 /* Settings: only what the chosen input and output use. The sound card's
  * device and channel mean nothing while the audio comes over TCI; the box
  * window is for EasyFSK (also as the PTT of the sound card) and WinKeyer. */
+static int want_tci(void) { return S.tx_out == 1 || S.rx_in == 1 || (S.rx_in == 2 && (S.sdr_follow[0] || S.sdr_follow[1])); }
 static void settings_enable(void) {
-  EnableWindow(h_device, S.rx_in != 1);
+  EnableWindow(h_device, S.rx_in == 0);
+  EnableWindow(h_sdr, S.rx_in == 2);
   EnableWindow(h_source, S.rx_in != 1);
-  EnableWindow(h_tciaddr, S.tx_out == 1 || S.rx_in == 1);
+  EnableWindow(h_tciaddr, want_tci());
   EnableWindow(h_afsk, S.tx_out == 3);
   EnableWindow(h_com, box_port_used());
   EnableWindow(h_efsk, fsk_box_used() || S.tx_out == 4);
   SetWindowTextW(h_efsk, S.tx_out == 4 ? L"WinKeyer\x2026" : L"EasyFSK\x2026");
 }
 
+static void sdr_win_values(void);
 static void ui_sync(void) {
   wchar_t b[32];
   g_ui_busy = 1;
@@ -1914,6 +2003,7 @@ static void ui_sync(void) {
   SendMessageW(h_toapp, CB_SETCURSEL, S.to_app, 0);
   SendMessageW(h_rxin, CB_SETCURSEL, S.rx_in, 0);
   SendMessageW(h_txout, CB_SETCURSEL, S.tx_out, 0);
+  sdr_win_values();
   SendMessageW(h_com, CB_SETCURSEL, S.fsk_com >= 1 && S.fsk_com <= 32 ? S.fsk_com - 1 : 0, 0);
   settings_enable();
   SendMessageW(h_dxl, BM_SETCHECK, S.dxl_on ? BST_CHECKED : BST_UNCHECKED, 0);
@@ -2180,13 +2270,14 @@ static double view_bw(void) { return S.span ? (double)S.span : SPEC_MAXHZ; }
  * higher on the band comes out as a lower audio tone. Mirrored, the
  * spectrum and waterfall run like the radio's panorama, high audio on the
  * left. Auto follows the mode TCI reports; with a sound card set it by hand. */
-static int g_tci_lsb;            /* TCI says TRX 0 is in LSB / DIGL */
-static long long g_tci_vfo;      /* TRX 0 VFO A from TCI, Hz; 0 = not known */
-/* the RF scale row: on, and the VFO known */
-static int rf_row(void) { return S.rf_scale && g_tci_vfo > 0; }
+/* the dial and sideband of what we listen to: the SDR's, or the radio's from TCI */
+static int rx_sdr(void) { return S.rx_in == 2 && !g_wav[0]; }
+static long long rx_vfo(void) { return rx_sdr() ? g_sdr_hz[S.sdr_vfo] : g_tci_vfo; }
+static int rx_lsb(void) { return rx_sdr() ? g_sdr_lsb[S.sdr_vfo] : g_tci_lsb; }
+static int rf_row(void) { return S.rf_scale && rx_vfo() > 0; }
 /* the RF frequency of an audio tone: VFO − tone in LSB, VFO + tone in USB */
-static double rf_of(double hz) { return (double)g_tci_vfo + (g_tci_lsb ? -hz : hz); }
-static int spec_mirrored(void) { return S.spec_dir == 2 || (S.spec_dir == 0 && g_tci_lsb); }
+static double rf_of(double hz) { return (double)rx_vfo() + (rx_lsb() ? -hz : hz); }
+static int spec_mirrored(void) { return S.spec_dir == 2 || (S.spec_dir == 0 && rx_lsb()); }
 static double x2hz(double x, int w) {
   const double u = spec_mirrored() ? 1.0 - x / w : x / w;
   return view_f0() + u * view_bw();
@@ -2421,14 +2512,14 @@ static void dxw_push(void) {
   if (b > n - 1) b = n - 1;
   if (b <= a) return;
   DxwfRow r;
-  r.flags = (g_txmon ? DXWF_TX : 0) | (spec_mirrored() ? DXWF_MIRR : 0) | (g_tci_lsb ? DXWF_LSB : 0);
+  r.flags = (g_txmon ? DXWF_TX : 0) | (spec_mirrored() ? DXWF_MIRR : 0) | (rx_lsb() ? DXWF_LSB : 0);
   r.f0 = f0 + a * df; r.df = df;
   r.view_f0 = view_f0(); r.view_bw = view_bw();
   r.mark = S.mark; r.space = S.space; r.baud = S.baud;
   r.units_per_db = SPEC_DB;
   r.floor_db = (g_floor < 0 ? 0.0 : g_floor) / SPEC_DB;
   r.div_db = g_sc_div; r.lo_db = g_sc_lo / SPEC_DB;
-  r.vfo = g_tci_vfo > 0 ? (double)g_tci_vfo : 0.0;
+  r.vfo = rx_vfo() > 0 ? (double)rx_vfo() : 0.0;
   dxwf_row(g_dxw, &r, v + a, b - a + 1);
 }
 
@@ -3839,6 +3930,274 @@ static void div_show(void) {
 }
 #endif
 
+static void tune_cancel(void);
+static void tx_abort_now(void);
+static void backends_open(void);
+static void tx_status(void);
+static void sdr_follow_vfo(void);
+
+/* ---- the SDR window: address, dial, antenna ---- */
+enum { ID_SDR_HOST = 860, ID_SDR_VFO, ID_SDR_ANT, ID_SDR_DIV, ID_SDR_SWAP, ID_SDR_TAKE, ID_SDR_ST0 /* + 0..3 */,
+       ID_SDR_V0 = 880 /* + 10 * VFO: */, SV_KHZ = 0, SV_DN, SV_UP, SV_LSB, SV_FOL };
+
+static void sdr_win_dial(void) {
+  if (!g_sdr_w) return;
+  for (int v = 0; v < 2; v++) {
+    const int id = ID_SDR_V0 + 10 * v;
+    wchar_t b[32], old[32];
+    swprintf(b, 32, L"%.2f", g_sdr_hz[v] / 1000.0);
+    GetDlgItemTextW(g_sdr_w, id + SV_KHZ, old, 32);
+    if (wcscmp(b, old)) SetDlgItemTextW(g_sdr_w, id + SV_KHZ, b);
+    SendDlgItemMessageW(g_sdr_w, id + SV_LSB, CB_SETCURSEL, g_sdr_lsb[v] ? 0 : 1, 0);
+    CheckDlgButton(g_sdr_w, id + SV_FOL, S.sdr_follow[v] ? BST_CHECKED : BST_UNCHECKED);
+    for (int i = SV_KHZ; i <= SV_LSB; i++) EnableWindow(GetDlgItem(g_sdr_w, id + i), !sdr_led(v));
+  }
+}
+
+/* a dial moved: the SDR, the RF scale and the spectrum's direction follow */
+static void sdr_redial(void) {
+  const int was = spec_mirrored();
+  const long long f = rx_vfo();
+  sdr_dial();
+  for (int v = 0; v < 2; v++) sdr_tune(g_sdr, v, g_sdr_hz[v], g_sdr_lsb[v]);
+  if (spec_mirrored() != was) spec_dir_changed();
+  if (S.rf_scale && rx_vfo() != f) InvalidateRect(g_hwnd, &g_spec_rc, FALSE);
+  sdr_win_dial();
+  if (S.rx_in == 2) tx_status();
+}
+static void sdr_follow_vfo(void) { if (S.sdr_follow[0] || S.sdr_follow[1]) sdr_redial(); }
+
+static void sdr_win_values(void) {
+  if (!g_sdr_w) return;
+  SetDlgItemTextW(g_sdr_w, ID_SDR_HOST, S.sdr_host);
+  SendDlgItemMessageW(g_sdr_w, ID_SDR_VFO, CB_SETCURSEL, S.sdr_vfo, 0);
+  SendDlgItemMessageW(g_sdr_w, ID_SDR_ANT, CB_SETCURSEL, S.source > 1 ? S.source - 1 : 0, 0);
+  CheckDlgButton(g_sdr_w, ID_SDR_SWAP, S.sdr_swap ? BST_CHECKED : BST_UNCHECKED);
+  sdr_win_dial();
+}
+
+static void sdr_line(int i, const wchar_t *t) {
+  wchar_t old[200];
+  GetDlgItemTextW(g_sdr_w, ID_SDR_ST0 + i, old, 200);
+  if (wcscmp(old, t)) SetDlgItemTextW(g_sdr_w, ID_SDR_ST0 + i, t);
+}
+static void sdr_win_refresh(void) {
+  if (!g_sdr_w) return;
+  wchar_t b[4][200] = { L"", L"", L"", L"" };
+  SdrStats q;
+  memset(&q, 0, sizeof q);
+  if (g_sdr) sdr_stats(g_sdr, &q);
+  if (S.rx_in != 2) wcscpy(b[0], L"Off: Settings \x2192 Receive from is not the SDR.");
+  else if (!g_sdr) wcscpy(b[0], L"Stopped.");
+  else if (q.state == SDR_BUSY) {
+    swprintf(b[0], 200, L"%hs is in use by another program.", q.ip);
+    wcscpy(b[1], L"Take over ends the reception there.");
+  } else if (q.state == SDR_SEARCH) {
+    wcscpy(b[0], L"Looking for the SDR\x2026");
+    wcscpy(b[1], L"Is the HPSDR receiver running on it, in the same network?");
+  } else {
+    swprintf(b[0], 200, L"Receiving from %hs%ls, %u packets, %u lost.", q.ip,
+             q.shared == 1 ? L" through the other IonoTTY" : q.shared == 2 ? L", shared with another IonoTTY" : L"", q.packets, q.lost);
+    swprintf(b[1], 200, L"VFO %c, 48 kHz: IN1 %.0f dBFS, IN2 %.0f dBFS. Gain %.0f dB.", L'A' + S.sdr_vfo, q.lev_db[0], q.lev_db[1], q.gain_db);
+    if (q.led_hz) {
+      swprintf(b[2], 200, L"The other IonoTTY has VFO %c too and keeps it on %.2f kHz.", L'A' + S.sdr_vfo, q.led_hz / 1000.0);
+      wcscpy(b[3], L"Choose the other VFO in one of the two windows.");
+    } else if (q.same_input) {
+      wcscpy(b[2], L"IN1 and IN2 are the same input here: no Stereo RX this way.");
+      wcscpy(b[3], L"Set the inputs in start.sh on the SDR to 1 2 1 2 1 2 1 2.");
+    }
+  }
+  for (int i = 0; i < 4; i++) sdr_line(i, b[i]);
+  EnableWindow(GetDlgItem(g_sdr_w, ID_SDR_TAKE), g_sdr && q.state == SDR_BUSY);
+}
+
+static void sdr_khz_set(int v, double khz) {
+  const double hz = floor(khz * 1000.0 + 0.5);
+  if (hz >= SDR_HZ_MIN && hz <= SDR_HZ_MAX) S.sdr_hz[v] = (int)hz;
+  sdr_redial();
+}
+static void sdr_khz_read(int v) {
+  if (sdr_led(v)) return;                    /* the field shows the radio's dial */
+  wchar_t b[32], *e;
+  GetDlgItemTextW(g_sdr_w, ID_SDR_V0 + 10 * v + SV_KHZ, b, 32);
+  for (wchar_t *c = b; *c; c++) if (*c == L',') *c = L'.';
+  const double k = wcstod(b, &e);
+  if (e != b) sdr_khz_set(v, k); else sdr_win_dial();
+}
+static void sdr_host_read(void) {
+  wchar_t b[64], *c = b;
+  GetDlgItemTextW(g_sdr_w, ID_SDR_HOST, b, 64);
+  while (*c == L' ') c++;
+  for (size_t n = wcslen(c); n && c[n - 1] == L' '; ) c[--n] = 0;
+  if (!wcscmp(c, S.sdr_host)) return;
+  wcscpy(S.sdr_host, c);
+  if (S.rx_in == 2) audio_start();
+}
+
+static LRESULT CALLBACK sdr_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
+  switch (msg) {
+  case WM_COMMAND: {
+    const int id = LOWORD(w), code = HIWORD(w);
+    if (id == IDOK) {                /* Enter in a field takes the field */
+      const HWND f = GetFocus();
+      for (int v = 0; v < 2; v++)
+        if (f && f == GetDlgItem(h, ID_SDR_V0 + 10 * v + SV_KHZ)) { sdr_khz_read(v); SendMessageW(f, EM_SETSEL, 0, -1); return 0; }
+      if (f && f == GetDlgItem(h, ID_SDR_HOST)) { sdr_host_read(); return 0; }
+    }
+    if (id == IDOK || id == IDCANCEL) { SetFocus(h); DestroyWindow(h); return 0; }
+    if (id == ID_SDR_HOST && code == EN_KILLFOCUS) sdr_host_read();
+    else if (id >= ID_SDR_V0 && id < ID_SDR_V0 + 20) {
+      const int v = (id - ID_SDR_V0) / 10, k = (id - ID_SDR_V0) % 10;
+      if (k == SV_KHZ && code == EN_KILLFOCUS) sdr_khz_read(v);
+      else if (k == SV_DN || k == SV_UP) sdr_khz_set(v, (S.sdr_hz[v] + (k == SV_UP ? 100 : -100)) / 1000.0);
+      else if (k == SV_LSB && code == CBN_SELCHANGE) {
+        S.sdr_lsb[v] = SendDlgItemMessageW(h, id, CB_GETCURSEL, 0, 0) == 0;
+        sdr_redial();
+      } else if (k == SV_FOL && code == BN_CLICKED) {
+        const int had = want_tci();
+        S.sdr_follow[v] = IsDlgButtonChecked(h, id) == BST_CHECKED;
+        if (want_tci() != had) {               /* TCI is there for the dial alone */
+          tune_cancel();
+          tx_abort_now();
+          backends_open();
+        }
+        settings_enable();
+        sdr_redial();
+      }
+    } else if (id == ID_SDR_VFO && code == CBN_SELCHANGE) {
+      const int was = spec_mirrored();
+      S.sdr_vfo = SendDlgItemMessageW(h, id, CB_GETCURSEL, 0, 0) == 1;
+      sdr_listen(g_sdr, S.sdr_vfo);
+#ifdef IONOTTY_DIV
+      EnterCriticalSection(&g_lock);
+      if (g_div) div_reset(g_div);
+      LeaveCriticalSection(&g_lock);
+#endif
+      if (spec_mirrored() != was) spec_dir_changed();
+      if (S.rf_scale) InvalidateRect(g_hwnd, &g_spec_rc, FALSE);
+      tx_status();
+      sdr_win_refresh();
+    } else if (id == ID_SDR_ANT && code == CBN_SELCHANGE) {
+      S.source = (int)SendDlgItemMessageW(h, id, CB_GETCURSEL, 0, 0) + 1;
+      ui_sync();
+#ifdef IONOTTY_DIV
+      if (S.source == 3) div_show();
+    } else if (id == ID_SDR_DIV) {
+      div_show();
+#endif
+    } else if (id == ID_SDR_SWAP && code == BN_CLICKED) {
+      S.sdr_swap = IsDlgButtonChecked(h, id) == BST_CHECKED;
+      sdr_set_swap(g_sdr, S.sdr_swap);
+    } else if (id == ID_SDR_TAKE) sdr_takeover(g_sdr);
+    return 0;
+  }
+  case WM_CTLCOLORSTATIC: {
+    HBRUSH b = dk_ctlcolor(msg, (HDC)w, (HWND)l);
+    if (b && is_class((HWND)l, L"Edit")) return (LRESULT)b;
+    SetBkMode((HDC)w, TRANSPARENT);
+    return (LRESULT)(b ? b : GetSysColorBrush(COLOR_BTNFACE));
+  }
+  case WM_CTLCOLOREDIT:
+  case WM_CTLCOLORLISTBOX:
+  case WM_CTLCOLORBTN: {
+    HBRUSH b = dk_ctlcolor(msg, (HDC)w, (HWND)l);
+    if (b) return (LRESULT)b;
+    break;
+  }
+  case WM_DRAWITEM:
+    if (dk_drawitem((const DRAWITEMSTRUCT *)l)) return TRUE;
+    break;
+  case WM_CLOSE:
+    SetFocus(h);
+    DestroyWindow(h);
+    return 0;
+  case WM_DESTROY:
+    g_sdr_w = NULL;
+    settings_save();
+    SetForegroundWindow(g_hwnd);
+    return 0;
+  }
+  return DefWindowProcW(h, msg, w, l);
+}
+
+static HWND sdr_ctl(const wchar_t *cls, const wchar_t *txt, DWORD style, int id, int x, int y, int w, int hh) {
+  HWND c = CreateWindowExW(!wcscmp(cls, L"EDIT") ? WS_EX_CLIENTEDGE : 0, cls, txt, WS_CHILD | WS_VISIBLE | style,
+                           x, y, w, hh, g_sdr_w, (HMENU)(INT_PTR)id, GetModuleHandleW(NULL), NULL);
+  SendMessageW(c, WM_SETFONT, (WPARAM)g_font, TRUE);
+  return c;
+}
+
+static void sdr_show(void) {
+  if (g_sdr_w) { SetForegroundWindow(g_sdr_w); return; }
+  static int reg;
+  if (!reg) {
+    WNDCLASSEXW wc = { sizeof wc };
+    wc.lpfnWndProc = sdr_proc;
+    wc.hInstance = GetModuleHandleW(NULL);
+    wc.hCursor = LoadCursor(NULL, IDC_ARROW);
+    wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
+    wc.lpszClassName = L"IonoTTYSdr";
+    wc.hIcon = app_icon(0);
+    wc.hIconSm = app_icon(1);
+    RegisterClassExW(&wc);
+    reg = 1;
+  }
+  const int W = 430, M = 12, CX = M + 112;
+  const DWORD st = WS_POPUP | WS_CAPTION | WS_SYSMENU, ex = WS_EX_DLGMODALFRAME | WS_EX_CONTROLPARENT;
+  g_sdr_w = CreateWindowExW(ex, L"IonoTTYSdr", L"IonoTTY by OK2ZAW \x2014 SDR", st, 0, 0, 100, 100, g_hwnd,
+                            NULL, GetModuleHandleW(NULL), NULL);
+  int y = M;
+  sdr_ctl(L"STATIC", L"SDR address:", SS_LEFT, 0, M, y + 3, 108, 20);
+  sdr_ctl(L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, ID_SDR_HOST, CX, y, 140, 22);
+  sdr_ctl(L"STATIC", L"(empty = find it)", SS_LEFT, 0, CX + 150, y + 3, 140, 20);
+  y += 32;
+  for (int v = 0; v < 2; v++) {
+    const int id = ID_SDR_V0 + 10 * v;
+    sdr_ctl(L"STATIC", v ? L"VFO B kHz:" : L"VFO A kHz:", SS_LEFT, 0, M, y + 3, 108, 20);
+    sdr_ctl(L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, id + SV_KHZ, CX, y, 80, 22);
+    sdr_ctl(L"BUTTON", L"\x2212", BS_PUSHBUTTON | WS_TABSTOP, id + SV_DN, CX + 84, y - 1, 24, 24);
+    sdr_ctl(L"BUTTON", L"+", BS_PUSHBUTTON | WS_TABSTOP, id + SV_UP, CX + 110, y - 1, 24, 24);
+    HWND m = sdr_ctl(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP, id + SV_LSB, CX + 140, y - 1, 62, 120);
+    SendMessageW(m, CB_ADDSTRING, 0, (LPARAM)L"LSB");
+    SendMessageW(m, CB_ADDSTRING, 0, (LPARAM)L"USB");
+    sdr_ctl(L"BUTTON", L"from TCI", BS_AUTOCHECKBOX | WS_TABSTOP, id + SV_FOL, CX + 212, y, 84, 22);
+    y += 30;
+  }
+  y += 4;
+  sdr_ctl(L"STATIC", L"Decode here:", SS_LEFT, 0, M, y + 3, 108, 20);
+  HWND dv = sdr_ctl(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP, ID_SDR_VFO, CX, y - 1, 190, 120);
+  SendMessageW(dv, CB_ADDSTRING, 0, (LPARAM)L"VFO A (radio 1)");
+  SendMessageW(dv, CB_ADDSTRING, 0, (LPARAM)L"VFO B (radio 2)");
+  y += 30;
+  sdr_ctl(L"STATIC", L"Antenna:", SS_LEFT, 0, M, y + 3, 108, 20);
+  HWND a = sdr_ctl(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP, ID_SDR_ANT, CX, y - 1, 190, 160);
+  SendMessageW(a, CB_ADDSTRING, 0, (LPARAM)L"1 (IN1)");
+  SendMessageW(a, CB_ADDSTRING, 0, (LPARAM)L"2 (IN2)");
+#ifdef IONOTTY_DIV
+  SendMessageW(a, CB_ADDSTRING, 0, (LPARAM)L"Stereo RX (IN1 + IN2)");
+  sdr_ctl(L"BUTTON", L"Stereo RX\x2026", BS_PUSHBUTTON | WS_TABSTOP, ID_SDR_DIV, CX + 198, y - 2, 94, 24);
+#endif
+  y += 30;
+  sdr_ctl(L"BUTTON", L"Swap I and Q (stations mirrored)", BS_AUTOCHECKBOX | WS_TABSTOP, ID_SDR_SWAP, CX, y, 260, 22);
+  y += 34;
+  for (int i = 0; i < 4; i++) sdr_ctl(L"STATIC", L"", SS_LEFT | SS_ENDELLIPSIS, ID_SDR_ST0 + i, M, y + 20 * i, W - 2 * M, 18);
+  y += 88;
+  sdr_ctl(L"BUTTON", L"Take over", BS_PUSHBUTTON | WS_TABSTOP, ID_SDR_TAKE, W - M - 86 - 96, y, 90, 26);
+  HWND ok = sdr_ctl(L"BUTTON", L"Close", BS_PUSHBUTTON | BS_DEFPUSHBUTTON | WS_TABSTOP, IDOK, W - M - 86, y, 86, 26);
+  y += 26 + M;
+  RECT r = { 0, 0, W, y }, mr;
+  AdjustWindowRectEx(&r, st, FALSE, ex);
+  GetWindowRect(g_hwnd, &mr);
+  const int x = mr.left + 90 < 0 ? 0 : mr.left + 90, yy = mr.top + 90 < 0 ? 0 : mr.top + 90;
+  SetWindowPos(g_sdr_w, NULL, x, yy, r.right - r.left, r.bottom - r.top, SWP_NOZORDER);
+  sdr_dial();
+  sdr_win_values();
+  sdr_win_refresh();
+  if (th_on()) dk_window(g_sdr_w);
+  ShowWindow(g_sdr_w, SW_SHOW);
+  SetFocus(ok);
+}
+
 static void menu_create(void) {
   g_menu = CreateMenu();
   HMENU f = CreatePopupMenu(), v = CreatePopupMenu(), st = CreatePopupMenu(), hp = CreatePopupMenu();
@@ -3863,7 +4222,7 @@ static void menu_create(void) {
   AppendMenuW(v, MF_STRING, ID_M_AGC, L"Auto &AGC (spectrum scale)");
   {
     HMENU d = CreatePopupMenu();
-    AppendMenuW(d, MF_STRING, ID_M_DIR0 + 0, L"&Auto (LSB/DIGL from TCI = mirrored)");
+    AppendMenuW(d, MF_STRING, ID_M_DIR0 + 0, L"&Auto (LSB/DIGL from TCI or SDR = mirrored)");
     AppendMenuW(d, MF_STRING, ID_M_DIR0 + 1, L"&Normal (USB, low tones left)");
     AppendMenuW(d, MF_STRING, ID_M_DIR0 + 2, L"&Mirrored (LSB, like the radio's panorama)");
     AppendMenuW(v, MF_POPUP, (UINT_PTR)d, L"Spectrum &direction");
@@ -3875,7 +4234,7 @@ static void menu_create(void) {
   AppendMenuW(v, MF_STRING, ID_M_RESETSZ, L"&Reset pane sizes");
   AppendMenuW(v, MF_STRING, ID_M_CLICKTUNE, L"Click in spectrum t&unes");
   AppendMenuW(v, MF_STRING, ID_M_TXSPEC, L"Show the T&X signal in spectrum and waterfall");
-  AppendMenuW(v, MF_STRING, ID_M_RFSCALE, L"RF &frequencies under the audio scale (TCI)");
+  AppendMenuW(v, MF_STRING, ID_M_RFSCALE, L"RF &frequencies under the audio scale (TCI, SDR)");
   AppendMenuW(v, MF_SEPARATOR, 0, NULL);
   AppendMenuW(v, MF_STRING, ID_M_CONFCOL, L"C&olour letters by confidence");
   AppendMenuW(v, MF_STRING, ID_M_CLEAR, L"&Clear text");
@@ -3891,6 +4250,7 @@ static void menu_create(void) {
 #ifdef IONOTTY_DIV
   AppendMenuW(st, MF_STRING, ID_M_DIV, L"&Stereo RX (two antennas)…");
 #endif
+  AppendMenuW(st, MF_STRING, ID_M_SDR, L"S&DR receiver (TRX-DUO, HPSDR)…");
   AppendMenuW(st, MF_STRING, ID_M_SCPDL, L"&Download callsign databases");
   AppendMenuW(hp, MF_STRING, ID_M_ABOUT, L"&About IonoTTY");
   AppendMenuW(g_menu, MF_POPUP, (UINT_PTR)f, L"&File");
@@ -3922,6 +4282,8 @@ static void ui_create(void) {
   h_rxin = mk(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP, ID_RXIN);
   SendMessageW(h_rxin, CB_ADDSTRING, 0, (LPARAM)L"Sound card");
   SendMessageW(h_rxin, CB_ADDSTRING, 0, (LPARAM)L"TCI");
+  SendMessageW(h_rxin, CB_ADDSTRING, 0, (LPARAM)L"SDR (TRX-DUO, HPSDR)");
+  h_sdr = mk(L"BUTTON", L"SDR\x2026", BS_PUSHBUTTON | WS_TABSTOP, ID_SDRWIN);
   set_label(44, L"Audio input:");
   h_device = mk(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, ID_DEVICE);
   set_label(76, L"Channel:");
@@ -4069,6 +4431,7 @@ static void ui_create(void) {
   {
     const int cx = 140;
     MoveWindow(h_rxin, cx, 8, 160, 200, TRUE);
+    MoveWindow(h_sdr, cx + 170, 7, 110, 24, TRUE);
     MoveWindow(h_device, cx, 40, 280, 300, TRUE);
     MoveWindow(h_source, cx, 72, 100, 200, TRUE);
     MoveWindow(h_txout, cx, 104, 160, 200, TRUE);
@@ -4606,6 +4969,8 @@ static void tx_status(void) {
     CharUpperW(md);
     swprintf(b, 200, L"%ls · TCI %ls:%d %ls %ls %ls", S.tx_out ? st : L"", S.tci_host, S.tci_port,
              tci_up(g_tci) ? L"connected" : L"not connected", sv, md);
+  } else if (S.rx_in == 2) {
+    swprintf(b, 200, L"receive only · SDR VFO %c %.2f kHz %ls", L'A' + S.sdr_vfo, g_sdr_hz[S.sdr_vfo] / 1000.0, g_sdr_lsb[S.sdr_vfo] ? L"LSB" : L"USB");
   } else {
     swprintf(b, 200, L"receive only");
   }
@@ -4654,6 +5019,7 @@ static void fsk_sync_reset(void);
 static void wk_sync_reset(void);
 static void wk_win_refresh(void);
 
+static void sdr_follow_vfo(void);
 static void backends_close(int keep_tci) {
   if (g_fsk) { fsk_close(g_fsk); g_fsk = NULL; }
   if (g_wk) { wk_close(g_wk); g_wk = NULL; }
@@ -4661,18 +5027,19 @@ static void backends_close(int keep_tci) {
   ptt_close();
   if (keep_tci) return;
   if (g_tci) { tci_stop(g_tci); g_tci = NULL; }
-  g_tci_vfo = 0;
+  g_tci_vfo = g_tci_vfob = 0;
   if (g_tci_lsb) { g_tci_lsb = 0; spec_dir_changed(); }
+  sdr_follow_vfo();
 }
 
 /* (Re)open what the settings ask for. A TCI connection to the same server
  * stays up (another output, port or input does not concern it), unless
  * reconnect asks for a new one. */
 static void backends_reopen(int reconnect) {
-  const int want_tci = S.tx_out == 1 || S.rx_in == 1;
+  const int want = want_tci();
   char host[256];
   WideCharToMultiByte(CP_UTF8, 0, S.tci_host, -1, host, sizeof host, NULL, NULL);
-  backends_close(want_tci && !reconnect && tci_same(g_tci, host, S.tci_port));
+  backends_close(want && !reconnect && tci_same(g_tci, host, S.tci_port));
   if (fsk_box_used()) g_fsk = fsk_open(S.fsk_com, g_hwnd, WM_FSK);
   if (S.tx_out == 4) g_wk = wk_open(S.fsk_com, g_hwnd, WM_WK);
   fsk_sync_reset();
@@ -4681,8 +5048,8 @@ static void backends_reopen(int reconnect) {
     fsk_serial_params(g_fsk, S.baud, S.tx_lead_ms, S.tx_tail_ms, 0);
   }
   wk_sync_reset();
-  if (want_tci && g_tci) tci_set_rx_audio(g_tci, S.rx_in == 1);
-  else if (want_tci) {
+  if (want && g_tci) tci_set_rx_audio(g_tci, S.rx_in == 1);
+  else if (want) {
     g_tci = tci_start(host, S.tci_port, S.rx_in == 1, g_hwnd, WM_TCI, tci_audio, tci_txfill, NULL);
   } else tci_log("TCI se nepouziva: v Settings nastav 'Receive from' nebo 'Transmit via' na TCI");
   out_open();
@@ -5940,8 +6307,8 @@ static void handle_remote(WPARAM w, LPARAM l) {
     g_disshared = l ? 0 : 1;
     break;
   case RXM_SOUNDSOURCE:
-    /* the host knows L+R / left / right only: it leaves Stereo RX alone */
-    if (S.source != 3 && (l & 3) != S.source) { S.source = (int)(l & 3) % 3; ui_sync(); }
+    /* the host knows L+R / left / right only: it leaves Stereo RX and the SDR's antenna alone */
+    if (S.rx_in != 2 && S.source != 3 && (l & 3) != S.source) { S.source = (int)(l & 3) % 3; ui_sync(); }
     break;
   default:                     /* SETTXDELAY, PROFILE, TIMER, ENBFOCUS, PTTFSK */
     break;
@@ -6210,6 +6577,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
 #ifdef IONOTTY_DIV
     div_win_refresh();
 #endif
+    sdr_win_refresh();
     return 0;
 #ifdef IONOTTY_DIV
   case WM_RBUTTONUP: {
@@ -6282,15 +6650,31 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     }
     return 0;
   }
+  case WM_SDR:
+    if (g_sdr) {                     /* the state as it is now, not a late message */
+      SdrStats q;
+      sdr_stats(g_sdr, &q);
+      sdr_err(q.state);
+    }
+    tx_status();
+    sdr_win_refresh();
+    return 0;
   case WM_TCI:
+    if (w == TCI_EV_VFOB) {
+      g_tci_vfob = (long long)l;
+      sdr_follow_vfo();
+      return 0;
+    }
     if (w == TCI_EV_VFO) {
       g_tci_vfo = (long long)l;
+      sdr_follow_vfo();
       if (S.rf_scale) InvalidateRect(h, &g_spec_rc, FALSE);
       return 0;
     }
     if (w == TCI_EV_MODE) {
       const int was = spec_mirrored();
       g_tci_lsb = l != 0;
+      sdr_follow_vfo();
       if (spec_mirrored() != was) spec_dir_changed();
       tx_status();
       return 0;
@@ -6470,6 +6854,8 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       ef_show();
     } else if (id == ID_M_AFSK || id == ID_AFSKWIN) {
       af_show();
+    } else if (id == ID_M_SDR || id == ID_SDRWIN) {
+      sdr_show();
 #ifdef IONOTTY_DIV
     } else if (id == ID_M_DIV) {
       div_show();
@@ -6579,7 +6965,12 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     } else if ((id == ID_RXIN || id == ID_TXOUT || id == ID_COM) && code == CBN_SELCHANGE) {
       tune_cancel();
       tx_abort_now();
-      S.rx_in = (int)SendMessageW(h_rxin, CB_GETCURSEL, 0, 0) == 1;
+      {
+        const int was = spec_mirrored(), in = (int)SendMessageW(h_rxin, CB_GETCURSEL, 0, 0);
+        S.rx_in = in < 0 ? 0 : in;
+        sdr_dial();
+        if (spec_mirrored() != was) spec_dir_changed();
+      }
       S.tx_out = (int)SendMessageW(h_txout, CB_GETCURSEL, 0, 0);
       S.fsk_com = (int)SendMessageW(h_com, CB_GETCURSEL, 0, 0) + 1;
       audio_start();
@@ -6587,6 +6978,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       settings_enable();
       af_win_refresh();
       wk_win_refresh();
+      sdr_win_values();
     } else if (id >= ID_DXP0 && id < ID_DXP0 + 3 && code == BN_CLICKED) {
       const int k = id - ID_DXP0;
       S.dxp_on[k] = SendMessageW(h_dxp[k], BM_GETCHECK, 0, 0) == BST_CHECKED;
@@ -6669,7 +7061,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       if (b[0] && port > 0 && (wcscmp(b, S.tci_host) || port != S.tci_port)) {
         wcsncpy(S.tci_host, b, 127);
         S.tci_port = port;
-        if (S.tx_out == 1 || S.rx_in == 1) backends_open();
+        if (want_tci()) backends_open();
       }
     } else if (id == ID_TXSEND) {
       tx_send_text();
@@ -6827,6 +7219,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
 #ifdef IONOTTY_DIV
   if (GetEnvironmentVariableW(L"IONOTTY_SHOW_DIV", NULL, 0)) div_show();             /* screenshots */
 #endif
+  if (GetEnvironmentVariableW(L"IONOTTY_SHOW_SDR", NULL, 0)) sdr_show();
   if (GetEnvironmentVariableW(L"IONOTTY_SHOW_TCILOG", NULL, 0)) { g_tcilog_open = 1; tcilog_layout(); }
 
   if (g_remote) {
@@ -6847,6 +7240,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
     if (g_about_w && IsDialogMessageW(g_about_w, &m)) continue;
     if (g_ef_w && IsDialogMessageW(g_ef_w, &m)) continue;
     if (g_af_w && IsDialogMessageW(g_af_w, &m)) continue;
+    if (g_sdr_w && IsDialogMessageW(g_sdr_w, &m)) continue;
     if (g_wk_w && IsDialogMessageW(g_wk_w, &m)) continue;
     if (!IsDialogMessageW(h, &m)) {
       TranslateMessage(&m);
