@@ -1,5 +1,6 @@
 /* dxwf.h — the spectrum's rows to DXLog.net's "IonoTTY waterfall" window
- * (DXlog/Waterfall) over a UDP port of its own. Send only, one datagram
+ * (DXlog/Waterfall) over a UDP port of its own, the SDR's VFO B to a second
+ * one (52069) while both VFOs are received. Send only, one datagram
  * per FFT frame; a lost one is a missing row. Little endian:
  *    0  "IWF1"
  *    4  u16 header length (72; readers skip to it, so it can grow)
@@ -23,6 +24,8 @@
 #define DXWF_TX    1           /* the row is what we transmit             */
 #define DXWF_MIRR  2           /* shown with high audio on the left       */
 #define DXWF_LSB   4           /* RF = VFO - audio (else VFO + audio)     */
+#define DXWF_VFOA  8           /* of the SDR's VFO A                      */
+#define DXWF_VFOB  16          /* of its VFO B                            */
 
 typedef struct Dxwf Dxwf;
 typedef struct {

@@ -1,6 +1,6 @@
 # DXLog.net decoder windows for IonoTTY and GRITTY
 
-Text windows **1.6.0** (GRITTY 1.2.2), waterfall window **1.0.0**, SDR windows **1.1.0**. See the [changelog](CHANGELOG.md).
+Text windows **1.6.0** (GRITTY 1.2.2), waterfall windows **1.1.0**, SDR windows **1.1.0**. See the [changelog](CHANGELOG.md).
 
 Custom Forms (plug-in windows) for the [DXLog.net](https://dxlog.net) contest logger. They show decoded RTTY text from an external decoder, and IonoTTY's waterfall and spectrum. Click a callsign or a number to put it into the DXLog entry line.
 
@@ -11,6 +11,7 @@ Custom Forms (plug-in windows) for the [DXLog.net](https://dxlog.net) contest lo
 | IonoTTY UDP A | IonoTTY decoder A over UDP `127.0.0.1:52062` | `DXLogExtDecoder.dll` | `ExtDecoder_A.ini` |
 | IonoTTY UDP B | IonoTTY decoder B over UDP `127.0.0.1:52063` | `DXLogExtDecoder.dll` | `ExtDecoder_B.ini` |
 | IonoTTY waterfall | IonoTTY spectrum over UDP `127.0.0.1:52064` | `DXLogExtWaterfall.dll` | `ExtWaterfall.ini` |
+| IonoTTY waterfall VFO B | the same of the SDR's VFO B over UDP `127.0.0.1:52069` | `DXLogExtWaterfall.dll` | `ExtWaterfallB.ini` |
 | IonoTTY SDR | controls IonoTTY's SDR (TRX-DUO) over UDP `127.0.0.1:52066` | `DXLogExtSdr.dll` | `ExtSdr.ini` |
 | IonoTTY other VFO | text of the SDR's other VFO over UDP `127.0.0.1:52068` | `DXLogExtSdr.dll` | `ExtVfo.ini` |
 

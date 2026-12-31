@@ -26,6 +26,7 @@ namespace DXLog.net
     internal sealed class WfRow
     {
         public bool Tx, Mirrored, Lsb;
+        public string Of = "";               // "VFO A" / "VFO B" of the SDR, else empty
         public float F0, Df, ViewF0, ViewBw, Mark, Space, Baud, Floor, DivDb, LoDb;
         public double Vfo;
         public float[] Db;
@@ -41,6 +42,7 @@ namespace DXLog.net
             var r = new WfRow
             {
                 Tx = (flags & 1) != 0, Mirrored = (flags & 2) != 0, Lsb = (flags & 4) != 0,
+                Of = (flags & 8) != 0 ? "VFO A" : (flags & 16) != 0 ? "VFO B" : "",
                 F0 = BitConverter.ToSingle(b, 12), Df = BitConverter.ToSingle(b, 16),
                 ViewF0 = BitConverter.ToSingle(b, 20), ViewBw = BitConverter.ToSingle(b, 24),
                 Mark = BitConverter.ToSingle(b, 28), Space = BitConverter.ToSingle(b, 32),
@@ -85,16 +87,95 @@ namespace DXLog.net
         }
     }
 
+    /// <summary>The waterfall of what IonoTTY's main decoders hear (with both VFOs of the SDR: of VFO A).</summary>
     public partial class ExtWaterfall : KForm
     {
         // --- identifikace pro DXLog (unikátní; 1101–1104 mají okna s textem) ---
         public static string CusWinName { get { return "IonoTTY waterfall"; } }
         public static int CusFormID { get { return 1105; } }
-        private const string Title = "IonoTTY waterfall";
+        private WfView _view;
 
-        // --- nastavení (%appdata%\DXLog.net\ExtWaterfall.ini) ---
-        private const int DefaultPort = 52064;
-        private int UdpPort = DefaultPort;
+        public ExtWaterfall() { BuildUi(); }
+        public ExtWaterfall(ContestData cdata)
+        {
+            BuildUi();
+            FormLayoutChangeEvent += InitializeLayout;
+        }
+
+        private void BuildUi()
+        {
+            Text = CusWinName;
+            FormID = CusFormID;
+            Name = "ExtWaterfallIonoTTY";    // DXLog rozlišuje okna podle Name a FormID
+            ClientSize = new Size(520, 240);
+            _view = new WfView(this, "ExtWaterfall.ini", 52064, "In IonoTTY: Settings > DXLog waterfall > Send spectrum.");
+        }
+
+        public override void InitializeLayout()
+        {
+            // celá velikost písma a try: viz ExtDecoder.cs (pád KForm v novém logu)
+            try { base.InitializeLayout(new Font("Segoe UI", 9f)); }
+            catch (Exception) { }
+            _view.Start((ParentForm ?? Owner) as FrmMain);
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e) { _view.Close(); base.OnFormClosed(e); }
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) _view.StopUdp();
+            base.Dispose(disposing);
+            if (disposing) _view.FreeBitmap();   // až po panelu, ten z ní kreslí
+        }
+    }
+
+    /// <summary>The same of the SDR's VFO B, while IonoTTY receives both (A + B).</summary>
+    public partial class ExtWaterfallB : KForm
+    {
+        public static string CusWinName { get { return "IonoTTY waterfall VFO B"; } }
+        public static int CusFormID { get { return 1108; } }
+        private WfView _view;
+
+        public ExtWaterfallB() { BuildUi(); }
+        public ExtWaterfallB(ContestData cdata)
+        {
+            BuildUi();
+            FormLayoutChangeEvent += InitializeLayout;
+        }
+
+        private void BuildUi()
+        {
+            Text = CusWinName;
+            FormID = CusFormID;
+            Name = "ExtWaterfallIonoTTY_B";
+            ClientSize = new Size(520, 240);
+            _view = new WfView(this, "ExtWaterfallB.ini", 52069, "In IonoTTY: receive from the SDR and turn on A + B.");
+        }
+
+        public override void InitializeLayout()
+        {
+            try { base.InitializeLayout(new Font("Segoe UI", 9f)); }
+            catch (Exception) { }
+            _view.Start((ParentForm ?? Owner) as FrmMain);
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e) { _view.Close(); base.OnFormClosed(e); }
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) _view.StopUdp();
+            base.Dispose(disposing);
+            if (disposing) _view.FreeBitmap();
+        }
+    }
+
+    /// <summary>All of a waterfall window but the form itself, which DXLog wants as a class of its own.</summary>
+    internal sealed class WfView
+    {
+        private readonly Form _form;
+        private readonly string _ini, _hint;
+
+        // --- nastavení (%appdata%\DXLog.net\ExtWaterfall.ini, ExtWaterfallB.ini) ---
+        private readonly int DefaultPort;
+        private int UdpPort;
         private bool Lan = false;            // příjem i ze sítě, jinak jen z tohoto PC
         private int Mode = 0;                // 0 obojí, 1 jen vodopád, 2 jen spektrum
         private int Palette = 0;             // index do Pals
@@ -104,12 +185,12 @@ namespace DXLog.net
         private float Split = 0.35f;         // podíl výšky pro spektrum
         private bool ShowRf = true;          // stupnice v kHz, když IonoTTY zná VFO
 
-        private static string IniPath
+        private string IniPath
         {
             get
             {
                 return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                    "DXLog.net", "ExtWaterfall.ini");
+                    "DXLog.net", _ini);
             }
         }
 
@@ -139,20 +220,10 @@ namespace DXLog.net
         private int _bw, _bh;
         private bool _splitDrag;
 
-        public ExtWaterfall() { BuildUi(); }
-
-        public ExtWaterfall(ContestData cdata)
+        public WfView(Form form, string ini, int port, string hint)
         {
-            BuildUi();
-            FormLayoutChangeEvent += InitializeLayout;
-        }
-
-        private void BuildUi()
-        {
-            Text = Title;
-            FormID = CusFormID;
-            Name = "ExtWaterfallIonoTTY";    // DXLog rozlišuje okna podle Name a FormID
-            ClientSize = new Size(520, 240);
+            _form = form; _ini = ini; _hint = hint;
+            DefaultPort = UdpPort = port;
             LoadConfig();
             _pan = new WfPanel { Dock = DockStyle.Fill, BackColor = Color.Black };
             _pan.Paint += Pan_Paint;
@@ -165,7 +236,7 @@ namespace DXLog.net
                 if (e.Button == MouseButtons.Left && OnSplitter(e.Y)) { Split = 0.35f; Relayout(); SaveConfig(); }
             };
             _pan.MouseWheel += Pan_MouseWheel;
-            Controls.Add(_pan);
+            _form.Controls.Add(_pan);
             BuildMenu();
             _timer = new System.Windows.Forms.Timer { Interval = 1000 };
             _timer.Tick += (s, e) =>
@@ -176,12 +247,9 @@ namespace DXLog.net
             };
         }
 
-        public override void InitializeLayout()
+        public void Start(FrmMain main)
         {
-            // celá velikost písma a try: viz ExtDecoder.cs (pád KForm v novém logu)
-            try { base.InitializeLayout(new Font("Segoe UI", 9f)); }
-            catch (Exception) { }
-            if (_main == null) _main = (ParentForm ?? Owner) as FrmMain;
+            if (_main == null) _main = main;
             _timer.Start();
             StartUdp();
         }
@@ -201,7 +269,7 @@ namespace DXLog.net
             _pan.Invalidate();
         }
 
-        private void StopUdp()
+        public void StopUdp()
         {
             _running = false;
             try { if (_udp != null) _udp.Close(); } catch (Exception) { }
@@ -224,7 +292,7 @@ namespace DXLog.net
                     while (_q.Count > 100) _q.TryDequeue(out old);      // GUI stojí: zahodit staré
                     if (Interlocked.Exchange(ref _posted, 1) == 0)
                     {
-                        try { BeginInvoke((Action)Drain); }
+                        try { _form.BeginInvoke((Action)Drain); }
                         catch (InvalidOperationException) { _posted = 0; }   // okno ještě/už nemá handle
                     }
                 }
@@ -237,7 +305,7 @@ namespace DXLog.net
         private void Drain()
         {
             Interlocked.Exchange(ref _posted, 0);
-            if (IsDisposed) return;
+            if (_form.IsDisposed) return;
             bool drawn = false;
             WfRow r;
             while (_q.TryDequeue(out r))
@@ -308,7 +376,7 @@ namespace DXLog.net
         }
         private int WfTop { get { return SpecH + AxisH; } }
 
-        private void FreeBitmap()
+        public void FreeBitmap()
         {
             if (_bmp != null) { _bmp.Dispose(); _bmp = null; }
             if (_pin.IsAllocated) _pin.Free();
@@ -432,12 +500,13 @@ namespace DXLog.net
                         g.CompositingMode = CompositingMode.SourceOver;
                     }
                     DrawAxis(g, r, c, font, w, sh, ah);
+                    if (sh == 0 && r.Of != "") TextRenderer.DrawText(g, r.Of, font, new Point(1, wt + 1), c.Mark, c.Bg);
                     if (r.Tx) Badge(g, "TX signal", font, c, w, sh > 0 ? 2 : wt + 2);
                 }
                 if (_busy) Message(g, "UDP port " + UdpPort + " is used by another program or window.\nRight-click: UDP port…", font, w, h);
                 else if (!_live)
                     Message(g, "No spectrum from IonoTTY on UDP port " + UdpPort
-                        + ".\nIn IonoTTY: Settings > DXLog waterfall > Send spectrum.", font, w, h);
+                        + ".\n" + _hint, font, w, h);
             }
         }
 
@@ -506,7 +575,13 @@ namespace DXLog.net
             }
             TextRenderer.DrawText(g, "M", font, new Point(xm + 1, 0), c.Mark);
             TextRenderer.DrawText(g, "S", font, new Point(xs + 1, 0), c.Mark);
-            if (h >= 60) TextRenderer.DrawText(g, r.DivDb.ToString("0.#", CultureInfo.InvariantCulture) + " dB/div", font, new Point(0, 0), c.Text);
+            int x0 = 0;
+            if (r.Of != "")
+            {
+                TextRenderer.DrawText(g, r.Of, font, new Point(0, 0), c.Mark);
+                x0 = TextRenderer.MeasureText(g, r.Of, font).Width;
+            }
+            if (h >= 60) TextRenderer.DrawText(g, r.DivDb.ToString("0.#", CultureInfo.InvariantCulture) + " dB/div", font, new Point(x0, 0), c.Text);
         }
 
         // Stupnice mezi spektrem a vodopádem: tón v Hz, pod ním kmitočet v kHz.
@@ -573,7 +648,7 @@ namespace DXLog.net
         private void Pan_MouseWheel(object sender, MouseEventArgs e)
         {
             int d = Math.Sign(e.Delta);
-            if ((ModifierKeys & Keys.Control) != 0) Contrast = Clamp(Contrast + d, -10, 10);
+            if ((Control.ModifierKeys & Keys.Control) != 0) Contrast = Clamp(Contrast + d, -10, 10);
             else Bright = Clamp(Bright + d, -30, 30);
             Relayout();
             SaveConfig();
@@ -661,7 +736,7 @@ namespace DXLog.net
                 var no = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Left = 186, Top = 48, Width = 74 };
                 f.Controls.AddRange(new Control[] { l, n, ok, no });
                 f.AcceptButton = ok; f.CancelButton = no;
-                if (f.ShowDialog(this) == DialogResult.OK && ((int)n.Value != UdpPort || _busy))
+                if (f.ShowDialog(_form) == DialogResult.OK && ((int)n.Value != UdpPort || _busy))
                 {
                     UdpPort = (int)n.Value;
                     SaveConfig();
@@ -716,18 +791,10 @@ namespace DXLog.net
             catch (Exception) { }
         }
 
-        protected override void OnFormClosed(FormClosedEventArgs e)
+        public void Close()
         {
             try { _timer.Stop(); _timer.Dispose(); } catch (Exception) { }
             StopUdp();
-            base.OnFormClosed(e);
-        }
-
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing) StopUdp();
-            base.Dispose(disposing);
-            if (disposing) FreeBitmap();     // až po panelu, ten z ní kreslí
         }
 
         private sealed class WfPanel : Panel

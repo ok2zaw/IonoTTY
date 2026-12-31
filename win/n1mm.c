@@ -131,7 +131,7 @@ static DWORD WINAPI net(LPVOID arg) {
       t->state = 1;
       if (own) {
         if (k < (int)sizeof last[0]) memcpy(last[nr - 1], b, (size_t)k + 1);
-        if (t_guest && now - t_guest < 6000) sendto(s, b, k, 0, (struct sockaddr *)&guest, sizeof guest);
+        if (t_guest && (LONG)(now - t_guest) < 6000) sendto(s, b, k, 0, (struct sockaddr *)&guest, sizeof guest);
       }
       if (v != hz[nr - 1]) {
         hz[nr - 1] = v;

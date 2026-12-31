@@ -88,6 +88,9 @@ here, in RF kHz (`core/pan.c`: 8192 points, 5.9 Hz, 12 frames a second).
   dials. With Stereo RX it shows the mean power of both antennas.
 - Each IonoTTY window has a band window of its own VFO: two of them make a
   band view for VFO A and one for VFO B. Use the same build for both.
+- *No data from the SDR* appears when nothing has come for 1.5 s. Settings, *TCI
+  log* then has the time and length of it, and every 10 s the lost packets and
+  the longest silence, if there were any.
 
 ## Both VFOs at once
 
@@ -107,6 +110,10 @@ is for both.
   the call. If DXLog does not change, it beeps and enters nothing. A number is
   entered only when that radio is already the one in use.
 - A second IonoTTY that gets its VFO from the first has only that one.
+- DXLog's window *IonoTTY waterfall* shows VFO A and *IonoTTY waterfall VFO B*
+  VFO B (UDP 52069, ini `dxlog_waterfall_port_b`), whichever is chosen, also
+  while transmitting. Without A + B the first one shows the chosen VFO, as before,
+  and the second nothing.
 
 ## The DXLog window
 

@@ -396,7 +396,7 @@ static void guest(Sdr *t) {
   Hello h, last;
   memset(&last, 0, sizeof last);
   DWORD t_say = 0, t_rx = GetTickCount(), t_pub = 0;
-  int said = 0;
+  int said = 0, first = 1;
   while (!t->stop) {
     const DWORD now = GetTickCount();
     memset(&h, 0, sizeof h);
@@ -422,7 +422,7 @@ static void guest(Sdr *t) {
     t_rx = now;
     if (!said) { said = 1; tci_log("SDR: beru VFO %c z jineho okna IonoTTY", 'A' + h.vfo); }
     if (m.vfo != h.vfo) continue;
-    if (m.state != t->st.state || !t_pub || now - t_pub > 400) {
+    if (m.state != t->st.state || first || now - t_pub > 400) {
       const double lev[2] = { m.lev[0], m.lev[1] };
       EnterCriticalSection(&t->lk);
       memcpy(t->st.ip, m.ip, sizeof t->st.ip);
@@ -430,7 +430,8 @@ static void guest(Sdr *t) {
       LeaveCriticalSection(&t->lk);
       state(t, m.state);
       if (m.state == SDR_RUN) publish(t, lev, m.gain, m.same, m.packets, m.lost, 1, m.led ? m.hz : 0);
-      t_pub = now | 1;
+      t_pub = now;
+      first = 0;
     }
     if (m.n) t->fn(t->user, h.vfo, m.lr, m.n, IQ_FOUT, m.retuned);
 #undef m
@@ -461,6 +462,8 @@ static void session(Sdr *t) {
   run(t, 1);
   DWORD t_ctl = GetTickCount(), t_rx = t_ctl, t_pub = t_ctl;
   unsigned seq = 0, lost = 0, npk = 0;
+  DWORD t_rep = t_ctl, gap_ms = 0;             /* for the log: outages of the last 10 s */
+  unsigned rep_lost = 0;
   int have = 0, turn = 0;
   static const float zero[4 * NPKT];
   while (!t->stop) {
@@ -477,6 +480,14 @@ static void session(Sdr *t) {
       const Vfo *v = &t->v[t->vfo];
       publish(t, v->lev, iq_gain_db(v->iq), v->same, npk, lost, t->t_peer ? 2 : 0, 0);
       t_pub = now;
+    }
+    if (now - t_rep >= 10000) {
+      if (lost != rep_lost || gap_ms >= 200)
+        tci_log("SDR: ! za %lu s ztraceno %u paketu z %u za cele spojeni, nejdelsi ticho %lu ms",
+                (unsigned long)((now - t_rep) / 1000), lost - rep_lost, npk + lost, (unsigned long)gap_ms);
+      rep_lost = lost;
+      gap_ms = 0;
+      t_rep = now;
     }
     if (!readable(t->s, 20)) continue;
     unsigned char b[PKT + 8];
@@ -498,6 +509,7 @@ static void session(Sdr *t) {
       }
     }
     seq = q + 1;
+    if (have && now - t_rx > gap_ms) gap_ms = now - t_rx;
     t_rx = now;
     npk++;
     float z[2][4 * NPKT];

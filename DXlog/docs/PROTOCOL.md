@@ -16,13 +16,13 @@
 **Sending:** buffer the characters and send after each space or line end, and at the latest 150 ms after the first buffered character (driven by a separate timer). Do not trim spaces. Socket errors are ignored (fire and forget).
 
 # IonoTTY → DXLog waterfall window
-UDP unicast, default port **52064**, one binary datagram per spectrum frame (about 5 to 10 per second, up to 1272 bytes). A lost datagram is a missing row. Little endian; the layout is also in `win/dxwf.h`.
+UDP unicast, default port **52064** (**52069** for the SDR's VFO B while both are received), one binary datagram per spectrum frame (about 5 to 10 per second, up to 1272 bytes). A lost datagram is a missing row. Little endian; the layout is also in `win/dxwf.h`.
 
 | Offset | Type | Meaning |
 |---|---|---|
 | 0 | 4 bytes | `IWF1` |
 | 4 | u16 | header length, 72 (the values start there; it may grow) |
-| 6 | u16 | flags: 1 = transmitted signal, 2 = mirrored (high audio left), 4 = LSB (RF = VFO − audio) |
+| 6 | u16 | flags: 1 = transmitted signal, 2 = mirrored (high audio left), 4 = LSB (RF = VFO − audio), 8 / 16 = of the SDR's VFO A / B |
 | 8 | u32 | sequence number |
 | 12, 16 | f32 | audio frequency of the first value, step (Hz) |
 | 20, 24 | f32 | shown range: lower edge, width (Hz) |

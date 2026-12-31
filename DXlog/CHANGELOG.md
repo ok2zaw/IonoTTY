@@ -1,5 +1,9 @@
 # Changelog: DXLog decoder windows
 
+## Waterfall windows 1.1.0 (branch TRX-DUO)
+
+- Second window *IonoTTY waterfall VFO B* (UDP port 52069, ini `ExtWaterfallB.ini`) in the same `DXLogExtWaterfall.dll`: the SDR's VFO B while IonoTTY receives both (*A + B*). *IonoTTY waterfall* then stays on VFO A. The VFO is named in the corner.
+
 ## SDR windows 1.1.0 (branch TRX-DUO)
 
 - New window *IonoTTY other VFO* (UDP 52068) in the same `DXLogExtSdr.dll`: the text of the VFO that IonoTTY's main decoders are not on. A click on a call changes DXLog to that VFO's radio and enters the call there. Turned on in IonoTTY (*A + B*) or in the right-click menu of *IonoTTY SDR*.

@@ -120,7 +120,7 @@ typedef struct {
   /* 0.9.0: each decoder's own text on its own UDP port (by pane: A, B, C) */
   int     dxp_on[4], dxp_port[4];
   /* the spectrum to DXLog's waterfall window, on a port of its own */
-  int     dxw_on, dxw_port;
+  int     dxw_on, dxw_port, dxw_port_b;
   /* 0.10.0: callsign databases merged for the suggestions */
   int     db_scp, db_cty, db_lotw, db_hist;
   int     db_lotw_days;          /* LoTW: users who uploaded within so many days */
@@ -310,6 +310,8 @@ static void settings_load(void) {
   S.dxw_on = ini_get_i(L"dxlog_waterfall", 1) != 0;
   S.dxw_port = ini_get_i(L"dxlog_waterfall_port", 52064);
   if (S.dxw_port < 1025 || S.dxw_port > 65535) S.dxw_port = 52064;
+  S.dxw_port_b = ini_get_i(L"dxlog_waterfall_port_b", 52069);
+  if (S.dxw_port_b < 1025 || S.dxw_port_b > 65535) S.dxw_port_b = 52069;
   {
     static const wchar_t *on[3] = { L"udp_a", L"udp_b", L"udp_c" }, *po[3] = { L"udp_a_port", L"udp_b_port", L"udp_c_port" };
     static const int def[3] = { 52062, 52063, 52061 };
@@ -473,6 +475,7 @@ static void settings_save(void) {
   ini_set_i(L"dxlog_udp_port", S.dxl_port);
   ini_set_i(L"dxlog_waterfall", S.dxw_on);
   ini_set_i(L"dxlog_waterfall_port", S.dxw_port);
+  ini_set_i(L"dxlog_waterfall_port_b", S.dxw_port_b);
   ini_set_i(L"default_c_090", 1);
   {
     static const wchar_t *on[3] = { L"udp_a", L"udp_b", L"udp_c" }, *po[3] = { L"udp_a_port", L"udp_b_port", L"udp_c_port" };
@@ -577,10 +580,18 @@ static Front    *g_front;
 static RttyDec  *g_dec[NDEC];
 static Chan     *g_chan;            /* the SDR's other VFO: decoder A, for the tuning and where C can't run */
 static RttyParams g_chan_p;
-static Spectrum *g_spec;
+/* a receiver's spectra as the audio thread makes them (g_lock) */
+#define ZB_MAX 4096
+typedef struct {
+  Spectrum *spec;
+  float     bins[SPEC_N / 2];
+  int       bins_new;
+  ZoomFft  *zoom;                     float     zb[ZB_MAX];
+  int       zb_n, zb_new;
+  double    zb_f0, zb_df;
+} VisIn;
+static VisIn     g_vi[2];           /* what is heard here; the SDR's other VFO */
 static LowCut    g_lowcut;          /* on the receiver's audio, before everything */
-static float     g_bins[SPEC_N / 2];
-static int       g_bins_new;
 static RttyChar  g_ring[NPANE][4096];
 static unsigned  g_rhead[NPANE], g_rtail[NPANE];
 static float     g_peak;
@@ -671,6 +682,7 @@ static void div_apply_locked(void) {
 #ifdef IONOTTY_DIV
 static Div *g_div2;
 #endif
+static void zoom_rebuild_locked(void);
 static void chan_rebuild_locked(int swap) {
 #ifdef IONOTTY_DEEP
   /* At a change of VFO the two Cs change places: each keeps the station it
@@ -684,6 +696,11 @@ static void chan_rebuild_locked(int swap) {
 #endif
   chan_free(g_chan);
   g_chan = S.sdr_both ? chan_new(&g_chan_p, AUDIO_FS, S.mark, S.space, S.low_cut) : NULL;
+  if (swap && S.sdr_both) {
+    const VisIn t = g_vi[0];                   /* the spectra too: each goes on in its DXLog window */
+    g_vi[0] = g_vi[1];
+    g_vi[1] = t;
+  } else zoom_rebuild_locked();
   g_rtail[PV] = g_rhead[PV];                 /* what waits is the VFO before */
 #ifdef IONOTTY_DIV
   if (!g_div2 && S.sdr_both) g_div2 = div_new(AUDIO_FS);
@@ -753,19 +770,16 @@ static void dsp_rebuild_locked(void) {
 }
 
 /* fine spectrum of the shown span (0.5.5); NULL at the full 0..3 kHz view */
-#define ZB_MAX 4096
-static ZoomFft *g_zoom;
-static float    g_zb[ZB_MAX];
-static int      g_zb_n, g_zb_new;
-static double   g_zb_f0, g_zb_df;
 static void zoom_rebuild_locked(void) {
-  if (g_zoom) zoom_free(g_zoom);
-  g_zoom = NULL;
-  g_zb_new = 0;
+  for (int k = 0; k < 2; k++) {
+    if (g_vi[k].zoom) zoom_free(g_vi[k].zoom);
+    g_vi[k].zoom = NULL;
+    g_vi[k].zb_new = 0;
+  }
   if (!S.span) return;
   double c = 0.5 * (S.mark + S.space);
   if (c - 0.5 * S.span < 0) c = 0.5 * S.span;    /* as view_f0() clamps */
-  g_zoom = zoom_new(AUDIO_FS, c, S.span);
+  for (int k = 0; k < 2; k++) if (!k || S.sdr_both) g_vi[k].zoom = zoom_new(AUDIO_FS, c, S.span);
 }
 static void zoom_rebuild(void) {
   EnterCriticalSection(&g_lock);
@@ -835,6 +849,20 @@ static DWORD WINAPI deep_thread(LPVOID arg) {
 }
 #endif
 
+static void vis_in(VisIn *v, const float *mono, int m) {
+  if (v->zoom && zoom_feed(v->zoom, mono, m)) {
+    int zn;
+    const float *zb = zoom_bins(v->zoom, &zn, &v->zb_f0, &v->zb_df);
+    if (zn > ZB_MAX) zn = ZB_MAX;
+    memcpy(v->zb, zb, sizeof(float) * zn);
+    v->zb_n = zn;
+    v->zb_new = 1;
+  }
+  if (v->spec && spectrum_feed(v->spec, mono, m)) {
+    memcpy(v->bins, spectrum_bins(v->spec), sizeof v->bins);
+    v->bins_new = 1;
+  }
+}
 /* the spectrum, the zoom and the XY scope get m samples at AUDIO_FS (g_lock held) */
 static void vis_feed(const float *mono, int m) {
   for (int i = 0; i < m; i++) {
@@ -844,18 +872,7 @@ static void vis_feed(const float *mono, int m) {
     g_xyhead = (g_xyhead + 1) % XY_N;
   }
   g_xycnt += (unsigned)m;
-  if (g_zoom && zoom_feed(g_zoom, mono, m)) {
-    int zn;
-    const float *zb = zoom_bins(g_zoom, &zn, &g_zb_f0, &g_zb_df);
-    if (zn > ZB_MAX) zn = ZB_MAX;
-    memcpy(g_zb, zb, sizeof(float) * zn);
-    g_zb_n = zn;
-    g_zb_new = 1;
-  }
-  if (g_spec && spectrum_feed(g_spec, mono, m)) {
-    memcpy(g_bins, spectrum_bins(g_spec), sizeof g_bins);
-    g_bins_new = 1;
-  }
+  vis_in(&g_vi[0], mono, m);
 }
 
 /* What we transmit, to the spectrum (the TX threads, or the main thread
@@ -1111,7 +1128,7 @@ static void other_audio(const float *lr, int n, int retuned) {
   static float mono[4096];
   RttyChar text[256];
   EnterCriticalSection(&g_lock);
-  if (g_chan && !g_tx) {
+  if (g_chan) {
 #ifdef IONOTTY_DIV
     if (retuned && g_div2) div_reset(g_div2);
     if (g_div2 && S.sdr_stereo[!S.sdr_vfo]) {
@@ -1126,7 +1143,13 @@ static void other_audio(const float *lr, int n, int retuned) {
     } else
 #endif
     for (int i = 0; i < n; i++) mono[i] = lr[2 * i + (S.sdr_ant == 2)];
+    if (g_tx) {                                /* the waterfall goes on, the decoder waits */
+      vis_in(&g_vi[1], mono, n);
+      LeaveCriticalSection(&g_lock);
+      return;
+    }
     const int k = chan_process(g_chan, mono, n, text, 256);
+    vis_in(&g_vi[1], mono, n);
 #ifdef IONOTTY_DEEP
     if (g_dc[1].d) {                           /* the text is C's; A here only finds the pair's centre */
       if (S.afc) {
@@ -1606,17 +1629,25 @@ static int      g_tcilog_open;          /* 0.7.1: Settings → TCI log expanded 
 static unsigned g_tcilog_serial = ~0u;
 static HFONT    g_logfont;
 static HFONT g_font, g_mono;
-static float g_disp[SPEC_N / 2];
+/* the spectra as shown (main thread), index as g_vi; zd_n = 0 until the first zoom frame */
+typedef struct {
+  float  disp[SPEC_N / 2];
+  int    primed;
+  float  zd[ZB_MAX];
+  int    zd_n;
+  double zd_f0, zd_df;
+  float  floor;                     /* tracked noise floor, spectrum units; < 0 not yet */
+  double fl;                        /* the floor one frame before */
+  double sc_lo, sc_div, agc_db;     /* the vertical scale: spec_scale_update */
+  int    sc_ndiv;
+} SpecView;
+static SpecView g_sv[2] = { { .floor = -1, .fl = -1, .sc_div = 10, .sc_ndiv = 6, .agc_db = 10 },
+                            { .floor = -1, .fl = -1, .sc_div = 10, .sc_ndiv = 6, .agc_db = 10 } };
 static int   g_ui_busy;
 static RECT  g_spec_rc, g_level_rc, g_xy_rc;
 static float g_xyd[XY_N][3];
 static float g_xyd_gref = 1.0f;
 static unsigned g_xyd_new;      /* samples in g_xyd new since the last snapshot */
-static float g_floor = -1;      /* tracked noise floor, spectrum units */
-/* the zoom frame on the GUI side; g_zd_n = 0 until the first one */
-static float  g_zd[ZB_MAX];
-static int    g_zd_n;
-static double g_zd_f0, g_zd_df;
 static RttyStatus g_st;
 static int   g_level;
 
@@ -2484,19 +2515,19 @@ static int hz2x(double f, int w) {
 
 /* Noise floor (20th percentile of the band), tracked slowly so the
  * display does not breathe with every frame. */
-static void spec_scale_update(const float *t, int n, float peak);
-static void spec_floor_update(void) {
+static void spec_scale_update(SpecView *v, float peak);
+static void spec_floor_update(SpecView *v) {
   const int nb = (int)(SPEC_MAXHZ / (AUDIO_FS / SPEC_N));
   static float t[ZB_MAX > SPEC_N / 2 ? ZB_MAX : SPEC_N / 2];
   int n = 0;
   float peak = -1e9f;
-  if (S.span && g_zd_n > 2) {         /* the zoom frame, over the view */
+  if (S.span && v->zd_n > 2) {         /* the zoom frame, over the view */
     const double f1 = view_f0() + view_bw();
-    for (int i = 0; i < g_zd_n; i++) {
-      const double f = g_zd_f0 + i * g_zd_df;
+    for (int i = 0; i < v->zd_n; i++) {
+      const double f = v->zd_f0 + i * v->zd_df;
       if (f < view_f0() || f > f1 || f < 200) continue;
-      t[n++] = g_zd[i];
-      if (g_zd[i] > peak) peak = g_zd[i];
+      t[n++] = v->zd[i];
+      if (v->zd[i] > peak) peak = v->zd[i];
     }
   } else {
     int i0 = (int)(200 / (AUDIO_FS / SPEC_N)), i1 = nb;
@@ -2505,7 +2536,7 @@ static void spec_floor_update(void) {
       if (a > i0) i0 = a;
       if (b < i1) i1 = b;
     }
-    for (int i = i0; i < i1; i++) { t[n++] = g_disp[i]; if (g_disp[i] > peak) peak = g_disp[i]; }
+    for (int i = i0; i < i1; i++) { t[n++] = v->disp[i]; if (v->disp[i] > peak) peak = v->disp[i]; }
   }
   if (n < 10) return;
   /* partial selection of the 20th percentile */
@@ -2513,11 +2544,11 @@ static void spec_floor_update(void) {
   for (int i = 0; i <= k; i++) {
     int mi = i;
     for (int j = i + 1; j < n; j++) if (t[j] < t[mi]) mi = j;
-    float v = t[i]; t[i] = t[mi]; t[mi] = v;
+    const float x = t[i]; t[i] = t[mi]; t[mi] = x;
   }
   const float f = t[k];
-  g_floor = g_floor < 0 ? f : g_floor + 0.1f * (f - g_floor);
-  spec_scale_update(t, n, peak);
+  v->floor = v->floor < 0 ? f : v->floor + 0.1f * (f - v->floor);
+  spec_scale_update(v, peak);
 }
 
 /* The vertical scale: bottom (lo), dB per division and divisions.
@@ -2526,26 +2557,21 @@ static void spec_floor_update(void) {
  * in the rest; 1, 2, 3, 5, 10 or 20 dB/div, so plain noise is spread
  * over the whole height and a weak trace stands out. Widens at once,
  * narrows slowly. */
-static double g_sc_lo, g_sc_div = 10.0;
-static int    g_sc_ndiv = 6;
-static double g_agc_db = 10.0;
-static void spec_scale_update(const float *t, int n, float peak) {
+static void spec_scale_update(SpecView *v, float peak) {
   if (!S.agc) {
-    g_sc_div = 10.0; g_sc_ndiv = 6;
-    g_sc_lo = (g_floor < 0 ? 0.0 : g_floor) - 8.0 * SPEC_DB;
+    v->sc_div = 10.0; v->sc_ndiv = 6;
+    v->sc_lo = (v->floor < 0 ? 0.0 : v->floor) - 8.0 * SPEC_DB;
     return;
   }
-  (void)t; (void)n;
-  static double fl = -1;
-  const double target = (peak - (fl < 0 ? g_floor : fl)) / SPEC_DB;
-  if (target > g_agc_db) g_agc_db = target;
-  else g_agc_db += 0.03 * (target - g_agc_db);
+  const double target = (peak - (v->fl < 0 ? v->floor : v->fl)) / SPEC_DB;
+  if (target > v->agc_db) v->agc_db = target;
+  else v->agc_db += 0.03 * (target - v->agc_db);
   static const double divs[] = { 1, 2, 3, 5, 10, 20 };
   double d = 20;
-  for (int i = 0; i < 6; i++) if (4.5 * divs[i] >= g_agc_db * 1.1) { d = divs[i]; break; }
-  g_sc_div = d; g_sc_ndiv = 6;
-  g_sc_lo = g_floor - d * SPEC_DB;
-  fl = g_floor;
+  for (int i = 0; i < 6; i++) if (4.5 * divs[i] >= v->agc_db * 1.1) { d = divs[i]; break; }
+  v->sc_div = d; v->sc_ndiv = 6;
+  v->sc_lo = v->floor - d * SPEC_DB;
+  v->fl = v->floor;
 }
 /* TX on the spectrum (g_txmon): a scale of its own, 10 dB/div with the
  * strongest tone half a division under the top, and the waterfall's floor
@@ -2557,41 +2583,41 @@ static void spec_tx_scale(void) {
   static float sv_floor;
   static double sv_lo, sv_div, sv_agc, pk;
   if (g_txmon && !on) {
-    sv_floor = g_floor; sv_lo = g_sc_lo; sv_div = g_sc_div; sv_ndiv = g_sc_ndiv; sv_agc = g_agc_db;
+    sv_floor = g_sv[0].floor; sv_lo = g_sv[0].sc_lo; sv_div = g_sv[0].sc_div; sv_ndiv = g_sv[0].sc_ndiv; sv_agc = g_sv[0].agc_db;
     on = 1; pk = -1;
   } else if (!g_txmon && on) {
-    g_floor = sv_floor; g_sc_lo = sv_lo; g_sc_div = sv_div; g_sc_ndiv = sv_ndiv; g_agc_db = sv_agc;
+    g_sv[0].floor = sv_floor; g_sv[0].sc_lo = sv_lo; g_sv[0].sc_div = sv_div; g_sv[0].sc_ndiv = sv_ndiv; g_sv[0].agc_db = sv_agc;
     on = 0;
   }
   if (!on) return;
   float peak = -1e9f;
   const double f0 = view_f0(), f1 = view_f0() + view_bw();
-  if (S.span && g_zd_n > 2) {
-    for (int i = 0; i < g_zd_n; i++) {
-      const double f = g_zd_f0 + i * g_zd_df;
-      if (f >= f0 && f <= f1 && g_zd[i] > peak) peak = g_zd[i];
+  if (S.span && g_sv[0].zd_n > 2) {
+    for (int i = 0; i < g_sv[0].zd_n; i++) {
+      const double f = g_sv[0].zd_f0 + i * g_sv[0].zd_df;
+      if (f >= f0 && f <= f1 && g_sv[0].zd[i] > peak) peak = g_sv[0].zd[i];
     }
   } else {
     const double df = AUDIO_FS / SPEC_N;
     for (int i = (int)(f0 / df); i <= (int)(f1 / df) + 1 && i < SPEC_N / 2; i++)
-      if (i >= 0 && g_disp[i] > peak) peak = g_disp[i];
+      if (i >= 0 && g_sv[0].disp[i] > peak) peak = g_sv[0].disp[i];
   }
   if (peak <= 0) return;              /* nothing out yet (PTT lead): keep the last */
   pk = pk < 0 || peak > pk ? peak : pk + 0.1 * (peak - pk);
-  g_sc_div = 10.0; g_sc_ndiv = 6;
-  g_sc_lo = pk - 55.0 * SPEC_DB;
-  g_floor = (float)(pk - 32.0 * SPEC_DB);   /* the tones ~3/4 up the colours */
+  g_sv[0].sc_div = 10.0; g_sv[0].sc_ndiv = 6;
+  g_sv[0].sc_lo = pk - 55.0 * SPEC_DB;
+  g_sv[0].floor = (float)(pk - 32.0 * SPEC_DB);   /* the tones ~3/4 up the colours */
 }
-static double spec_lo(void) { return g_sc_lo; }
-static double spec_span(void) { return g_sc_div * g_sc_ndiv * SPEC_DB; }
+static double spec_lo(void) { return g_sv[0].sc_lo; }
+static double spec_span(void) { return g_sv[0].sc_div * g_sv[0].sc_ndiv * SPEC_DB; }
 
 static double spec_at(double hz) {               /* linear interpolation */
-  if (S.span && g_zd_n > 2) {
-    const double zb = (hz - g_zd_f0) / g_zd_df;
-    if (zb >= 0 && zb < g_zd_n - 1) {
+  if (S.span && g_sv[0].zd_n > 2) {
+    const double zb = (hz - g_sv[0].zd_f0) / g_sv[0].zd_df;
+    if (zb >= 0 && zb < g_sv[0].zd_n - 1) {
       const int i = (int)zb;
       const double fr = zb - i;
-      return g_zd[i] * (1.0 - fr) + g_zd[i + 1] * fr;
+      return g_sv[0].zd[i] * (1.0 - fr) + g_sv[0].zd[i + 1] * fr;
     }
   }
   const double b = hz / (AUDIO_FS / SPEC_N);
@@ -2599,7 +2625,7 @@ static double spec_at(double hz) {               /* linear interpolation */
   if (i < 1) i = 1;
   if (i >= SPEC_N / 2 - 1) i = SPEC_N / 2 - 2;
   const double fr = b - i;
-  return g_disp[i] * (1.0 - fr) + g_disp[i + 1] * fr;
+  return g_sv[0].disp[i] * (1.0 - fr) + g_sv[0].disp[i + 1] * fr;
 }
 
 /* ---- waterfall: a top-down 32-bit DIB, one row per FFT frame ---- */
@@ -2685,7 +2711,7 @@ static void wf_push(void) {
    * only narrower when a strong signal widens the scale */
   double cs = spec_span() * 0.8;
   if (cs < 12.0 * SPEC_DB) cs = 12.0 * SPEC_DB;
-  const double lo = g_floor - 3.0 * SPEC_DB;
+  const double lo = g_sv[0].floor - 3.0 * SPEC_DB;
   for (int x = 0; x < w; x++) {
     const double v = spec_at(x2hz(x + 0.5, w));
     g_wf_px[x] = wf_color((v - lo) / cs);
@@ -2694,27 +2720,36 @@ static void wf_push(void) {
 
 /* the same frame to DXLog's waterfall window: the FFT's own values over
  * the shown range, not pixels, so that window can have any width */
-static Dxwf *g_dxw;
-static void dxw_push(void) {
-  if (!g_dxw) return;
-  const int z = S.span && g_zd_n > 2;
-  const float *v = z ? g_zd : g_disp;
-  const int n = z ? g_zd_n : SPEC_N / 2;
-  const double f0 = z ? g_zd_f0 : 0.0, df = z ? g_zd_df : AUDIO_FS / SPEC_N;
+static Dxwf *g_dxw[2];              /* the window, and the one of VFO B */
+/* k as g_sv. With the SDR's both VFOs received here each has a window of its
+ * own, whichever is chosen: a waterfall that changed places with the other at
+ * every change of radio could not be followed. */
+static void dxw_push(int k) {
+  const int both = rx_sdr() && S.sdr_both, vfo = k ? !S.sdr_vfo : S.sdr_vfo;
+  Dxwf *const w = g_dxw[both && vfo];
+  if (!w || (k && !both)) return;
+  const SpecView *s = &g_sv[k];
+  const int z = S.span && s->zd_n > 2;
+  const float *v = z ? s->zd : s->disp;
+  const int n = z ? s->zd_n : SPEC_N / 2;
+  const double f0 = z ? s->zd_f0 : 0.0, df = z ? s->zd_df : AUDIO_FS / SPEC_N;
   int a = (int)((view_f0() - f0) / df) - 1, b = (int)((view_f0() + view_bw() - f0) / df) + 2;
   if (a < 0) a = 0;
   if (b > n - 1) b = n - 1;
   if (b <= a) return;
+  const int lsb = k ? g_sdr_lsb[vfo] : rx_lsb();
+  const long long dial = k ? g_sdr_hz[vfo] : rx_vfo();
   DxwfRow r;
-  r.flags = (g_txmon ? DXWF_TX : 0) | (spec_mirrored() ? DXWF_MIRR : 0) | (rx_lsb() ? DXWF_LSB : 0);
+  r.flags = (g_txmon && !k ? DXWF_TX : 0) | (S.spec_dir == 2 || (S.spec_dir == 0 && lsb) ? DXWF_MIRR : 0) | (lsb ? DXWF_LSB : 0)
+          | (!rx_sdr() ? 0 : vfo ? DXWF_VFOB : DXWF_VFOA);
   r.f0 = f0 + a * df; r.df = df;
   r.view_f0 = view_f0(); r.view_bw = view_bw();
   r.mark = S.mark; r.space = S.space; r.baud = S.baud;
   r.units_per_db = SPEC_DB;
-  r.floor_db = (g_floor < 0 ? 0.0 : g_floor) / SPEC_DB;
-  r.div_db = g_sc_div; r.lo_db = g_sc_lo / SPEC_DB;
-  r.vfo = rx_vfo() > 0 ? (double)rx_vfo() : 0.0;
-  dxwf_row(g_dxw, &r, v + a, b - a + 1);
+  r.floor_db = (s->floor < 0 ? 0.0 : s->floor) / SPEC_DB;
+  r.div_db = s->sc_div; r.lo_db = s->sc_lo / SPEC_DB;
+  r.vfo = dial > 0 ? (double)dial : 0.0;
+  dxwf_row(w, &r, v + a, b - a + 1);
 }
 
 static void freq_labels(HDC mem, int w, int h, int boxed) {
@@ -2777,18 +2812,18 @@ static void draw_spec(HDC mem, int w, int h, int small) {
   SetTextColor(mem, SP->dbl);
   SelectObject(mem, g_font);
   const double span = spec_span();
-  for (int k = 1; k < g_sc_ndiv; k++) {
-    const int y = bot - (int)(k * g_sc_div * SPEC_DB / span * (bot - top));
+  for (int k = 1; k < g_sv[0].sc_ndiv; k++) {
+    const int y = bot - (int)(k * g_sv[0].sc_div * SPEC_DB / span * (bot - top));
     MoveToEx(mem, 0, y, NULL); LineTo(mem, w, y);
     if (small && k % 2) continue;              /* labels would overlap */
     wchar_t t[16];
-    swprintf(t, 16, L"%g dB", k * g_sc_div);
+    swprintf(t, 16, L"%g dB", k * g_sv[0].sc_div);
     TextOutW(mem, 2, y - 14, t, (int)wcslen(t));
   }
   {
     wchar_t t[64];
     swprintf(t, 64, S.agc ? L"%ls%lsAGC %g dB/div" : L"%ls%ls%g dB/div", g_txmon ? L"TX signal · " : L"",
-             spec_mirrored() ? L"LSB mirrored · " : L"", g_sc_div);
+             spec_mirrored() ? L"LSB mirrored · " : L"", g_sv[0].sc_div);
     SIZE sz;
     GetTextExtentPoint32W(mem, t, (int)wcslen(t), &sz);
     TextOutW(mem, w - sz.cx - 4, 1, t, (int)wcslen(t));
@@ -4330,6 +4365,7 @@ static void sdr_choose(int vfo, int source) {
     EnterCriticalSection(&g_lock);
     chan_rebuild_locked(1);
     LeaveCriticalSection(&g_lock);
+    if (S.sdr_both && !g_txmon) { static SpecView t; t = g_sv[0]; g_sv[0] = g_sv[1]; g_sv[1] = t; }
 #ifdef IONOTTY_DIV
     EnterCriticalSection(&g_lock);
     if (g_div) div_reset(g_div);
@@ -4568,7 +4604,9 @@ static unsigned  g_pan_seq;
 static float     g_pan_avg[PAN_N];
 static double    g_pan_floor, g_pan_top;    /* dBFS: the noise, the scale's top */
 static double    g_pan_off;                 /* middle of the view from the dial, Hz */
-static DWORD     g_pan_t, g_pan_tmsg;       /* the last frame; the last hint    */
+static DWORD     g_pan_t, g_pan_tmsg;       /* when the SDR last sent something; the last hint */
+static int       g_pan_live;                /* it did within PAN_QUIET ms       */
+#define PAN_QUIET 1500
 static int       g_pan_mx = -1;             /* the pointer over the window      */
 static wchar_t   g_pan_msg[120];
 static HBITMAP   g_pan_bmp;
@@ -4665,7 +4703,6 @@ static void pan_tick(HWND h) {
     if (top < g_pan_floor + 40) top = g_pan_floor + 40;
     if (top > g_pan_top || g_pan_cnt == 1) g_pan_top = top;       /* up at once, down slowly */
     else g_pan_top += 0.03 * (top - g_pan_top);
-    g_pan_t = GetTickCount() | 1;
     if (!all && g_pan_px) {
       GdiFlush();
       memmove(g_pan_px + g_pan_bw, g_pan_px, (size_t)g_pan_bw * (g_pan_bh - 1) * 4);
@@ -4673,14 +4710,32 @@ static void pan_tick(HWND h) {
     }
   }
   if (all) pan_redraw_wf();
-  if (all || fresh || GetTickCount() - g_pan_t > 1500) InvalidateRect(h, NULL, FALSE);
+  /* "No data" is for the SDR falling silent, not for the 0.2 s a frame takes
+   * after a change of VFO or while the dial turns */
+  static unsigned pk;
+  const DWORD now = GetTickCount();
+  SdrStats q;
+  memset(&q, 0, sizeof q);
+  if (g_sdr && S.rx_in == 2) sdr_stats(g_sdr, &q);
+  if (fresh || (q.state == SDR_RUN && q.packets != pk)) { pk = q.packets; g_pan_t = now; }
+  const int live = S.rx_in == 2 && now - g_pan_t < PAN_QUIET, was = g_pan_live;
+  if (live != was) {
+    static DWORD t_off;
+    g_pan_live = live;
+    if (!live) { t_off = g_pan_t; if (S.rx_in == 2) tci_log("SDR: ! okno Band: %d ms nic neprislo (paketu %u, ztraceno %u)", PAN_QUIET, q.packets, q.lost); }
+    else if (t_off) tci_log("SDR: okno Band: data zase chodi, mezera %lu ms", (unsigned long)(now - t_off));
+  }
+  if (all || fresh || live != was || (g_pan_tmsg && now - g_pan_tmsg > 5000)) {
+    if (g_pan_tmsg && now - g_pan_tmsg > 5000) g_pan_tmsg = 0;
+    InvalidateRect(h, NULL, FALSE);
+  }
 }
 
 static void pan_draw(HDC mem, int w, int h) {
   const SpecPal *p = SP;
   const int v = S.sdr_vfo, hs = pan_spec_h(h), top = PAN_TITLE, bot = hs - 1, yw = hs + PAN_SCALE, hw = h - yw;
   const double dial = g_sdr_hz[v], sd = g_sdr_lsb[v] ? -1 : 1;
-  const int live = g_pan_cnt && g_pan_t && GetTickCount() - g_pan_t < 1500;
+  const int live = g_pan_live;
   RECT r = { 0, 0, w, h };
   HBRUSH bg = CreateSolidBrush(p->bg);
   FillRect(mem, &r, bg);
@@ -4788,7 +4843,7 @@ static void pan_draw(HDC mem, int w, int h) {
   SIZE zl, z;
   GetTextExtentPoint32W(mem, t, (int)wcslen(t), &zl);
   t[0] = 0;
-  if (g_pan_tmsg && GetTickCount() - g_pan_tmsg < 5000) wcscpy(t, g_pan_msg);
+  if (g_pan_tmsg) wcscpy(t, g_pan_msg);
   else if (g_pan_mx >= 0) swprintf(t, 160, L"%.2f kHz", pan_x2f(g_pan_mx + 0.5, w) / 1000.0);
   if (t[0]) {
     GetTextExtentPoint32W(mem, t, (int)wcslen(t), &z);
@@ -4810,7 +4865,8 @@ static void pan_click(HWND h, int x, int w) {
   const int v = S.sdr_vfo;
   if (S.sdr_follow[v] && sdr_led(v)) {
     swprintf(g_pan_msg, 120, L"VFO %c follows %ls. To tune by a click: SDR\x2026, \"set here\"", L'A' + v, S.sdr_follow[v] == 3 ? L"DXLog" : S.sdr_follow[v] == 2 ? L"N1MM" : L"TCI");
-    g_pan_tmsg = GetTickCount() | 1;
+    g_pan_tmsg = GetTickCount();
+    if (!g_pan_tmsg) g_pan_tmsg = 1;
     InvalidateRect(h, NULL, FALSE);
     return;
   }
@@ -5447,11 +5503,12 @@ static void dxl_open(void) {
   g_dxl = dxl_start(host, S.dxl_port, "IonoTTY " APP_VERSION);
 }
 static void dxw_open(void) {
-  if (g_dxw) { dxwf_stop(g_dxw); g_dxw = NULL; }
+  for (int k = 0; k < 2; k++) if (g_dxw[k]) { dxwf_stop(g_dxw[k]); g_dxw[k] = NULL; }
   if (!S.dxw_on) return;
   char host[128];
   WideCharToMultiByte(CP_UTF8, 0, S.dxl_host, -1, host, sizeof host, NULL, NULL);
-  g_dxw = dxwf_start(host, S.dxw_port);
+  g_dxw[0] = dxwf_start(host, S.dxw_port);
+  if (S.dxw_port_b != S.dxw_port) g_dxw[1] = dxwf_start(host, S.dxw_port_b);
 }
 static void dxl_open_all(void) {
   dxl_open();
@@ -7298,6 +7355,34 @@ static void sdr_both_set(int on) {
   settings_save();
 }
 
+/* The new frames of g_vi[k] for the main thread (g_lock held): the full one to
+ * bins, for disp_smooth; 1 = a zoom frame, smoothed here into zd (±1 bin, then
+ * time; from anew when the band changes). */
+static int vis_take(int k, float *bins, int *have) {
+  VisIn *const i = &g_vi[k];
+  SpecView *const v = &g_sv[k];
+  if (i->bins_new) { memcpy(bins, i->bins, sizeof i->bins); i->bins_new = 0; *have = 1; }
+  if (!i->zoom) { v->zd_n = 0; return 0; }
+  if (!i->zb_new) return 0;
+  const int same = v->zd_n == i->zb_n && v->zd_f0 == i->zb_f0 && v->zd_df == i->zb_df;
+  for (int j = 0; j < i->zb_n; j++) {
+    const float l = i->zb[j > 0 ? j - 1 : 0], r = i->zb[j < i->zb_n - 1 ? j + 1 : j];
+    const float x = 0.25f * l + 0.5f * i->zb[j] + 0.25f * r;
+    v->zd[j] = same ? v->zd[j] + 0.6f * (x - v->zd[j]) : x;
+  }
+  v->zd_n = i->zb_n; v->zd_f0 = i->zb_f0; v->zd_df = i->zb_df;
+  i->zb_new = 0;
+  return 1;
+}
+static void disp_smooth(SpecView *v, const float *bins) {   /* ±1 bin, then time */
+  for (int i = 0; i < SPEC_N / 2; i++) {
+    const float l = bins[i > 0 ? i - 1 : 0], r = bins[i < SPEC_N / 2 - 1 ? i + 1 : i];
+    const float x = 0.25f * l + 0.5f * bins[i] + 0.25f * r;
+    v->disp[i] = v->primed ? v->disp[i] + 0.6f * (x - v->disp[i]) : x;
+  }
+  v->primed = 1;
+}
+
 static void on_tick(void) {
   /* handshake: re-announce until the host answers, give up after the timeout */
   if (g_remote && g_rem_timer) {
@@ -7337,22 +7422,9 @@ static void on_tick(void) {
       text[k][n[k]++] = g_ring[k][g_rtail[k]];
       g_rtail[k] = (g_rtail[k] + 1) % RING_N;
     }
-  if (g_bins_new) { memcpy(bins, g_bins, sizeof bins); g_bins_new = 0; have_bins = 1; }
-  int have_z = 0;
-  if (!g_zoom) g_zd_n = 0;
-  else if (g_zb_new) {
-    /* display smoothing as for the full spectrum: ±1 bin, then time
-     * (restarted when the band changes) */
-    const int same = g_zd_n == g_zb_n && g_zd_f0 == g_zb_f0 && g_zd_df == g_zb_df;
-    for (int i = 0; i < g_zb_n; i++) {
-      const float l = g_zb[i > 0 ? i - 1 : 0], r = g_zb[i < g_zb_n - 1 ? i + 1 : i];
-      const float v = 0.25f * l + 0.5f * g_zb[i] + 0.25f * r;
-      g_zd[i] = same ? g_zd[i] + 0.6f * (v - g_zd[i]) : v;
-    }
-    g_zd_n = g_zb_n; g_zd_f0 = g_zb_f0; g_zd_df = g_zb_df;
-    g_zb_new = 0;
-    have_z = 1;
-  }
+  int have_z = vis_take(0, bins, &have_bins), have_o = 0;
+  static float bins_o[SPEC_N / 2];
+  const int have_zo = vis_take(1, bins_o, &have_o);
   g_xyd_gref = g_xy_gref;
   {
     static unsigned last;
@@ -7430,26 +7502,21 @@ static void on_tick(void) {
   if (g_st.fig != g_fig) { g_fig = g_st.fig; post_app(TXM_FIGEVENT, g_fig); }
   post_app(TXM_LEVEL, ((LPARAM)S.sqlvl << 16) + g_level);
   if (have_bins) {
-    {                                 /* display smoothing: ±1 bin, then time */
-      static float prev[SPEC_N / 2];
-      static int primed;
-      for (int i = 0; i < SPEC_N / 2; i++) {
-        const float l = bins[i > 0 ? i - 1 : 0], r = bins[i < SPEC_N / 2 - 1 ? i + 1 : i];
-        const float v = 0.25f * l + 0.5f * bins[i] + 0.25f * r;
-        prev[i] = primed ? prev[i] + 0.6f * (v - prev[i]) : v;
-        g_disp[i] = prev[i];
-      }
-      primed = 1;
-    }
+    disp_smooth(&g_sv[0], bins);
     shm_fft(bins);
   }
   /* the view's frames: the zoom FFT when it runs, else the full one */
-  if (S.span && g_zd_n > 2 ? have_z : have_bins) {
+  if (S.span && g_sv[0].zd_n > 2 ? have_z : have_bins) {
     spec_tx_scale();
-    if (!g_txmon) spec_floor_update();  /* the TX signal has no noise: keep RX's floor and scale */
+    if (!g_txmon) spec_floor_update(&g_sv[0]);  /* the TX signal has no noise: keep RX's floor and scale */
     wf_push();
-    dxw_push();
+    dxw_push(0);
     if (IsWindowVisible(g_hwnd)) InvalidateRect(g_hwnd, &g_spec_rc, FALSE);
+  }
+  if (have_o) disp_smooth(&g_sv[1], bins_o);
+  if (S.span && g_sv[1].zd_n > 2 ? have_zo : have_o) {
+    spec_floor_update(&g_sv[1]);
+    dxw_push(1);
   }
   xy_accumulate();
   if (IsWindowVisible(g_hwnd)) InvalidateRect(g_hwnd, &g_xy_rc, FALSE);
@@ -7876,7 +7943,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       layout();
     } else if (id == ID_M_AGC) {
       S.agc = !S.agc;
-      g_agc_db = 10.0;
+      g_sv[0].agc_db = 10.0;
       ui_sync();
     } else if (id == ID_CLRA || id == ID_CLRB || id == ID_CLRC || id == ID_CLRV) {
       const int k = id == ID_CLRV ? PV : id - ID_CLRA;
@@ -8076,7 +8143,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     backends_close(0);
     if (g_dxl) { dxl_stop(g_dxl); g_dxl = NULL; }
     sdrctl_stop();
-    if (g_dxw) { dxwf_stop(g_dxw); g_dxw = NULL; }
+    for (int k = 0; k < 2; k++) if (g_dxw[k]) { dxwf_stop(g_dxw[k]); g_dxw[k] = NULL; }
     for (int k = 0; k < NPANE; k++) if (g_dxp[k]) { dxl_stop(g_dxp[k]); g_dxp[k] = NULL; }
     WINDOWPLACEMENT wp = { sizeof wp };
     if (GetWindowPlacement(h, &wp)) {
@@ -8145,7 +8212,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
   RegisterClassExW(&wc);
 
   EnterCriticalSection(&g_lock);
-  g_spec = spectrum_new(AUDIO_FS);
+  for (int k = 0; k < 2; k++) g_vi[k].spec = spectrum_new(AUDIO_FS);
   dsp_rebuild_locked();
   LeaveCriticalSection(&g_lock);
 
