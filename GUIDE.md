@@ -299,6 +299,7 @@ A decoder that is switched off disappears together with its pane.
 | Mark / shift / baud, HAM | Mark is the preset: pick 915, 1275, 1615 or 2125, or type your own. HAM (and the HAM button on the first decoder pane) sets preset / 170 / 45.45 |
 | DXLog UDP | Send text (on/off), IP address and port of the DXLog window |
 | Per decoder UDP | C, A, B: each decoder sends its own text to its own port (default 52061, 52062, 52063, off) |
+| DXLog waterfall | sends the spectrum to the “IonoTTY waterfall” window in DXLog (section 6.4), to the DXLog UDP address and its own port (default 52064, on) |
 | AFC, Rev, UOS, SQ, WF | are here when the Controls bar is hidden |
 | SCP, -> logger, Get DB | call suggestions on/off; “-> logger” also sends them to the logger; Get DB downloads the enabled databases |
 | Logger: A / B / C / A+C / B+C | which pane’s text goes to the logger |
@@ -454,6 +455,16 @@ entry line.
 Right-clicking a call that is not in MASTER.SCP offers similar calls from
 MASTER.SCP at the top of the menu; the chosen one goes into the log entry
 line.
+
+**Waterfall and spectrum in DXLog:** a separate window from its own DLL
+(`DXLogExtWaterfall.dll`), in DXLog *Custom → IonoTTY waterfall*. It shows
+the same range as the spectrum in IonoTTY, with the mark and space markers,
+and your own signal while transmitting. Right-click: waterfall, spectrum or
+both, colours, brightness, contrast, refresh rate (choose a slower one over
+remote desktop) and the UDP port. The wheel changes the brightness, Ctrl +
+wheel the contrast; drag the scale between spectrum and waterfall to move
+the border. In IonoTTY, Settings → DXLog waterfall → **Send spectrum** must
+be on.
 
 <img src="docs/dxlog-call.png" alt="Ext RTTY decoder window: callsign suggestions after right-clicking a call" width="460">
 

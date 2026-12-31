@@ -28,6 +28,7 @@ Die DLLs liegen im GitHub-Ordner [`DXlog/release`](https://github.com/ok2zaw/Ion
 |---|---|
 | `DXLogExtDecoder.dll` | Ext RTTY decoder (IonoTTY), IonoTTY UDP A, IonoTTY UDP B |
 | `DXLogExtDecoder_gritty.dll` | Ext RTTY decoder (GRITTY) |
+| `DXLogExtWaterfall.dll` | IonoTTY waterfall (Wasserfall und Spektrum) |
 
 1. **DXLog schließen.**
 2. Eine oder beide DLLs herunterladen: Datei auf GitHub öffnen und **Download raw file** klicken.

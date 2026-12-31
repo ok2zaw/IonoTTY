@@ -10,6 +10,7 @@ Two Custom Forms (plug-in windows) for the [DXLog.net](https://dxlog.net) contes
 | Ext RTTY decoder (GRITTY) | GRITTY over TCP `127.0.0.1:7500` | `DXLogExtDecoder_gritty.dll` | `ExtDecoder_gritty.ini` |
 | IonoTTY UDP A | IonoTTY decoder A over UDP `127.0.0.1:52062` | `DXLogExtDecoder.dll` | `ExtDecoder_A.ini` |
 | IonoTTY UDP B | IonoTTY decoder B over UDP `127.0.0.1:52063` | `DXLogExtDecoder.dll` | `ExtDecoder_B.ini` |
+| IonoTTY waterfall | IonoTTY spectrum over UDP `127.0.0.1:52064` | `DXLogExtWaterfall.dll` | `ExtWaterfall.ini` |
 
 All windows can be open at the same time.
 
@@ -29,6 +30,12 @@ All windows can be open at the same time.
 - **Auto-scroll** with a blank line below the newest text. The window stays put while you scroll back to read older text.
 - **GRITTY only:** late character corrections from GRITTY are applied live, and uncertain characters are shown in gray.
 
+## Waterfall window
+`DXLogExtWaterfall.dll` adds the window *IonoTTY waterfall*: waterfall, spectrum or both, with mark and space markers, an audio and radio frequency scale, and your own signal while transmitting. It is independent of the text windows. In IonoTTY turn on *Settings → DXLog waterfall → Send spectrum*.
+- **Right-click:** what to show, colours, brightness, contrast, refresh rate, UDP port, receive from the network.
+- **Mouse wheel** changes the brightness, **Ctrl + wheel** the contrast. Drag the frequency scale to move the border between spectrum and waterfall, double-click it to reset.
+- **Remote desktop:** choose a slower *Refresh*. The rows in between are averaged, so no signal is lost; the waterfall just runs slower and sends less data.
+
 ## Installation
 Full guide with screenshots: **[English](docs/INSTALL.md)** ([PDF](docs/INSTALL.pdf)) · **[Česky](docs/INSTALL_cs.md)** ([PDF](docs/INSTALL_cs.pdf)) · **[Deutsch](docs/INSTALL_de.md)** ([PDF](docs/INSTALL_de.pdf)).
 
@@ -41,6 +48,7 @@ Full guide with screenshots: **[English](docs/INSTALL.md)** ([PDF](docs/INSTALL.
 ```
 DXlog/
   IonoTTY/   source, project and build.bat for the IonoTTY window
+  Waterfall/ source, project and build.bat for the waterfall window
   Gritty/    source, project and build_gritty.bat for the GRITTY window
   release/   prebuilt DLLs (and optional .ini examples)
   docs/      INSTALL.md / INSTALL_cs.md / INSTALL_de.md (+ PDF/HTML), PROTOCOL.md, img/

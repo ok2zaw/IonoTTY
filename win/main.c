@@ -56,6 +56,7 @@
 #include "wk.h"
 #include "tci.h"
 #include "dxlog.h"
+#include "dxwf.h"
 #include <richedit.h>
 #include <urlmon.h>
 #include <wininet.h>
@@ -112,6 +113,8 @@ typedef struct {
   wchar_t dxl_host[64];
   /* 0.9.0: each decoder's own text on its own UDP port (by pane: A, B, C) */
   int     dxp_on[3], dxp_port[3];
+  /* the spectrum to DXLog's waterfall window, on a port of its own */
+  int     dxw_on, dxw_port;
   /* 0.10.0: callsign databases merged for the suggestions */
   int     db_scp, db_cty, db_lotw, db_hist;
   int     db_lotw_days;          /* LoTW: users who uploaded within so many days */
@@ -281,6 +284,9 @@ static void settings_load(void) {
   S.dxl_port = ini_get_i(L"dxlog_udp_port", 52060);
   if (S.dxl_port < 1025 || S.dxl_port > 65535) S.dxl_port = 52060;
   GetPrivateProfileStringW(g_sec, L"dxlog_udp_host", L"127.0.0.1", S.dxl_host, 64, g_ini);
+  S.dxw_on = ini_get_i(L"dxlog_waterfall", 1) != 0;
+  S.dxw_port = ini_get_i(L"dxlog_waterfall_port", 52064);
+  if (S.dxw_port < 1025 || S.dxw_port > 65535) S.dxw_port = 52064;
   {
     static const wchar_t *on[3] = { L"udp_a", L"udp_b", L"udp_c" }, *po[3] = { L"udp_a_port", L"udp_b_port", L"udp_c_port" };
     static const int def[3] = { 52062, 52063, 52061 };
@@ -410,6 +416,8 @@ static void settings_save(void) {
   ini_set_i(L"decoder_b", S.dec_b);
   ini_set_i(L"dxlog_udp", S.dxl_on);
   ini_set_i(L"dxlog_udp_port", S.dxl_port);
+  ini_set_i(L"dxlog_waterfall", S.dxw_on);
+  ini_set_i(L"dxlog_waterfall_port", S.dxw_port);
   ini_set_i(L"default_c_090", 1);
   {
     static const wchar_t *on[3] = { L"udp_a", L"udp_b", L"udp_c" }, *po[3] = { L"udp_a_port", L"udp_b_port", L"udp_c_port" };
@@ -1301,7 +1309,7 @@ enum {
   ID_RXIN, ID_TXOUT, ID_COM, ID_TCIADDR, ID_TXTEXT, ID_TXSEND, ID_TXSTOP, ID_WF,
   ID_LEAD, ID_TAIL, ID_SETCLOSE, ID_CLRA, ID_CLRB, ID_CLRC, ID_RXC,
   ID_TCILOG, ID_TCILOGCOPY, ID_TCILOGCLR, ID_TCIRECON, ID_DXL, ID_DXLHOST, ID_DXLPORT,
-  ID_TOPMOST, ID_DARK, ID_THEME,
+  ID_TOPMOST, ID_DARK, ID_THEME, ID_DXW, ID_DXWPORT,
   ID_DXP0 = 940, ID_DXPP0 = 950,      /* + pane: per-decoder UDP on / port */
   ID_FMINUS = 260, ID_FPLUS = 270,   /* + pane */
   ID_PANEHAM = 280,
@@ -1325,7 +1333,7 @@ static HWND h_device, h_source, h_mark, h_shift, h_baud, h_afc, h_rev, h_uos, h_
             h_rxin, h_txout, h_com, h_efsk, h_afsk, h_tciaddr, h_txtext, h_txsend, h_txstop, h_txstat, h_wf,
             h_lead, h_tail, h_clr[NPANE], h_fm[NPANE], h_fp[NPANE], h_paneham, h_ctlham, h_pause[NPANE], h_ctlnote,
             h_tcilog, h_tcilogbtn, h_tcilogcopy, h_tcilogclr, h_tcirecon,
-            h_dxl, h_dxlhost, h_dxlport, h_dxp[3], h_dxpp[3], h_top, h_dark, h_theme;
+            h_dxl, h_dxlhost, h_dxlport, h_dxp[3], h_dxpp[3], h_dxw, h_dxwport, h_top, h_dark, h_theme;
 static int      g_tcilog_open;          /* 0.7.1: Settings → TCI log expanded */
 static unsigned g_tcilog_serial = ~0u;
 static HFONT    g_logfont;
@@ -1923,6 +1931,9 @@ static void ui_sync(void) {
     SetWindowTextW(h_dxlhost, S.dxl_host);
     swprintf(b, 160, L"%d", S.dxl_port);
     SetWindowTextW(h_dxlport, b);
+    SendMessageW(h_dxw, BM_SETCHECK, S.dxw_on ? BST_CHECKED : BST_UNCHECKED, 0);
+    swprintf(b, 160, L"%d", S.dxw_port);
+    SetWindowTextW(h_dxwport, b);
     swprintf(b, 160, L"%ls:%d", S.tci_host, S.tci_port);
     SetWindowTextW(h_tciaddr, b);
     swprintf(b, 160, L"%d", S.tx_lead_ms);
@@ -2396,6 +2407,31 @@ static void wf_push(void) {
   }
 }
 
+/* the same frame to DXLog's waterfall window: the FFT's own values over
+ * the shown range, not pixels, so that window can have any width */
+static Dxwf *g_dxw;
+static void dxw_push(void) {
+  if (!g_dxw) return;
+  const int z = S.span && g_zd_n > 2;
+  const float *v = z ? g_zd : g_disp;
+  const int n = z ? g_zd_n : SPEC_N / 2;
+  const double f0 = z ? g_zd_f0 : 0.0, df = z ? g_zd_df : AUDIO_FS / SPEC_N;
+  int a = (int)((view_f0() - f0) / df) - 1, b = (int)((view_f0() + view_bw() - f0) / df) + 2;
+  if (a < 0) a = 0;
+  if (b > n - 1) b = n - 1;
+  if (b <= a) return;
+  DxwfRow r;
+  r.flags = (g_txmon ? DXWF_TX : 0) | (spec_mirrored() ? DXWF_MIRR : 0) | (g_tci_lsb ? DXWF_LSB : 0);
+  r.f0 = f0 + a * df; r.df = df;
+  r.view_f0 = view_f0(); r.view_bw = view_bw();
+  r.mark = S.mark; r.space = S.space; r.baud = S.baud;
+  r.units_per_db = SPEC_DB;
+  r.floor_db = (g_floor < 0 ? 0.0 : g_floor) / SPEC_DB;
+  r.div_db = g_sc_div; r.lo_db = g_sc_lo / SPEC_DB;
+  r.vfo = g_tci_vfo > 0 ? (double)g_tci_vfo : 0.0;
+  dxwf_row(g_dxw, &r, v + a, b - a + 1);
+}
+
 static void freq_labels(HDC mem, int w, int h, int boxed) {
   SetTextColor(mem, SP->flab);
   SelectObject(mem, g_font);
@@ -2742,7 +2778,7 @@ static HWND mk(const wchar_t *cls, const wchar_t *txt, DWORD style, int id) {
 static HWND *const g_ctl[] = { &h_afc, &h_rev, &h_uos, &h_sq, &h_wf, &h_scp, &h_scp2app, &h_scpdl, &h_toapp };
 #define NCTL ((int)(sizeof g_ctl / sizeof g_ctl[0]))
 static const int g_ctl_w[NCTL] = { 50, 50, 50, 44, 44, 46, 72, 58, 100 };
-#define SET_CTL_Y 364
+#define SET_CTL_Y 396
 static void ctl_place(void) {
   HWND par = S.show_ctl ? g_hwnd : g_set;
   int x = 12, y = SET_CTL_Y;
@@ -3928,6 +3964,11 @@ static void ui_create(void) {
       MoveWindow(h_dxpp[k], 176 + j * 96, 299, 54, 22, TRUE);
     }
   }
+  set_label(332, L"DXLog waterfall:");        /* to the address above, its own port */
+  h_dxw = mk(L"BUTTON", L"Send spectrum, UDP port:", BS_AUTOCHECKBOX | WS_TABSTOP, ID_DXW);
+  h_dxwport = mk(L"EDIT", L"", ES_NUMBER | WS_TABSTOP, ID_DXWPORT);
+  MoveWindow(h_dxw, 140, 330, 180, 24, TRUE);
+  MoveWindow(h_dxwport, 358, 331, 62, 22, TRUE);
   MoveWindow(h_mark, 140, 232, 60, 200, TRUE);
   MoveWindow(h_shift, 204, 232, 58, 200, TRUE);
   MoveWindow(h_baud, 266, 232, 70, 200, TRUE);
@@ -4184,8 +4225,16 @@ static void dxl_open(void) {
   WideCharToMultiByte(CP_UTF8, 0, S.dxl_host, -1, host, sizeof host, NULL, NULL);
   g_dxl = dxl_start(host, S.dxl_port, "IonoTTY " APP_VERSION);
 }
+static void dxw_open(void) {
+  if (g_dxw) { dxwf_stop(g_dxw); g_dxw = NULL; }
+  if (!S.dxw_on) return;
+  char host[128];
+  WideCharToMultiByte(CP_UTF8, 0, S.dxl_host, -1, host, sizeof host, NULL, NULL);
+  g_dxw = dxwf_start(host, S.dxw_port);
+}
 static void dxl_open_all(void) {
   dxl_open();
+  dxw_open();
   for (int k = 0; k < 3; k++) dxp_open(k);
 }
 
@@ -6118,6 +6167,7 @@ static void on_tick(void) {
     spec_tx_scale();
     if (!g_txmon) spec_floor_update();  /* the TX signal has no noise: keep RX's floor and scale */
     wf_push();
+    dxw_push();
     if (IsWindowVisible(g_hwnd)) InvalidateRect(g_hwnd, &g_spec_rc, FALSE);
   }
   xy_accumulate();
@@ -6584,6 +6634,19 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       SetWindowTextW(h_dxlhost, S.dxl_host);     /* a bad value reverts */
       swprintf(b, 16, L"%d", S.dxl_port);
       SetWindowTextW(h_dxlport, b);
+    } else if (id == ID_DXW && code == BN_CLICKED) {
+      S.dxw_on = SendMessageW(h_dxw, BM_GETCHECK, 0, 0) == BST_CHECKED;
+      dxw_open();
+    } else if (id == ID_DXWPORT && code == EN_KILLFOCUS) {
+      wchar_t b[16];
+      GetWindowTextW(h_dxwport, b, 16);
+      const int port = _wtoi(b);
+      if (port >= 1025 && port <= 65535 && port != S.dxw_port) {
+        S.dxw_port = port;
+        dxw_open();
+      }
+      swprintf(b, 16, L"%d", S.dxw_port);     /* a bad value reverts */
+      SetWindowTextW(h_dxwport, b);
     } else if (id == ID_TCILOG && code == BN_CLICKED) {
       g_tcilog_open = !g_tcilog_open;
       tcilog_layout();
@@ -6668,6 +6731,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     tx_abort_now();
     backends_close(0);
     if (g_dxl) { dxl_stop(g_dxl); g_dxl = NULL; }
+    if (g_dxw) { dxwf_stop(g_dxw); g_dxw = NULL; }
     for (int k = 0; k < 3; k++) if (g_dxp[k]) { dxl_stop(g_dxp[k]); g_dxp[k] = NULL; }
     WINDOWPLACEMENT wp = { sizeof wp };
     if (GetWindowPlacement(h, &wp)) {

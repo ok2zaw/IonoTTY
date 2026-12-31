@@ -285,6 +285,7 @@ Vypnutý dekodér zmizí i se svým oknem.
 | Mark / shift / baud, HAM | Mark je preset: vyberte 915, 1275, 1615 nebo 2125, nebo napište vlastní. HAM (i tlačítko HAM u prvního okna dekodéru) nastaví preset / 170 / 45,45 |
 | DXLog UDP | Send text (zap./vyp.), IP adresa a port okna v DXLogu |
 | Per decoder UDP | C, A, B: každý dekodér posílá svůj vlastní text na svůj port (výchozí 52061, 52062, 52063, vypnuto) |
+| DXLog waterfall | posílá spektrum oknu „IonoTTY waterfall“ v DXLogu (kapitola 6.4), na IP adresu z DXLog UDP a vlastní port (výchozí 52064, zapnuto) |
 | AFC, Rev, UOS, SQ, WF | jsou zde, když je skrytý Controls bar |
 | SCP, -> logger, Get DB | návrhy značek (zapnout/vypnout); „-> logger“ je pošle i loggeru; Get DB stáhne zapnuté databáze |
 | Logger: A / B / C / A+C / B+C | z kterého okna jde text do loggeru |
@@ -435,6 +436,15 @@ z IonoTTY a kliknutím na značku ji přenese do logovacího řádku.
 Klik pravým tlačítkem na značku, která není v MASTER.SCP, nabídne nahoře
 v menu podobné značky z MASTER.SCP (našeptávání); vybraná se přenese do
 logovacího řádku.
+
+**Vodopád a spektrum v DXLogu:** samostatné okno z vlastní DLL
+(`DXLogExtWaterfall.dll`), v DXLogu *Custom → IonoTTY waterfall*. Ukazuje
+stejný rozsah jako spektrum v IonoTTY, se značkami mark a space, a při
+vysílání vlastní signál. Pravé tlačítko: vodopád, spektrum nebo obojí,
+barvy, jas, kontrast, rychlost překreslování (přes vzdálenou plochu zvolte
+pomalejší) a UDP port. Kolečko mění jas, Ctrl + kolečko kontrast, stupnici
+mezi spektrem a vodopádem lze posouvat myší. V IonoTTY musí být zapnuto
+Settings → DXLog waterfall → **Send spectrum**.
 
 <img src="docs/dxlog-call.png" alt="Okno Ext RTTY decoder: našeptávání značek po kliknutí pravým tlačítkem na značku" width="460">
 

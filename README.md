@@ -153,14 +153,16 @@ one puts it into the DXLog entry line.
 
 ## DXLog decoder windows for IonoTTY and GRITTY
 
-The [`DXlog/`](DXlog/) folder contains two DXLog.net *Custom Forms*
-(plug-in windows) that show decoded RTTY text directly in DXLog. Click a
+The [`DXlog/`](DXlog/) folder contains DXLog.net *Custom Forms*
+(plug-in windows) that show decoded RTTY text, and IonoTTY's waterfall and
+spectrum, directly in DXLog. Click a
 callsign or a number to put it into the DXLog entry line.
 
 | Window (menu **Custom**) | Source | DLL |
 |---|---|---|
 | Ext RTTY decoder (IonoTTY) | IonoTTY over UDP `127.0.0.1:52060` | `DXLogExtDecoder.dll` |
 | Ext RTTY decoder (GRITTY) | GRITTY over TCP `127.0.0.1:7500` | `DXLogExtDecoder_gritty.dll` |
+| IonoTTY waterfall | spectrum from IonoTTY over UDP `127.0.0.1:52064` | `DXLogExtWaterfall.dll` |
 
 - **Click a callsign:** clears the entry line (Alt+W) and types the call.
   **Click a number:** replaces the current field. **Ctrl+click** any word

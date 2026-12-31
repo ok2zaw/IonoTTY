@@ -28,6 +28,7 @@ DLL najdeš ve složce [`DXlog/release`](https://github.com/ok2zaw/IonoTTY/tree/
 |---|---|
 | `DXLogExtDecoder.dll` | Ext RTTY decoder (IonoTTY), IonoTTY UDP A, IonoTTY UDP B |
 | `DXLogExtDecoder_gritty.dll` | Ext RTTY decoder (GRITTY) |
+| `DXLogExtWaterfall.dll` | IonoTTY waterfall (vodopád a spektrum) |
 
 1. **Zavři DXLog.**
 2. Stáhni jednu nebo obě DLL: otevři soubor na GitHubu a klikni na **Download raw file**.

@@ -3,5 +3,6 @@
 Ready-made DLLs (Option 1 in [INSTALL.md](../docs/INSTALL.md)):
 - `DXLogExtDecoder.dll`: IonoTTY window
 - `DXLogExtDecoder_gritty.dll`: GRITTY window
+- `DXLogExtWaterfall.dll`: waterfall and spectrum from IonoTTY
 
-They are created by `IonoTTY\build.bat` and `Gritty\build_gritty.bat` in `bin\Release\net48\` and in `%APPDATA%\DXLog.net\CustomForms\`. Installation: see [../docs/INSTALL.md](../docs/INSTALL.md).
+They are created by `IonoTTY\build.bat`, `Gritty\build_gritty.bat` and `Waterfall\build.bat` in `bin\Release\net48\` and in `%APPDATA%\DXLog.net\CustomForms\`. Installation: see [../docs/INSTALL.md](../docs/INSTALL.md).

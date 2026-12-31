@@ -1,5 +1,9 @@
 # Changelog: DXLog decoder windows
 
+## Waterfall window 1.0.0 (2026-12-31)
+
+- New window *IonoTTY waterfall* in a DLL of its own, `DXLogExtWaterfall.dll`: IonoTTY's waterfall, spectrum or both, over UDP port 52064. The text windows are unchanged. Needs an IonoTTY version with *Settings → DXLog waterfall*.
+
 ## 1.5.3 (2026-12-19)
 
 - Fix: clicking a callsign could still keep the previous callsign in the DXLog Call field, now after the new one (`OK2XYZDL1ABC`). When DXLog misses Alt+W, the window now selects the whole Call field directly (no Shift+End keystroke, which DXLog sometimes missed too), so the new callsign replaces the old one. A number click fills the current field the same way.
