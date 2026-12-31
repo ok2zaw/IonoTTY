@@ -1,11 +1,20 @@
 # IonoTTY by OK2ZAW: user guide
 
-Program version 1.3.0. This guide describes what IonoTTY can do and how to
+Program version 1.4.0. This guide describes what IonoTTY can do and how to
 connect it to a logger and a radio. At the end it shows what the
 communication with the DXLog windows and with the EasyFSK/TinyFSK box looks
 like.
 
 Other languages: [Čeština](NAVOD.md) · [Deutsch](ANLEITUNG.md)
+
+**New in 1.4.0:**
+
+- **Waterfall and spectrum in DXLog** (chapter 6.4): the new window *IonoTTY
+  waterfall* shows IonoTTY's spectrum inside DXLog. Switched in Settings →
+  DXLog waterfall (on by default, UDP port 52064).
+- **DXLog text windows 1.6.0**: the colour of your own transmitted text can
+  be chosen in the right-click menu.
+- The Windows zip holds the DXLog windows too (folder `DXLog`).
 
 **New in 1.3.0:**
 
@@ -465,6 +474,8 @@ remote desktop) and the UDP port. The wheel changes the brightness, Ctrl +
 wheel the contrast; drag the scale between spectrum and waterfall to move
 the border. In IonoTTY, Settings → DXLog waterfall → **Send spectrum** must
 be on.
+
+<img src="docs/dxlog-spektrum.png" alt="IonoTTY waterfall window in DXLog: the own signal while transmitting" width="427">
 
 <img src="docs/dxlog-call.png" alt="Ext RTTY decoder window: callsign suggestions after right-clicking a call" width="460">
 

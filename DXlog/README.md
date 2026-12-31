@@ -1,8 +1,8 @@
 # DXLog.net decoder windows for IonoTTY and GRITTY
 
-Version **1.1.0**. See the [changelog](CHANGELOG.md).
+Text windows **1.6.0** (GRITTY 1.2.2), waterfall window **1.0.0**. See the [changelog](CHANGELOG.md).
 
-Two Custom Forms (plug-in windows) for the [DXLog.net](https://dxlog.net) contest logger. They show decoded RTTY text from an external decoder. Click a callsign or a number to put it into the DXLog entry line.
+Custom Forms (plug-in windows) for the [DXLog.net](https://dxlog.net) contest logger. They show decoded RTTY text from an external decoder, and IonoTTY's waterfall and spectrum. Click a callsign or a number to put it into the DXLog entry line.
 
 | Window (menu **Custom**) | Source | DLL | Settings file |
 |---|---|---|---|
@@ -25,13 +25,15 @@ All windows can be open at the same time.
 - **Callsign suggestions from DXLog's MASTER.SCP** (`%APPDATA%\DXLog.net\Database`): hover a call to see whether it is in the log and in the SCP. Right-click an unknown call to pick a similar call from the SCP and put it into the entry line.
 
   ![Callsign suggestions in the right-click menu](docs/img/dxlog_call.png)
-- **Right-click menu:** background color, text color, font and size, highlight colors, MASTER.SCP file, clear window. Ctrl+mouse wheel changes the font size.
+- **Right-click menu:** background color, text color, color of your own transmitted text (IonoTTY windows), font and size, highlight colors, MASTER.SCP file, clear window. Ctrl+mouse wheel changes the font size.
 - **Pause / Play:** the button in the top right corner (or Space) stops the text so you can read and select it calmly. New text is buffered and added when you press Play; the orange button shows how many characters are waiting.
 - **Auto-scroll** with a blank line below the newest text. The window stays put while you scroll back to read older text.
 - **GRITTY only:** late character corrections from GRITTY are applied live, and uncertain characters are shown in gray.
 
 ## Waterfall window
-`DXLogExtWaterfall.dll` adds the window *IonoTTY waterfall*: waterfall, spectrum or both, with mark and space markers, an audio and radio frequency scale, and your own signal while transmitting. It is independent of the text windows. In IonoTTY turn on *Settings → DXLog waterfall → Send spectrum*.
+![IonoTTY waterfall window in DXLog](docs/img/dxlog_waterfall.png)
+
+`DXLogExtWaterfall.dll` adds the window *IonoTTY waterfall*: waterfall, spectrum or both, with mark and space markers, an audio and radio frequency scale, and your own signal while transmitting. It is independent of the text windows. In IonoTTY turn on *Settings → DXLog waterfall → Send spectrum* (on by default, needs IonoTTY 1.4.0).
 - **Right-click:** what to show, colours, brightness, contrast, refresh rate, UDP port, receive from the network.
 - **Mouse wheel** changes the brightness, **Ctrl + wheel** the contrast. Drag the frequency scale to move the border between spectrum and waterfall, double-click it to reset.
 - **Remote desktop:** choose a slower *Refresh*. The rows in between are averaged, so no signal is lost; the waterfall just runs slower and sends less data.

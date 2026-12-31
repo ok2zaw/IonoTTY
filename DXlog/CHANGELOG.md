@@ -2,7 +2,12 @@
 
 ## Waterfall window 1.0.0 (2026-12-31)
 
-- New window *IonoTTY waterfall* in a DLL of its own, `DXLogExtWaterfall.dll`: IonoTTY's waterfall, spectrum or both, over UDP port 52064. The text windows are unchanged. Needs an IonoTTY version with *Settings → DXLog waterfall*.
+- New window *IonoTTY waterfall* in a DLL of its own, `DXLogExtWaterfall.dll`: IonoTTY's waterfall, spectrum or both, over UDP port 52064. The text windows are unchanged. Needs IonoTTY 1.4.0 or newer.
+
+## 1.6.0 (2026-12-31)
+
+- New menu items **My TX text color…** and **My TX text color – automatic**: choose the color of the text you transmit yourself (ini `txcolor=#RRGGBB`, empty = automatic: orange on a dark background, brown on a light one, as before). Text already in the window is recolored at once.
+- IonoTTY windows only (main window, UDP A, UDP B), each has its own setting.
 
 ## 1.5.3 (2026-12-19)
 

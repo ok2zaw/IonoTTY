@@ -32,6 +32,7 @@ namespace DXLog.net
         private string WipeKey = "%w";          // Alt+W; v ini lze změnit: wipekey=...
         private Color BackCol = Color.Black;
         private Color ForeCol = Color.LightGreen;
+        private Color TxCustom = Color.Empty;   // vlastní vysílaný text (ini txcolor=); prázdné = automaticky podle pozadí
         private string FontName = "Consolas";
         private float FontSize = 10f;
         // zvýraznění značek
@@ -169,6 +170,7 @@ namespace DXLog.net
                         case "wipekey": if (val.Length > 0) WipeKey = val; break;
                         case "backcolor": BackCol = ParseColor(val, BackCol); break;
                         case "forecolor": ForeCol = ParseColor(val, ForeCol); break;
+                        case "txcolor": TxCustom = val.Length == 0 ? Color.Empty : ParseColor(val, TxCustom); break;
                         case "fontname": if (val.Length > 0) FontName = val; break;
                         case "highlight": Highlight = val == "1"; break;
                         case "qtcright": QtcRight = val == "1"; break;
@@ -202,6 +204,7 @@ namespace DXLog.net
                     "wipekey=" + WipeKey,
                     "backcolor=" + ColorTranslator.ToHtml(BackCol),
                     "forecolor=" + ColorTranslator.ToHtml(ForeCol),
+                    "txcolor=" + (TxCustom.IsEmpty ? "" : ColorTranslator.ToHtml(TxCustom)),
                     "fontname=" + FontName,
                     "fontsize=" + FontSize.ToString(inv),
                     "highlight=" + (Highlight ? "1" : "0"),
@@ -249,6 +252,10 @@ namespace DXLog.net
             m.Items.Add(new ToolStripSeparator());
             m.Items.Add("Background color…", null, (o, e) => PickColor(true));
             m.Items.Add("Text color…", null, (o, e) => PickColor(false));
+            m.Items.Add("My TX text color…", null, (o, e) => PickTxColor());
+            var ta = new ToolStripMenuItem("My TX text color – automatic", null, (o, e) => { TxCustom = Color.Empty; ApplyLook(); SaveConfig(); });
+            m.Items.Add(ta);
+            m.Opening += (o, e) => ta.Checked = TxCustom.IsEmpty;
             m.Items.Add("Font and size…", null, (o, e) => PickFont());
             m.Items.Add("Larger font (Ctrl+wheel up)", null, (o, e) => ChangeSize(+1));
             m.Items.Add("Smaller font (Ctrl+wheel down)", null, (o, e) => ChangeSize(-1));
@@ -318,6 +325,16 @@ namespace DXLog.net
             {
                 if (d.ShowDialog(this) != DialogResult.OK) return;
                 if (background) BackCol = d.Color; else ForeCol = d.Color;
+            }
+            ApplyLook(); SaveConfig();
+        }
+
+        private void PickTxColor()
+        {
+            using (var d = new ColorDialog { Color = TxCol, FullOpen = true })
+            {
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+                TxCustom = d.Color;
             }
             ApplyLook(); SaveConfig();
         }
@@ -817,7 +834,11 @@ namespace DXLog.net
 
         private Color TxCol
         {
-            get { return BackCol.GetBrightness() < 0.5f ? Color.FromArgb(255, 150, 60) : Color.FromArgb(170, 70, 0); }
+            get
+            {
+                if (!TxCustom.IsEmpty) return TxCustom;
+                return BackCol.GetBrightness() < 0.5f ? Color.FromArgb(255, 150, 60) : Color.FromArgb(170, 70, 0);
+            }
         }
 
         private void AddTx(int from, int to)

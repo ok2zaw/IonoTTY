@@ -8,12 +8,23 @@
 </head><body>
 <section id="ionotty-by-ok2zaw-user-guide" class="level1">
 <h1>IonoTTY by OK2ZAW: user guide</h1>
-<p>Program version 1.3.0. This guide describes what IonoTTY can do and
+<p>Program version 1.4.0. This guide describes what IonoTTY can do and
 how to connect it to a logger and a radio. At the end it shows what the
 communication with the DXLog windows and with the EasyFSK/TinyFSK box
 looks like.</p>
 <p>Other languages: <a href="navod.html">Čeština</a> · <a
 href="anleitung.html">Deutsch</a></p>
+<p><strong>New in 1.4.0:</strong></p>
+<ul>
+<li><strong>Waterfall and spectrum in DXLog</strong> (chapter 6.4): the
+new window <em>IonoTTY waterfall</em> shows IonoTTY's spectrum inside
+DXLog. Switched in Settings → DXLog waterfall (on by default, UDP port
+52064).</li>
+<li><strong>DXLog text windows 1.6.0</strong>: the colour of your own
+transmitted text can be chosen in the right-click menu.</li>
+<li>The Windows zip holds the DXLog windows too (folder
+<code>DXLog</code>).</li>
+</ul>
 <p><strong>New in 1.3.0:</strong></p>
 <ul>
 <li><strong>FSK transmit through microHAM</strong> (Settings → Transmit
@@ -402,30 +413,36 @@ HAM (and the HAM button on the first decoder pane) sets preset / 170 /
 52061, 52062, 52063, off)</td>
 </tr>
 <tr class="even">
+<td>DXLog waterfall</td>
+<td>sends the spectrum to the “IonoTTY waterfall” window in DXLog
+(section 6.4), to the DXLog UDP address and its own port (default 52064,
+on)</td>
+</tr>
+<tr class="odd">
 <td>AFC, Rev, UOS, SQ, WF</td>
 <td>are here when the Controls bar is hidden</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>SCP, -&gt; logger, Get DB</td>
 <td>call suggestions on/off; “-&gt; logger” also sends them to the
 logger; Get DB downloads the enabled databases</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Logger: A / B / C / A+C / B+C</td>
 <td>which pane’s text goes to the logger</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Always on top</td>
 <td>the IonoTTY window stays on top, nothing covers it (since
 0.11.0)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Dark mode</td>
 <td>dark colours: main window, text panes, Settings, databases, About.
 Switches at once. The title bar and the menus turn dark on Windows 10
 (1903 and newer) and 11 (since 0.11.0)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Gold theme</td>
 <td>gold colours in light and dark mode (since 1.0.0, on by
 default)</td>
@@ -651,6 +668,18 @@ address.</li>
 <p>Right-clicking a call that is not in MASTER.SCP offers similar calls
 from MASTER.SCP at the top of the menu; the chosen one goes into the log
 entry line.</p>
+<p><strong>Waterfall and spectrum in DXLog:</strong> a separate window
+from its own DLL (<code>DXLogExtWaterfall.dll</code>), in DXLog
+<em>Custom → IonoTTY waterfall</em>. It shows the same range as the
+spectrum in IonoTTY, with the mark and space markers, and your own
+signal while transmitting. Right-click: waterfall, spectrum or both,
+colours, brightness, contrast, refresh rate (choose a slower one over
+remote desktop) and the UDP port. The wheel changes the brightness, Ctrl
++ wheel the contrast; drag the scale between spectrum and waterfall to
+move the border. In IonoTTY, Settings → DXLog waterfall → <strong>Send
+spectrum</strong> must be on.</p>
+<img src="dxlog-spektrum.png" alt="IonoTTY waterfall window in DXLog: the own signal while transmitting" width="427">
+
 <img src="dxlog-call.png" alt="Ext RTTY decoder window: callsign suggestions after right-clicking a call" width="460">
 
 <p>This window can be used next to the DXLog main decoder, or without

@@ -128,6 +128,8 @@ In the GRITTY window, **uncertain characters** (GRITTY marks them as weak) are s
 |---|---|
 | Background color… | Window background color. |
 | Text color… | Color of the decoded text. |
+| My TX text color… | IonoTTY windows only: color of the text you transmit. |
+| My TX text color – automatic | IonoTTY windows only: back to the default (orange on a dark background, brown on a light one). |
 | Font and size… | Font face and size (a monospaced font such as Consolas works best). |
 | Larger font / Smaller font | Font size one step up or down. **Ctrl + mouse wheel** does the same. |
 | Highlight callsigns | Turns the colored callsign background on or off. |
@@ -148,6 +150,7 @@ port=52060
 wipekey=%w
 backcolor=#000000
 forecolor=#90EE90
+txcolor=
 fontname=Consolas
 fontsize=10
 highlight=1
@@ -164,6 +167,7 @@ scpfile=
 | `host` | GRITTY only: address of the PC running GRITTY (127.0.0.1). |
 | `wipekey` | Key that clears the entry line, in SendKeys syntax (`%w` = Alt+W). |
 | `backcolor`, `forecolor` | Window background and text color. |
+| `txcolor` | IonoTTY only: color of the text you transmit (empty = automatic). |
 | `fontname`, `fontsize` | Font face and size. |
 | `highlight`, `usescp` | Callsign highlighting and MASTER.SCP check (1 = on, 0 = off). |
 | `callback`, `dupeback`, `unknownback` | Background of new / already logged / not-in-SCP callsigns. |

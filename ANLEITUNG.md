@@ -1,11 +1,20 @@
 # IonoTTY by OK2ZAW: Anleitung
 
-Programmversion 1.3.0. Die Anleitung beschreibt, was IonoTTY kann und wie
+Programmversion 1.4.0. Die Anleitung beschreibt, was IonoTTY kann und wie
 man es mit Logger und Funkgerät verbindet. Am Ende zeigt sie, wie die
 Kommunikation mit den DXLog-Fenstern und mit der EasyFSK/TinyFSK-Box
 aussieht.
 
 Andere Sprachen: [Čeština](NAVOD.md) · [English](GUIDE.md)
+
+**Neu in 1.4.0:**
+
+- **Wasserfall und Spektrum in DXLog** (Kapitel 6.4): Das neue Fenster
+  *IonoTTY waterfall* zeigt das Spektrum von IonoTTY direkt in DXLog.
+  Schalter in Settings → DXLog waterfall (Standard ein, UDP-Port 52064).
+- **DXLog-Textfenster 1.6.0**: Die Farbe des eigenen gesendeten Textes ist
+  im Rechtsklick-Menü wählbar.
+- Das Windows-Paket enthält auch die DXLog-Fenster (Ordner `DXLog`).
 
 **Neu in 1.3.0:**
 
@@ -490,6 +499,8 @@ Remotedesktop eine langsamere wählen) und UDP-Port. Das Mausrad ändert die
 Helligkeit, Strg + Mausrad den Kontrast; die Skala zwischen Spektrum und
 Wasserfall lässt sich mit der Maus verschieben. In IonoTTY muss Settings →
 DXLog waterfall → **Send spectrum** eingeschaltet sein.
+
+<img src="docs/dxlog-spektrum.png" alt="Fenster IonoTTY waterfall in DXLog: das eigene Signal beim Senden" width="427">
 
 <img src="docs/dxlog-call.png" alt="Fenster Ext RTTY decoder: Rufzeichen-Vorschläge nach Rechtsklick auf ein Rufzeichen" width="460">
 

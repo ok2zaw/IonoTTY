@@ -1,4 +1,4 @@
-# IonoTTY by OK2ZAW (1.3.0): RTTY for Windows with an MMTTY interface, and for macOS
+# IonoTTY by OK2ZAW (1.4.0): RTTY for Windows with an MMTTY interface, and for macOS
 
 IonoTTY takes audio from a sound card or over TCI, decodes RTTY and passes
 the text to a logger exactly like **MMTTY in remote mode**. A logger
@@ -156,7 +156,7 @@ one puts it into the DXLog entry line.
 The [`DXlog/`](DXlog/) folder contains DXLog.net *Custom Forms*
 (plug-in windows) that show decoded RTTY text, and IonoTTY's waterfall and
 spectrum, directly in DXLog. Click a
-callsign or a number to put it into the DXLog entry line.
+callsign or a number in the text to put it into the DXLog entry line.
 
 | Window (menu **Custom**) | Source | DLL |
 |---|---|---|
@@ -173,12 +173,15 @@ callsign or a number to put it into the DXLog entry line.
   `%APPDATA%\DXLog.net\ExtDecoder.ini` / `ExtDecoder_gritty.ini`.
 - GRITTY window: late character corrections from GRITTY are applied live,
   uncertain characters are gray, optional raw data log for troubleshooting.
-- Both windows can be open at the same time, next to the DXLog main decoder
+- The text you transmit yourself is in another colour, which you can choose
+  in the right-click menu (IonoTTY windows 1.6.0).
+- All windows can be open at the same time, next to the DXLog main decoder
   or without it.
 
 **Installation:** copy the ready-made DLL from
 [`DXlog/release/`](DXlog/release/) to `%APPDATA%\DXLog.net\CustomForms\`,
-or build it with `DXlog\IonoTTY\build.bat` / `DXlog\Gritty\build_gritty.bat`
+or build it with `DXlog\IonoTTY\build.bat` / `DXlog\Gritty\build_gritty.bat` /
+`DXlog\Waterfall\build.bat`
 (.NET SDK 8).
 
 | Installation guide | Markdown | PDF |
@@ -217,6 +220,41 @@ Test without DXLog:
 ```
 python -c "import socket;s=socket.socket(2,2);s.bind(('127.0.0.1',52060));[print(s.recv(2000)) for _ in iter(int,1)]"
 ```
+
+### Waterfall and spectrum in DXLog
+
+![IonoTTY waterfall window in DXLog: spectrum, audio and radio frequency scale, waterfall, mark and space markers](docs/dxlog-spektrum.png)
+
+*The window while transmitting: IonoTTY's own signal.*
+
+The window **Custom → IonoTTY waterfall** (since 1.4.0) shows IonoTTY's
+spectrum and waterfall inside DXLog, so the IonoTTY window can stay out of
+the way.
+
+1. Copy [`DXLogExtWaterfall.dll`](DXlog/release/DXLogExtWaterfall.dll) to
+   `%APPDATA%\DXLog.net\CustomForms\` and restart DXLog. It works next to the
+   text windows or without them.
+2. In DXLog open **Custom → IonoTTY waterfall**.
+3. In IonoTTY, **Settings → DXLog waterfall → Send spectrum** must be on (it
+   is by default), with the same UDP port as in the window (`52064`).
+
+- It shows the same range and direction as the spectrum in IonoTTY, with the
+  mark (M) and space (S) markers. The scale is the audio tone in Hz and, over
+  TCI, the radio frequency in kHz below it. While you transmit it shows your
+  own signal.
+- **Right-click:** waterfall, spectrum or both, colours, brightness,
+  contrast, refresh rate, UDP port. **Mouse wheel:** brightness, **Ctrl +
+  wheel:** contrast. Drag the frequency scale to move the border between
+  spectrum and waterfall.
+- **Remote desktop:** choose a slower *Refresh*; the rows in between are
+  averaged, so no signal is lost.
+- **DXLog on another PC:** enter its IP address in IonoTTY (Settings → DXLog
+  UDP), tick *Receive from the network* in the window's menu and allow the
+  port in the Windows firewall.
+
+Settings of the window: `%APPDATA%\DXLog.net\ExtWaterfall.ini`; in
+`ionotty.ini`: `dxlog_waterfall`, `dxlog_waterfall_port`. The Mac version of
+IonoTTY does not send the spectrum yet.
 
 ## Stereo RX (two antennas)
 
@@ -495,6 +533,11 @@ shipped with the EXE).
 
 ## Changelog
 
+- **1.4.0:** waterfall and spectrum in DXLog: IonoTTY sends its spectrum to
+  the new DXLog window *IonoTTY waterfall* (`DXLogExtWaterfall.dll`) on a UDP
+  port of its own (Settings → DXLog waterfall, default 52064, on). DXLog text
+  windows 1.6.0: the colour of your own transmitted text can be chosen. The
+  Windows zip holds the DXLog windows too (folder `DXLog`).
 - **1.3.0:** FSK transmit through the microHAM Router's FSK port (Settings →
   Transmit via → microHAM (FSK), guide chapter 6.9), after a patch by
   Vasilis SV1DPJ; this version of it has not been on a real microHAM

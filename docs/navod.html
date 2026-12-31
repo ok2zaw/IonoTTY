@@ -8,11 +8,22 @@
 </head><body>
 <section id="ionotty-by-ok2zaw-návod" class="level1">
 <h1>IonoTTY by OK2ZAW: návod</h1>
-<p>Verze programu 1.3.0. Návod popisuje, co IonoTTY umí, jak ho zapojit
+<p>Verze programu 1.4.0. Návod popisuje, co IonoTTY umí, jak ho zapojit
 s loggerem a rádiem, a na konci ukazuje, jak vypadá komunikace s okny
 DXLogu a s krabičkou EasyFSK/TinyFSK.</p>
 <p>Další jazyky: <a href="guide.html">English</a> · <a
 href="anleitung.html">Deutsch</a></p>
+<p><strong>Novinky ve verzi 1.4.0:</strong></p>
+<ul>
+<li><strong>Vodopád a spektrum v DXLogu</strong> (kapitola 6.4): nové
+okno <em>IonoTTY waterfall</em> ukazuje spektrum z IonoTTY přímo v
+DXLogu. Zapíná se v Settings → DXLog waterfall (výchozí zapnuto, UDP
+port 52064).</li>
+<li><strong>Textová okna v DXLogu 1.6.0</strong>: barva vlastního
+vysílaného textu jde zvolit v menu pravého tlačítka.</li>
+<li>Balíček pro Windows obsahuje i okna pro DXLog (složka
+<code>DXLog</code>).</li>
+</ul>
 <p><strong>Novinky ve verzi 1.3.0:</strong></p>
 <ul>
 <li><strong>Vysílání FSK přes microHAM</strong> (Settings → Transmit via
@@ -391,29 +402,34 @@ vlastní. HAM (i tlačítko HAM u prvního okna dekodéru) nastaví preset /
 (výchozí 52061, 52062, 52063, vypnuto)</td>
 </tr>
 <tr class="even">
+<td>DXLog waterfall</td>
+<td>posílá spektrum oknu „IonoTTY waterfall“ v DXLogu (kapitola 6.4), na
+IP adresu z DXLog UDP a vlastní port (výchozí 52064, zapnuto)</td>
+</tr>
+<tr class="odd">
 <td>AFC, Rev, UOS, SQ, WF</td>
 <td>jsou zde, když je skrytý Controls bar</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>SCP, -&gt; logger, Get DB</td>
 <td>návrhy značek (zapnout/vypnout); „-&gt; logger“ je pošle i loggeru;
 Get DB stáhne zapnuté databáze</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Logger: A / B / C / A+C / B+C</td>
 <td>z kterého okna jde text do loggeru</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Always on top</td>
 <td>okno IonoTTY je vždy nahoře, nic ho nepřekryje (od 0.11.0)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Dark mode</td>
 <td>tmavé barvy: hlavní okno, okna s textem, Settings, databáze, About.
 Přepne se hned. Titulek okna a menu ztmavnou ve Windows 10 (od verze
 1903) a 11 (od 0.11.0)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Gold theme</td>
 <td>zlaté barvy ve světlém i tmavém režimu (od 1.0.0, výchozí
 zapnuto)</td>
@@ -632,6 +648,17 @@ adresu.</li>
 <p>Klik pravým tlačítkem na značku, která není v MASTER.SCP, nabídne
 nahoře v menu podobné značky z MASTER.SCP (našeptávání); vybraná se
 přenese do logovacího řádku.</p>
+<p><strong>Vodopád a spektrum v DXLogu:</strong> samostatné okno z
+vlastní DLL (<code>DXLogExtWaterfall.dll</code>), v DXLogu <em>Custom →
+IonoTTY waterfall</em>. Ukazuje stejný rozsah jako spektrum v IonoTTY,
+se značkami mark a space, a při vysílání vlastní signál. Pravé tlačítko:
+vodopád, spektrum nebo obojí, barvy, jas, kontrast, rychlost
+překreslování (přes vzdálenou plochu zvolte pomalejší) a UDP port.
+Kolečko mění jas, Ctrl + kolečko kontrast, stupnici mezi spektrem a
+vodopádem lze posouvat myší. V IonoTTY musí být zapnuto Settings → DXLog
+waterfall → <strong>Send spectrum</strong>.</p>
+<img src="dxlog-spektrum.png" alt="Okno IonoTTY waterfall v DXLogu: vlastní signál při vysílání" width="427">
+
 <img src="dxlog-call.png" alt="Okno Ext RTTY decoder: našeptávání značek po kliknutí pravým tlačítkem na značku" width="460">
 
 <p>Toto okno jde použít vedle hlavního dekodéru DXLogu, nebo i bez

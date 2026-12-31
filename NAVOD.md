@@ -1,10 +1,19 @@
 # IonoTTY by OK2ZAW: návod
 
-Verze programu 1.3.0. Návod popisuje, co IonoTTY umí, jak ho zapojit
+Verze programu 1.4.0. Návod popisuje, co IonoTTY umí, jak ho zapojit
 s loggerem a rádiem, a na konci ukazuje, jak vypadá komunikace s okny
 DXLogu a s krabičkou EasyFSK/TinyFSK.
 
 Další jazyky: [English](GUIDE.md) · [Deutsch](ANLEITUNG.md)
+
+**Novinky ve verzi 1.4.0:**
+
+- **Vodopád a spektrum v DXLogu** (kapitola 6.4): nové okno *IonoTTY
+  waterfall* ukazuje spektrum z IonoTTY přímo v DXLogu. Zapíná se v Settings
+  → DXLog waterfall (výchozí zapnuto, UDP port 52064).
+- **Textová okna v DXLogu 1.6.0**: barva vlastního vysílaného textu jde
+  zvolit v menu pravého tlačítka.
+- Balíček pro Windows obsahuje i okna pro DXLog (složka `DXLog`).
 
 **Novinky ve verzi 1.3.0:**
 
@@ -445,6 +454,8 @@ barvy, jas, kontrast, rychlost překreslování (přes vzdálenou plochu zvolte
 pomalejší) a UDP port. Kolečko mění jas, Ctrl + kolečko kontrast, stupnici
 mezi spektrem a vodopádem lze posouvat myší. V IonoTTY musí být zapnuto
 Settings → DXLog waterfall → **Send spectrum**.
+
+<img src="docs/dxlog-spektrum.png" alt="Okno IonoTTY waterfall v DXLogu: vlastní signál při vysílání" width="427">
 
 <img src="docs/dxlog-call.png" alt="Okno Ext RTTY decoder: našeptávání značek po kliknutí pravým tlačítkem na značku" width="460">
 

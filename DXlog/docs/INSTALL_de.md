@@ -128,6 +128,8 @@ Mit der **rechten Maustaste** im Fenster öffnest du das Menü (Einträge auf En
 |---|---|
 | Background color… | Hintergrundfarbe des Fensters. |
 | Text color… | Farbe des dekodierten Textes. |
+| My TX text color… | Nur IonoTTY-Fenster: Farbe des Textes, den du selbst sendest. |
+| My TX text color – automatic | Nur IonoTTY-Fenster: zurück zur Standardfarbe (Orange auf dunklem, Braun auf hellem Hintergrund). |
 | Font and size… | Schriftart und -größe (am besten eine nichtproportionale Schrift wie Consolas). |
 | Larger font / Smaller font | Schrift um eine Stufe größer oder kleiner. **Strg + Mausrad** macht dasselbe. |
 | Highlight callsigns | Farbigen Hintergrund der Rufzeichen ein- oder ausschalten. |
@@ -148,6 +150,7 @@ port=52060
 wipekey=%w
 backcolor=#000000
 forecolor=#90EE90
+txcolor=
 fontname=Consolas
 fontsize=10
 highlight=1
@@ -164,6 +167,7 @@ scpfile=
 | `host` | Nur GRITTY: Adresse des PCs, auf dem GRITTY läuft (127.0.0.1). |
 | `wipekey` | Taste zum Löschen der Eingabezeile in SendKeys-Syntax (`%w` = Alt+W). |
 | `backcolor`, `forecolor` | Hintergrund- und Textfarbe des Fensters. |
+| `txcolor` | Nur IonoTTY: Farbe des Textes, den du selbst sendest (leer = automatisch). |
 | `fontname`, `fontsize` | Schriftart und -größe. |
 | `highlight`, `usescp` | Hervorhebung der Rufzeichen und MASTER.SCP-Prüfung (1 = an, 0 = aus). |
 | `callback`, `dupeback`, `unknownback` | Hintergrund neuer / bereits geloggter / nicht in SCP vorhandener Rufzeichen. |

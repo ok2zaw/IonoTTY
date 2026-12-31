@@ -1,7 +1,7 @@
 # Prebuilt DLLs
 
 Ready-made DLLs (Option 1 in [INSTALL.md](../docs/INSTALL.md)):
-- `DXLogExtDecoder.dll`: IonoTTY window
+- `DXLogExtDecoder.dll`: IonoTTY text windows (main, UDP A, UDP B), 1.6.0
 - `DXLogExtDecoder_gritty.dll`: GRITTY window
 - `DXLogExtWaterfall.dll`: waterfall and spectrum from IonoTTY
 
