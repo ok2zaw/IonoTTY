@@ -1065,11 +1065,21 @@ static void sdr_audio(void *user, const float *lr, int n, int rate, int retuned)
 static N1mm *g_n1mm;
 static HWND g_hwnd;
 static long  g_n1mm_hz[2];                  /* radio 1 / 2 as N1MM says, Hz; 0 = not known */
+/* How far VFO v's carrier lies above the number the radio shows for it. All
+ * the numbers here are the radio's, also of a VFO that nothing leads: one
+ * station has one frequency on both. The SDR and the sums use the carrier. */
+static int sdr_shift(int v) {
+  if (S.sdr_follow[v] == 1 && (v ? g_tci_vfob : g_tci_vfo)) return tci_shift();
+  const int o = S.sdr_follow[v] == 2 && S.n1mm_mark ? S.mark_preset
+              : S.dig_offs >= 0 ? S.dig_offs : g_tci_offs > 0 ? g_tci_offs : 0;
+  return S.sdr_lsb[v] ? o : -o;
+}
+static double sdr_shown(int v) { return g_sdr_hz[v] - sdr_shift(v); }
 static long long sdr_lead(int v) {
   long long hz = 0;
-  if (S.sdr_follow[v] == 1) { hz = v ? g_tci_vfob : g_tci_vfo; if (hz) hz += tci_shift(); }
-  else if (S.sdr_follow[v] == 2 && g_n1mm_hz[v])        /* FSK: the dial shows the mark, the carrier lies a mark tone off */
-    hz = g_n1mm_hz[v] + (S.sdr_lsb[v] ? 1 : -1) * (S.n1mm_mark ? S.mark_preset : S.dig_offs > 0 ? S.dig_offs : 0);
+  if (S.sdr_follow[v] == 1) hz = v ? g_tci_vfob : g_tci_vfo;
+  else if (S.sdr_follow[v] == 2) hz = g_n1mm_hz[v];
+  if (hz) hz += sdr_shift(v);
   return hz >= SDR_HZ_MIN && hz <= SDR_HZ_MAX ? hz : 0;
 }
 static int sdr_led(int v) { return sdr_lead(v) != 0; }
@@ -4035,7 +4045,7 @@ enum { ID_SDR_HOST = 860, ID_SDR_VFO, ID_SDR_ANT, ID_SDR_DIV, ID_SDR_SWAP, ID_SD
 static void sdr_khz_show(HWND e, int v) {
   wchar_t b[32], old[32];
   if (GetFocus() == e && !sdr_led(v)) return;
-  swprintf(b, 32, L"%.2f", g_sdr_hz[v] / 1000.0);
+  swprintf(b, 32, L"%.2f", sdr_shown(v) / 1000.0);
   GetWindowTextW(e, old, 32);
   if (wcscmp(b, old)) SetWindowTextW(e, b);
 }
@@ -4132,7 +4142,7 @@ static void sdr_win_refresh(void) {
              q.shared == 1 ? L" through the other IonoTTY" : q.shared == 2 ? L", shared with another IonoTTY" : L"", q.packets, q.lost);
     swprintf(b[1], 200, L"VFO %c, 48 kHz: IN1 %.0f dBFS, IN2 %.0f dBFS. Gain %.0f dB.", L'A' + S.sdr_vfo, q.lev_db[0], q.lev_db[1], q.gain_db);
     if (q.led_hz) {
-      swprintf(b[2], 200, L"The other IonoTTY has VFO %c too and keeps it on %.2f kHz.", L'A' + S.sdr_vfo, q.led_hz / 1000.0);
+      swprintf(b[2], 200, L"The other IonoTTY has VFO %c too and keeps it on %.2f kHz.", L'A' + S.sdr_vfo, (q.led_hz - sdr_shift(S.sdr_vfo)) / 1000.0);
       wcscpy(b[3], L"Choose the other VFO in one of the two windows.");
     } else if (q.same_input) {
       wcscpy(b[2], L"IN1 and IN2 are the same input here: no Stereo RX this way.");
@@ -4169,8 +4179,8 @@ static void sdr_khz_read(HWND f, int v) {
   GetWindowTextW(f, b, 32);
   for (wchar_t *c = b; *c; c++) if (*c == L',') *c = L'.';
   const double k = wcstod(b, &e);
-  if (e != b) sdr_khz_set(v, k);
-  swprintf(b, 32, L"%.2f", g_sdr_hz[v] / 1000.0);
+  if (e != b) sdr_khz_set(v, k + sdr_shift(v) / 1000.0);
+  swprintf(b, 32, L"%.2f", sdr_shown(v) / 1000.0);
   SetWindowTextW(f, b);
 }
 
@@ -4242,7 +4252,9 @@ static LRESULT CALLBACK sdr_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       if (k == SV_KHZ && code == EN_KILLFOCUS) sdr_khz_read((HWND)l, v);
       else if (k == SV_DN || k == SV_UP) sdr_khz_set(v, (S.sdr_hz[v] + (k == SV_UP ? 100 : -100)) / 1000.0);
       else if (k == SV_LSB && code == CBN_SELCHANGE) {
+        const int was = sdr_shift(v);        /* the number stays */
         S.sdr_lsb[v] = SendDlgItemMessageW(h, id, CB_GETCURSEL, 0, 0) == 0;
+        S.sdr_hz[v] += sdr_shift(v) - was;
         sdr_redial();
       } else if (k == SV_FOL && code == CBN_SELCHANGE) sdr_follow_set(v, (int)SendDlgItemMessageW(h, id, CB_GETCURSEL, 0, 0));
     } else if (id == ID_SDR_NPORT && code == EN_KILLFOCUS) {
@@ -4609,7 +4621,7 @@ static void pan_draw(HDC mem, int w, int h) {
   for (int i = 0; i < 2; i++) {
     const int o = i ? !v : v;
     if (i && g_sdr_hz[o] == g_sdr_hz[v]) break;
-    const int x = pan_f2x(g_sdr_hz[o], w);
+    const int x = pan_f2x(sdr_shown(o), w);
     wchar_t t[2] = { (wchar_t)(L'A' + o), 0 };
     MoveToEx(mem, x, top, NULL); LineTo(mem, x, hs);
     TextOutW(mem, x + 3, top, t, 1);
@@ -4620,7 +4632,7 @@ static void pan_draw(HDC mem, int w, int h) {
   }
   /* the title row */
   wchar_t t[160];
-  swprintf(t, 160, L"VFO %c  %.2f kHz %ls  \x00b7  mark %.2f  \x00b7  %ls", L'A' + v, dial / 1000.0, g_sdr_lsb[v] ? L"LSB" : L"USB", fm / 1000.0,
+  swprintf(t, 160, L"VFO %c  %.2f kHz %ls  \x00b7  mark %.2f  \x00b7  %ls", L'A' + v, sdr_shown(v) / 1000.0, g_sdr_lsb[v] ? L"LSB" : L"USB", fm / 1000.0,
            S.source == 3 ? L"IN1 + IN2" : S.sdr_ant == 2 ? L"IN2" : L"IN1");
   SetTextColor(mem, p->mark);
   TextOutW(mem, 4, 1, t, (int)wcslen(t));
@@ -4662,7 +4674,8 @@ static void pan_click(HWND h, int x, int w) {
     f = hz + (pan_snap(g_pan_avg, (f - hz) / PAN_BIN + PAN_N / 2, fabs(S.space - S.mark) / PAN_BIN, reach / PAN_BIN) - PAN_N / 2) * PAN_BIN;
   }
   const double c = 0.5 * (S.mark + S.space);
-  sdr_khz_set(v, floor((f + (g_sdr_lsb[v] ? c : -c)) / 10 + 0.5) / 100);
+  const int sh = sdr_shift(v);
+  sdr_khz_set(v, floor((f + (g_sdr_lsb[v] ? c : -c) - sh) / 10 + 0.5) / 100 + sh / 1000.0);
   pan_tick(h);
 }
 
@@ -5576,7 +5589,7 @@ static void tx_status(void) {
     swprintf(b, 200, L"%ls · TCI %ls:%d %ls %ls %ls", S.tx_out ? st : L"", S.tci_host, S.tci_port,
              tci_up(g_tci) ? L"connected" : L"not connected", sv, md);
   } else if (S.rx_in == 2) {
-    swprintf(b, 200, L"receive only · SDR VFO %c %.2f kHz %ls", L'A' + S.sdr_vfo, g_sdr_hz[S.sdr_vfo] / 1000.0, g_sdr_lsb[S.sdr_vfo] ? L"LSB" : L"USB");
+    swprintf(b, 200, L"receive only · SDR VFO %c %.2f kHz %ls", L'A' + S.sdr_vfo, sdr_shown(S.sdr_vfo) / 1000.0, g_sdr_lsb[S.sdr_vfo] ? L"LSB" : L"USB");
   } else {
     swprintf(b, 200, L"receive only");
   }
@@ -5635,6 +5648,7 @@ static void backends_close(int keep_tci) {
   if (g_tci) { tci_stop(g_tci); g_tci = NULL; }
   g_tci_vfo = g_tci_vfob = 0;
   g_tci_offs = -1;
+  sdr_win_dial();
   if (g_tci_lsb) { g_tci_lsb = 0; spec_dir_changed(); }
   sdr_follow_vfo();
 }
@@ -7287,7 +7301,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     }
     if (w == TCI_EV_OFFS) {
       g_tci_offs = (int)l;
-      sdr_follow_vfo();
+      sdr_redial();
       if (S.rf_scale) InvalidateRect(h, &g_spec_rc, FALSE);
       return 0;
     }
