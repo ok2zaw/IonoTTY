@@ -492,7 +492,8 @@ static void scratch_free(gpointer p) {
   g_free(s);
 }
 
-static GPrivate scratch_key = G_PRIVATE_INIT(scratch_free);
+static __thread GPrivate scratch_key   /* IonoTTY: the shim has no GPrivate of its own */
+  = G_PRIVATE_INIT(scratch_free);
 
 static float *grow(float **buf, gsize *have, gsize n) {
   if (n > *have) {

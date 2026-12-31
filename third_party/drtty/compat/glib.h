@@ -74,7 +74,8 @@ enum { G_IO_ERROR_INVALID_DATA = 1, G_IO_ERROR_NOT_SUPPORTED = 2 };
 void g_set_error(GError **err, guint32 domain, gint code, const char *fmt, ...);
 void g_error_free(GError *e);
 
-/* once / private: IonoTTY runs the network on one thread only */
+/* once: the network is first loaded under IonoTTY's audio lock (deep_net_error).
+ * private: any thread may run it, so a GPrivate has to be declared __thread. */
 #define g_once_init_enter(p) (*(p) == 0)
 #define g_once_init_leave(p, v) (*(p) = (v))
 typedef struct { void *p; void (*destroy)(void *); } GPrivate;

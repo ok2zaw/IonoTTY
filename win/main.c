@@ -575,7 +575,7 @@ static Front    *g_front;
 #define NPANE 4          /* A, B, C (DeepRTTY, 0.6.0) and PV              */
 #define PV    3          /* the SDR's other VFO                            */
 static RttyDec  *g_dec[NDEC];
-static Chan     *g_chan;            /* the SDR's other VFO, a decoder like A */
+static Chan     *g_chan;            /* the SDR's other VFO: decoder A, for the tuning and where C can't run */
 static RttyParams g_chan_p;
 static Spectrum *g_spec;
 static LowCut    g_lowcut;          /* on the receiver's audio, before everything */
@@ -620,13 +620,32 @@ static float bp_run(Bp2 *f, float x) {
 
 /* decoder C: fed here, run on its own thread (deep_thread) */
 #ifdef IONOTTY_DEEP
-static DeepDec  *g_deep;
-static unsigned  g_deep_gen;
+typedef struct { DeepDec *d; unsigned gen; int busy; } DeepRun;   /* busy: its worker has a window */
+static DeepRun   g_dc[2];           /* the main one, the SDR's other VFO's */
 static DeepLex  *g_lex;             /* the callsign list as C reads it (1.0.0) */
 /* tools/decode_wav on 70 channels of contest recordings (1.0.0): tau 4 nats,
  * up to 2 characters, calls copied twice here 2 nats more likely */
-static void deep_lex_apply(void) {
-  if (g_deep && S.deep_lex) deep_set_lexicon(g_deep, g_lex, 4.0, 2, 2.0);
+static void deep_drop(int k) {
+  if (g_dc[k].d) deep_free(g_dc[k].d);
+  memset(&g_dc[k], 0, sizeof g_dc[k]);
+}
+/* Decoder C number k anew for the current S (g_lock held): its state, as g_deep_state */
+static int deep_make(int k) {
+  static unsigned gen;
+  deep_drop(k);
+  if (deep_net_error()) return 3;
+  if (fabs(S.baud - 45.45) > 3.0 || fabs(fabs(S.space - S.mark) - 170.0) > 15.0) return 2;   /* all the model reads */
+  /* fast: 6-s windows every 0.25 s, edge guard 0.25 s, text ~0.9 s
+   * late, ~15 % of a core with AVX2; low CPU: 8-s windows every 2 s,
+   * ~3.6 s late, ~2 %. 1.0.1: was 0.5 s / 0.5 s (~1.45 s): set1 the
+   * same copy, set2 CER 14.0 -> 14.4 %, calls 177/270 both. */
+  DeepDec *d = deep_new(AUDIO_FS, S.mark, S.space, S.rev, S.deep_mode ? 2.0 : 0.25);
+  if (!d) return 3;
+  deep_set_window(d, S.deep_mode ? 8.0 : 6.0, 0.25);
+  if (S.deep_lex) deep_set_lexicon(d, g_lex, 4.0, 2, 2.0);
+  g_dc[k].d = d;
+  g_dc[k].gen = ++gen;
+  return 1;
 }
 #endif
 static int       g_deep_state;      /* 0 off, 1 running, 2 not 45.45/170, 3 no network */
@@ -648,11 +667,21 @@ static void div_apply_locked(void) {
 }
 #endif
 
-/* The other VFO's chain, new at each change of VFO (caller holds g_lock). */
+/* The other VFO's chain; swap: the VFOs have just changed places (caller holds g_lock). */
 #ifdef IONOTTY_DIV
 static Div *g_div2;
 #endif
-static void chan_rebuild_locked(void) {
+static void chan_rebuild_locked(int swap) {
+#ifdef IONOTTY_DEEP
+  /* At a change of VFO the two Cs change places: each keeps the station it
+   * reads, and its text goes on without the 6 s a new one needs to fill. */
+  if (swap && g_dc[0].d && g_dc[1].d) {
+    const DeepRun t = g_dc[0];
+    g_dc[0] = g_dc[1];
+    g_dc[1] = t;
+  } else if (S.sdr_both) deep_make(1);
+  else deep_drop(1);
+#endif
   chan_free(g_chan);
   g_chan = S.sdr_both ? chan_new(&g_chan_p, AUDIO_FS, S.mark, S.space, S.low_cut) : NULL;
   g_rtail[PV] = g_rhead[PV];                 /* what waits is the VFO before */
@@ -706,7 +735,7 @@ static void dsp_rebuild_locked(void) {
   p.rev = S.rev;
   g_dec[0] = rtty_new(&p);
   g_chan_p = p;
-  chan_rebuild_locked();
+  chan_rebuild_locked(0);
   /* B: ATC slicer, Bayes timing; its squelch on ATC's own LLR scale */
   p.ml = 0;
   p.bayes = 1;
@@ -718,24 +747,8 @@ static void dsp_rebuild_locked(void) {
 #endif
 #ifdef IONOTTY_DEEP
   /* C: the model reads 45.45 Bd and a 170 Hz shift only */
-  if (g_deep) deep_free(g_deep);
-  g_deep = NULL;
-  g_deep_gen++;
-  g_deep_state = 0;
-  if (S.deep_on) {
-    if (deep_net_error()) g_deep_state = 3;
-    else if (fabs(S.baud - 45.45) > 3.0 || fabs(shift - 170.0) > 15.0) g_deep_state = 2;
-    else {
-      /* fast: 6-s windows every 0.25 s, edge guard 0.25 s, text ~0.9 s
-       * late, ~15 % of a core with AVX2; low CPU: 8-s windows every 2 s,
-       * ~3.6 s late, ~2 %. 1.0.1: was 0.5 s / 0.5 s (~1.45 s): set1 the
-       * same copy, set2 CER 14.0 -> 14.4 %, calls 177/270 both. */
-      g_deep = deep_new(AUDIO_FS, S.mark, S.space, S.rev, S.deep_mode ? 2.0 : 0.25);
-      if (g_deep) deep_set_window(g_deep, S.deep_mode ? 8.0 : 6.0, 0.25);
-      deep_lex_apply();
-      g_deep_state = g_deep ? 1 : 3;
-    }
-  }
+  deep_drop(0);
+  g_deep_state = S.deep_on ? deep_make(0) : 0;
 #endif
 }
 
@@ -777,38 +790,43 @@ static void ring_put(int k, const RttyChar *c) {
 #ifdef IONOTTY_DEEP
 /* Decoder C's worker: a 12-s window every 4 s through the network
  * (≈0.1 s with AVX2), outside the audio lock; the merge back under it,
- * dropped if the chain was rebuilt meanwhile (retune, Rev, …). */
+ * dropped if the chain was rebuilt meanwhile (retune, Rev, …). Worker 1
+ * does the SDR's other VFO, after the main one where the PC is short of time. */
 static volatile LONG g_deep_quit;
 static DWORD WINAPI deep_thread(LPVOID arg) {
-  (void)arg;
-  static float win[DEEP_WINDOW];
+  const int me = arg != NULL;
+  static float wins[2][DEEP_WINDOW];
+  float *const win = wins[me];
+  DWORD sum = 0, cnt = 0, t_log = 0;
+  if (me) SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
   RttyChar out[1024];
   while (!g_deep_quit) {
     int64_t start; uint32_t idx; unsigned gen = 0; int got = 0, wl = 0;
     EnterCriticalSection(&g_lock);
-    if (g_deep && deep_take(g_deep, win, &start, &idx)) { got = 1; gen = g_deep_gen; wl = deep_window_len(g_deep); }
+    DeepRun *c = &g_dc[me];       /* busy: just swapped, the other worker still has its last window */
+    if (c->d && !c->busy && deep_take(c->d, win, &start, &idx)) { got = c->busy = 1; gen = c->gen; wl = deep_window_len(c->d); }
     LeaveCriticalSection(&g_lock);
     if (!got) { Sleep(10); continue; }
     const DWORD t0 = GetTickCount();
     DeepTokens *t = deep_infer(win, wl, start, idx);
     {                     /* 0.8.2: does this PC keep up? (to the Settings log) */
-      static DWORD sum, n, t_log;
       sum += GetTickCount() - t0;
-      if (++n >= 20) {
-        const DWORD hop_ms = S.deep_mode ? 2000 : 250, avg = sum / n, now = GetTickCount();
+      if (++cnt >= 20) {
+        const DWORD hop_ms = S.deep_mode ? 2000 : 250, avg = sum / cnt, now = GetTickCount();
         if (avg > hop_ms * 9 / 10 && now - t_log > 30000) {
-          tci_log("! Dekoder C nestiha: okno trva %lu ms, krok je %lu ms. Text C pak chodi pozde a po davkach."
-                  " Zkus Decode -> C low CPU.", (unsigned long)avg, (unsigned long)hop_ms);
+          tci_log("! Dekoder C%s nestiha: okno trva %lu ms, krok je %lu ms. Text C pak chodi pozde a po davkach."
+                  " Zkus Decode -> C low CPU.", me ? " na druhem VFO" : "", (unsigned long)avg, (unsigned long)hop_ms);
           t_log = now;
         }
-        sum = n = 0;
+        sum = cnt = 0;
       }
     }
-    if (!t) continue;
     EnterCriticalSection(&g_lock);
-    if (g_deep && gen == g_deep_gen) {
-      const int nc = deep_merge(g_deep, start, t, 0.0, out, 1024);
-      for (int i = 0; i < nc; i++) ring_put(2, &out[i]);
+    for (int k = 0; k < 2; k++) {
+      if (!g_dc[k].d || g_dc[k].gen != gen) continue;
+      g_dc[k].busy = 0;
+      const int nc = t ? deep_merge(g_dc[k].d, start, t, 0.0, out, 1024) : 0;
+      for (int i = 0; i < nc; i++) ring_put(k ? PV : 2, &out[i]);
     }
     LeaveCriticalSection(&g_lock);
     deep_tokens_free(t);
@@ -928,7 +946,7 @@ static void on_audio(ma_device *dev, void *out, const void *in, ma_uint32 n) {
       if (pk > g_peak) g_peak = pk;
       if (pk > 0.75f) g_overflow = 1;
 #ifdef IONOTTY_DEEP
-      if (!g_tx && g_deep) deep_push(g_deep, mono, (int)m);
+      if (!g_tx && g_dc[0].d) deep_push(g_dc[0].d, mono, (int)m);
 #endif
       if (!g_tx) {
         for (int d = 0; d < NDEC; d++) {
@@ -939,10 +957,10 @@ static void on_audio(ma_device *dev, void *out, const void *in, ma_uint32 n) {
 #ifdef IONOTTY_DEEP
         /* AFC for C: its mixer follows the centre decoder A tracks (A's
          * centre is + toward the mark; audio + = higher) */
-        if (g_deep && S.afc) {
+        if (g_dc[0].d && S.afc) {
           RttyStatus as;
           rtty_status(g_dec[0], &as);
-          deep_set_offset(g_deep, as.centre_hz * (S.mark > S.space ? 1.0 : -1.0));
+          deep_set_offset(g_dc[0].d, as.centre_hz * (S.mark > S.space ? 1.0 : -1.0));
         }
 #endif
 #ifdef IONOTTY_DIV
@@ -1109,6 +1127,16 @@ static void other_audio(const float *lr, int n, int retuned) {
 #endif
     for (int i = 0; i < n; i++) mono[i] = lr[2 * i + (S.sdr_ant == 2)];
     const int k = chan_process(g_chan, mono, n, text, 256);
+#ifdef IONOTTY_DEEP
+    if (g_dc[1].d) {                           /* the text is C's; A here only finds the pair's centre */
+      if (S.afc) {
+        RttyStatus as;
+        chan_status(g_chan, &as);
+        deep_set_offset(g_dc[1].d, as.centre_hz * (S.mark > S.space ? 1.0 : -1.0));
+      }
+      deep_push(g_dc[1].d, mono, n);
+    } else
+#endif
     for (int i = 0; i < k; i++) ring_put(PV, &text[i]);
   }
   LeaveCriticalSection(&g_lock);
@@ -1443,7 +1471,7 @@ static void scp_reload(void) {
     EnterCriticalSection(&g_lock);
     old = g_lex;
     g_lex = nl;
-    if (g_deep) deep_set_lexicon(g_deep, S.deep_lex ? g_lex : NULL, 4.0, 2, S.deep_lex ? 2.0 : 0.0);
+    for (int k = 0; k < 2; k++) if (g_dc[k].d) deep_set_lexicon(g_dc[k].d, S.deep_lex ? g_lex : NULL, 4.0, 2, S.deep_lex ? 2.0 : 0.0);
     LeaveCriticalSection(&g_lock);
     deeplex_free(old);
   }
@@ -4300,7 +4328,7 @@ static void sdr_choose(int vfo, int source) {
     sdr_listen(g_sdr, vfo);
     rx_flush(PV);
     EnterCriticalSection(&g_lock);
-    chan_rebuild_locked();
+    chan_rebuild_locked(1);
     LeaveCriticalSection(&g_lock);
 #ifdef IONOTTY_DIV
     EnterCriticalSection(&g_lock);
@@ -5361,7 +5389,7 @@ static void show_window(int show) {
 static void set_tx(int tx) {
   EnterCriticalSection(&g_lock);
 #ifdef IONOTTY_DEEP
-  if (!g_tx && tx && g_deep) deep_mark(g_deep);
+  if (!g_tx && tx) for (int k = 0; k < 2; k++) if (g_dc[k].d) deep_mark(g_dc[k].d);
 #endif
   if (g_tx && !tx) for (int i = 0; i < NDEC; i++) if (g_dec[i]) rtty_resync(g_dec[i]);
   if (g_tx && !tx && g_chan) chan_resync(g_chan);
@@ -7217,6 +7245,13 @@ static void mix_c_flush(void) {
   g_mix_src = 0;
 }
 
+static int other_c(void) {                    /* C reads it, not A in its place */
+#ifdef IONOTTY_DEEP
+  return g_dc[1].d != NULL;
+#else
+  return 0;
+#endif
+}
 /* The other VFO's name in its pane and in DXLog's window: a line of its own
  * where the text changes to another VFO, so an older call above it still tells
  * whose it is; the frequency goes on top. */
@@ -7246,7 +7281,7 @@ static void other_tick(void) {
     t_said = now;
   }
   if (q.shared == 1) swprintf(lab, 96, L"VFO %c: only in the IonoTTY that has the SDR", 'A' + v);
-  else swprintf(lab, 96, L"VFO %hs%ls", d, S.sdr_stereo[v] ? L" (Stereo RX)" : S.sdr_ant == 2 ? L" (ANT 2)" : L" (ANT 1)");
+  else swprintf(lab, 96, L"%ls: VFO %hs%ls", other_c() ? L"C" : L"A", d, S.sdr_stereo[v] ? L" (Stereo RX)" : S.sdr_ant == 2 ? L" (ANT 2)" : L" (ANT 1)");
   wchar_t old[96];
   GetWindowTextW(h_lab[PV], old, 96);
   if (wcscmp(old, lab)) SetWindowTextW(h_lab[PV], lab);
@@ -7254,7 +7289,7 @@ static void other_tick(void) {
 static void sdr_both_set(int on) {
   S.sdr_both = on;
   EnterCriticalSection(&g_lock);
-  chan_rebuild_locked();
+  chan_rebuild_locked(0);
   LeaveCriticalSection(&g_lock);
   dxp_open(PV);
   ui_sync();
@@ -8126,6 +8161,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
   dxl_open_all();
 #ifdef IONOTTY_DEEP
   CreateThread(NULL, 0, deep_thread, NULL, 0, NULL);
+  CreateThread(NULL, 0, deep_thread, (LPVOID)1, 0, NULL);
 #endif
   topmost_apply();
   if (th_on()) dk_apply();

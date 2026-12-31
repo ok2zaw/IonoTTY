@@ -5,7 +5,8 @@
  * each character. 45.45 Bd / 170 Hz only (the model's).
  *
  * Threads: deep_push and deep_take/deep_merge on the caller's lock (cheap);
- * deep_infer (≈0.1–0.8 s a window) outside it, on one worker thread.
+ * deep_infer (≈0.1–0.8 s a window) outside it, on any number of threads,
+ * once deep_net_error() has loaded the network.
  * GPL-3.0-or-later. */
 #ifndef RTTY_DEEP_H
 #define RTTY_DEEP_H

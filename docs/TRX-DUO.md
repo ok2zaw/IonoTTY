@@ -93,11 +93,15 @@ here, in RF kHz (`core/pan.c`: 8192 points, 5.9 Hz, 12 frames a second).
 
 **A + B** in the row (or Decode, *The other VFO too*) decodes the VFO that is
 not chosen as well, in a fourth pane and in DXLog's window *IonoTTY other VFO*
-(UDP 52068, `DXlog/release/DXLogExtSdr.dll`). It has one decoder, the same as A
-(`core/chan.c`), on the antenna chosen with ANT, or on both when that VFO was
-left in Stereo RX. It pauses while IonoTTY transmits.
+(UDP 52068, `DXlog/release/DXLogExtSdr.dll`). It is read by a decoder C
+of its own (at another speed or shift than 45.45 Bd / 170 Hz, by one like A,
+`core/chan.c`), on the antenna chosen with ANT, or on both when that VFO was
+left in Stereo RX. It pauses while IonoTTY transmits. The second C takes about
+as much CPU as the first, 30 % of one 2.1 GHz Xeon core; Decode, *C low CPU*
+is for both.
 
-- When the VFO changes, the two change places. A line `[VFO B]` shows whose the
+- When the VFO changes, the two change places, the two Cs with them, so C's
+  text of both stations goes on. A line `[VFO B]` shows whose the
   text below it is.
 - In DXLog a click on a call first changes to the radio of that VFO, then enters
   the call. If DXLog does not change, it beeps and enters nothing. A number is
