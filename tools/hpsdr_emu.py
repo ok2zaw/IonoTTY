@@ -9,7 +9,8 @@ The "air" is a WAV of RTTY audio put on LSB at --rf: antenna 1 hears it at
 --a dBFS, antenna 2 at --b dBFS and --phase degrees, each with its own noise.
 
 usage: hpsdr_emu.py WAV [--inputs 12121212] [--rf 14085000] [--loss 0.001]
-       [--busy] [--secs 60] [--host 0.0.0.0]        GPL-3.0-or-later."""
+       [--busy] [--secs 60] [--host 0.0.0.0]
+       [--also "14078:-10,14092.5:0"] more stations: kHz:dB from the first      GPL-3.0-or-later."""
 import argparse, socket, struct, threading, time, wave
 import numpy as np
 
@@ -25,6 +26,7 @@ ap.add_argument("--loss", type=float, default=0)
 ap.add_argument("--busy", action="store_true")
 ap.add_argument("--secs", type=float, default=60)
 ap.add_argument("--host", default="0.0.0.0")
+ap.add_argument("--also", default="")
 o = ap.parse_args()
 FS = 48000
 rng = np.random.default_rng(1)
@@ -36,6 +38,10 @@ Y = np.zeros(n, complex); Y[:min(len(X), n)] = X[:n]
 s = np.conj(np.fft.ifft(Y))                           # LSB: RF = dial - audio
 s /= np.sqrt(np.mean(np.abs(s) ** 2))
 db = lambda v: 10 ** (v / 20)
+s1 = s
+for i, a in enumerate(filter(None, o.also.split(","))):      # the same text, shifted in time
+    f, d = map(float, a.split(":"))
+    s = s + np.roll(s1, (i + 1) * 77777) * db(d) * np.exp(2j * np.pi * (f * 1000 - o.rf) * np.arange(n) / FS)
 nz = lambda: (rng.standard_normal(n) + 1j * rng.standard_normal(n)) * db(o.noise) / np.sqrt(2)
 air = [s * db(o.a) + nz(), s * db(o.b) * np.exp(1j * np.radians(o.phase)) + nz()]
 

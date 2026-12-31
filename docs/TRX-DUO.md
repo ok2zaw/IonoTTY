@@ -61,6 +61,21 @@ A radio in FSK often shows the mark frequency instead of the carrier: tick
 
 IonoTTY only listens to N1MM, it does not tune the radio.
 
+## The band window
+
+**Band** in the main window's row (or View, *SDR band window*) opens the
+spectrum and waterfall of all the 48 kHz the SDR sends around the VFO decoded
+here, in RF kHz (`core/pan.c`: 8192 points, 5.9 Hz, 12 frames a second).
+
+- A click tunes the VFO so that the RTTY pair under the pointer falls on the
+  decoders' tones; it looks for the pair up to a few pixels around. Only when
+  the VFO is *set here*: N1MM and TCI lead theirs, the radio is not tuned.
+- The wheel zooms, 48 to 3 kHz, around the pointer.
+- The shaded strip is the pair being decoded, the dotted lines A and B the two
+  dials. With Stereo RX it shows the mean power of both antennas.
+- Each IonoTTY window has a band window of its own VFO: two of them make a
+  band view for VFO A and one for VFO B. Use the same build for both.
+
 ## Tools
 
 - `tools/hpsdr_emu.py WAV` acts as the SDR (written from his server's source).

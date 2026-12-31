@@ -149,6 +149,8 @@ typedef struct {
   int     sdr_ant;               /* the antenna outside Stereo RX: 1 IN1, 2 IN2 */
   int     n1mm_port;             /* where N1MM's RadioInfo comes (UDP)     */
   int     n1mm_mark;             /* N1MM's frequency is the mark (radio in FSK), not the carrier */
+  int     pan_open, pan_zoom;    /* the band window: open, index into g_pan_spans */
+  int     pan_x, pan_y, pan_w, pan_h;
   int     sdr_swap;              /* I and Q the other way round            */
   int     spec_dir;              /* spectrum direction: 0 auto (TCI mode), 1 normal, 2 mirrored (LSB) */
   int     rf_scale;              /* RF kHz under the audio Hz (VFO from TCI) */
@@ -334,6 +336,13 @@ static void settings_load(void) {
   if (S.n1mm_port < 1025 || S.n1mm_port > 65535) S.n1mm_port = N1MM_PORT;
   S.n1mm_mark = ini_get_i(L"n1mm_freq_is_mark", 0) != 0;
   S.sdr_swap = ini_get_i(L"sdr_swap_iq", 0) != 0;
+  S.pan_open = ini_get_i(L"sdr_band_open", 0) != 0;
+  S.pan_zoom = ini_get_i(L"sdr_band_zoom", 0);
+  if (S.pan_zoom < 0 || S.pan_zoom > 4) S.pan_zoom = 0;
+  S.pan_x = ini_get_i(L"sdr_band_x", 0);
+  S.pan_y = ini_get_i(L"sdr_band_y", 0);
+  S.pan_w = ini_get_i(L"sdr_band_w", 0);
+  S.pan_h = ini_get_i(L"sdr_band_h", 0);
   S.tx_out = ini_get_i(L"tx_output", S.tx_out);
   if (S.tx_out < 0 || S.tx_out > 5) S.tx_out = 0;
   S.host_echo = ini_get_i(L"tx_host_echo", 1) != 0;
@@ -469,6 +478,12 @@ static void settings_save(void) {
     ini_set_i(SDR_KEY[v][2], S.sdr_follow[v]);
   }
   ini_set_i(L"sdr_swap_iq", S.sdr_swap);
+  ini_set_i(L"sdr_band_open", S.pan_open);
+  ini_set_i(L"sdr_band_zoom", S.pan_zoom);
+  ini_set_i(L"sdr_band_x", S.pan_x);
+  ini_set_i(L"sdr_band_y", S.pan_y);
+  ini_set_i(L"sdr_band_w", S.pan_w);
+  ini_set_i(L"sdr_band_h", S.pan_h);
   ini_set_i(L"tx_output", S.tx_out);
   ini_set_i(L"tx_host_echo", S.host_echo);
   WritePrivateProfileStringW(g_sec, L"out_device", S.out_device, g_ini);
@@ -1045,6 +1060,7 @@ static long long sdr_lead(int v) {
   return hz >= SDR_HZ_MIN && hz <= SDR_HZ_MAX ? hz : 0;
 }
 static int sdr_led(int v) { return sdr_lead(v) != 0; }
+static void sdr_win_dial(void);
 static void sdr_dial(void) {
   for (int v = 0; v < 2; v++) {
     const long long hz = sdr_lead(v);
@@ -1090,6 +1106,7 @@ static int audio_start(void) {
     n1mm_apply(0);
     const long hz[2] = { g_sdr_hz[0], g_sdr_hz[1] };
     g_sdr = sdr_start(host, S.sdr_vfo, hz, g_sdr_lsb, S.sdr_swap, g_hwnd, WM_SDR, sdr_audio, NULL);
+    sdr_win_dial();                          /* the fields show the dials from the start */
     return g_sdr != NULL;
   }
   if (g_wav[0]) {
@@ -1421,7 +1438,7 @@ enum {
   ID_RXIN, ID_TXOUT, ID_COM, ID_TCIADDR, ID_TXTEXT, ID_TXSEND, ID_TXSTOP, ID_WF,
   ID_LEAD, ID_TAIL, ID_SETCLOSE, ID_CLRA, ID_CLRB, ID_CLRC, ID_RXC,
   ID_TCILOG, ID_TCILOGCOPY, ID_TCILOGCLR, ID_TCIRECON, ID_DXL, ID_DXLHOST, ID_DXLPORT,
-  ID_TOPMOST, ID_DARK, ID_THEME, ID_DXW, ID_DXWPORT, ID_SDRWIN,
+  ID_TOPMOST, ID_DARK, ID_THEME, ID_DXW, ID_DXWPORT, ID_SDRWIN, ID_SDRPAN,
   ID_DXP0 = 940, ID_DXPP0 = 950,      /* + pane: per-decoder UDP on / port */
   ID_FMINUS = 260, ID_FPLUS = 270,   /* + pane */
   ID_PANEHAM = 280,
@@ -1432,7 +1449,7 @@ enum {
   ID_M_DIR0 = 330,                    /* + 0 auto, 1 normal, 2 mirrored */
   ID_M_WFP0 = 350,                    /* + 0 as the theme, 1..7 the palettes */
   ID_M_DIV = 340, ID_M_DIVNULL, ID_M_DIVAUTO, ID_M_DIVOTHER,   /* STEREO RX (clear of ID_M_SPAN0..) */
-  ID_M_SDR = 344,
+  ID_M_SDR = 344, ID_M_PAN = 345,
   ID_SBAR0 = 910 /* + 0 VFO A, 1 VFO B, 2 Stereo A, 3 Stereo B */, ID_SANT = 914, ID_SKHZ0 = 916 /* + VFO */,
   ID_M_SPAN0 = 320,                   /* + index into g_spans */
 };
@@ -1444,7 +1461,7 @@ static HMENU g_menu;
 
 static HWND h_device, h_source, h_mark, h_shift, h_baud, h_afc, h_rev, h_uos, h_sq,
             h_rx[NPANE], h_lab[NPANE], h_status, h_ham, h_clear, h_scp, h_scp2app, h_scpdl, h_toapp,
-            h_rxin, h_sdr, h_sbar[4], h_sant, h_skhz[2], h_sby[2], h_ssdr, h_txout, h_com, h_efsk, h_afsk, h_tciaddr, h_txtext, h_txsend, h_txstop, h_txstat, h_wf,
+            h_rxin, h_sdr, h_sbar[4], h_sant, h_skhz[2], h_sby[2], h_ssdr, h_span, h_txout, h_com, h_efsk, h_afsk, h_tciaddr, h_txtext, h_txsend, h_txstop, h_txstat, h_wf,
             h_lead, h_tail, h_clr[NPANE], h_fm[NPANE], h_fp[NPANE], h_paneham, h_ctlham, h_pause[NPANE], h_ctlnote,
             h_tcilog, h_tcilogbtn, h_tcilogcopy, h_tcilogclr, h_tcirecon,
             h_dxl, h_dxlhost, h_dxlport, h_dxp[3], h_dxpp[3], h_dxw, h_dxwport, h_top, h_dark, h_theme;
@@ -1895,7 +1912,7 @@ static void dk_panes(void) {
   }
 }
 
-static HWND g_sdr_w, g_about_w, g_db_w, g_ef_w, g_div_w, g_af_w, g_wk_w;
+static HWND g_sdr_w, g_about_w, g_db_w, g_ef_w, g_div_w, g_af_w, g_wk_w, g_pan_w;
 static void af_win_refresh(void);
 /* dark mode on or off, in every window there is */
 static void dk_apply(void) {
@@ -1911,6 +1928,7 @@ static void dk_apply(void) {
   dk_window(g_wk_w);
   dk_window(g_div_w);
   dk_window(g_sdr_w);
+  dk_window(g_pan_w);
   dk_panes();
   DrawMenuBar(g_hwnd);
 }
@@ -2987,15 +3005,18 @@ static void layout(void) {
     MoveWindow(h_sant, x, y, 52, bh, TRUE);
     x += 60;
     for (int v = 0; v < 2; v++) {
-      const int fit = x + 72 + 70 <= W - m - 52;
+      const int fit = x + 72 + 70 <= W - m - 104;
       ShowWindow(h_skhz[v], on && fit ? SW_SHOW : SW_HIDE);
       ShowWindow(h_sby[v], on && fit ? SW_SHOW : SW_HIDE);
       MoveWindow(h_skhz[v], x, y - 1, 70, bh + 2, TRUE);
       MoveWindow(h_sby[v], x + 74, y + 2, 72, bh, TRUE);
       x += 150;
     }
-    ShowWindow(h_ssdr, on && W - m - 48 >= 304 ? SW_SHOW : SW_HIDE);
-    MoveWindow(h_ssdr, W - m - 48 < x ? W - m - 48 : x, y, 48, bh, TRUE);
+    ShowWindow(h_ssdr, on && W - m - 100 >= 304 ? SW_SHOW : SW_HIDE);
+    ShowWindow(h_span, on && W - m - 100 >= 304 ? SW_SHOW : SW_HIDE);
+    x = W - m - 100 < x ? W - m - 100 : x;
+    MoveWindow(h_ssdr, x, y, 48, bh, TRUE);
+    MoveWindow(h_span, x + 52, y, 48, bh, TRUE);
     if (on) y += rowh + 2;
   }
   ShowWindow(h_ctlham, S.show_ctl ? SW_SHOW : SW_HIDE);
@@ -4340,6 +4361,399 @@ static void sdr_show(void) {
   SetFocus(ok);
 }
 
+/* ---- the band window: spectrum and waterfall of all the SDR receives ----
+ * 48 kHz around the VFO decoded here, in RF frequencies. The history keeps
+ * each frame with its own frequency, so it stays right when the dial moves.
+ * A click tunes a VFO that is set here; the wheel zooms. */
+#define PAN_ROWS 600
+#define PAN_BIN  (48000.0 / PAN_N)
+static const int g_pan_spans[] = { 48000, 24000, 12000, 6000, 3000 };
+static short   (*g_pan_hist)[PAN_N];
+static long     *g_pan_rhz;                 /* the frequency in the middle of each row */
+static int       g_pan_head, g_pan_cnt, g_pan_ants;
+static unsigned  g_pan_seq;
+static float     g_pan_avg[PAN_N];
+static double    g_pan_floor, g_pan_top;    /* dBFS: the noise, the scale's top */
+static double    g_pan_off;                 /* middle of the view from the dial, Hz */
+static DWORD     g_pan_t, g_pan_tmsg;       /* the last frame; the last hint    */
+static int       g_pan_mx = -1;             /* the pointer over the window      */
+static wchar_t   g_pan_msg[120];
+static HBITMAP   g_pan_bmp;
+static uint32_t *g_pan_px;
+static int       g_pan_bw, g_pan_bh;
+enum { PAN_TITLE = 18, PAN_SCALE = 18 };
+
+static int pan_span(void) { return g_pan_spans[S.pan_zoom]; }
+static double pan_x2f(double x, int w) { return g_sdr_hz[S.sdr_vfo] + g_pan_off + (x / w - 0.5) * pan_span(); }
+static int pan_f2x(double f, int w) { return (int)floor(((f - g_sdr_hz[S.sdr_vfo] - g_pan_off) / pan_span() + 0.5) * w); }
+static int pan_spec_h(int h) { const int s = (h - PAN_SCALE) * 2 / 5; return s < 60 ? 60 : s; }
+static void pan_clamp(void) {
+  const double m = 24000 - pan_span() / 2.0;
+  if (g_pan_off > m) g_pan_off = m;
+  if (g_pan_off < -m) g_pan_off = -m;
+}
+
+static void pan_row(uint32_t *px, int w, const short *db, long hz) {
+  const double lo = g_pan_floor + 2, f0 = pan_x2f(0, w), df = (double)pan_span() / w;
+  for (int x = 0; x < w; x++) {
+    const double b = (f0 + x * df - hz) / PAN_BIN + PAN_N / 2;
+    int a = (int)ceil(b), e = (int)ceil(b + df / PAN_BIN) - 1;
+    if (e < a) e = a;
+    int m = -32768;
+    for (; a <= e; a++) if (a >= 0 && a < PAN_N && db[a] > m) m = db[a];
+    px[x] = m == -32768 ? 0 : wf_color((m / 100.0 - lo) / 38.0);
+  }
+}
+static void pan_redraw_wf(void) {
+  if (!g_pan_px) return;
+  GdiFlush();
+  for (int y = 0; y < g_pan_bh; y++) {
+    uint32_t *p = g_pan_px + (size_t)y * g_pan_bw;
+    if (y < g_pan_cnt) {
+      const int r = (g_pan_head - y + PAN_ROWS) % PAN_ROWS;
+      pan_row(p, g_pan_bw, g_pan_hist[r], g_pan_rhz[r]);
+    } else memset(p, 0, (size_t)g_pan_bw * 4);
+  }
+}
+static void pan_size(int w, int h) {
+  if (w < 1) w = 1;
+  if (h < 1) h = 1;
+  if (g_pan_bmp && w == g_pan_bw && h == g_pan_bh) return;
+  if (g_pan_bmp) DeleteObject(g_pan_bmp);
+  BITMAPINFO bi;
+  memset(&bi, 0, sizeof bi);
+  bi.bmiHeader.biSize = sizeof bi.bmiHeader;
+  bi.bmiHeader.biWidth = w;
+  bi.bmiHeader.biHeight = -h;
+  bi.bmiHeader.biPlanes = 1;
+  bi.bmiHeader.biBitCount = 32;
+  bi.bmiHeader.biCompression = BI_RGB;
+  void *bits = NULL;
+  g_pan_bmp = CreateDIBSection(NULL, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
+  g_pan_px = g_pan_bmp ? (uint32_t *)bits : NULL;
+  g_pan_bw = w; g_pan_bh = h;
+  pan_redraw_wf();
+}
+
+static int pan_cmp(const void *a, const void *b) { return *(const short *)a - *(const short *)b; }
+/* A new frame from the network thread, if there is one. */
+static void pan_tick(HWND h) {
+  static short db[PAN_N];
+  static long view_hz;
+  static int view_vfo = -1;
+  const int ants = S.source == 3 ? 3 : S.sdr_ant;
+  int vfo;
+  long hz;
+  sdr_pan_want(g_sdr, ants);
+  const int fresh = S.rx_in == 2 && sdr_pan(g_sdr, &g_pan_seq, db, &vfo, &hz) && vfo == S.sdr_vfo;
+  int all = 0;
+  if (view_vfo != S.sdr_vfo) { view_vfo = S.sdr_vfo; g_pan_cnt = 0; all = 1; }
+  if (view_hz != g_sdr_hz[S.sdr_vfo]) { view_hz = g_sdr_hz[S.sdr_vfo]; all = 1; }
+  if (fresh) {
+    const int first = !g_pan_cnt || hz != g_pan_rhz[g_pan_head] || ants != g_pan_ants;
+    short s[1024];
+    for (int i = 0; i < 1024; i++) s[i] = db[PAN_N / 16 + i * 7];   /* not the filter's edges */
+    qsort(s, 1024, sizeof s[0], pan_cmp);
+    const double fl = s[512] / 100.0;
+    if (!g_pan_cnt || fabs(fl - g_pan_floor) > 10) { g_pan_floor = fl; all = 1; }
+    else g_pan_floor += 0.05 * (fl - g_pan_floor);
+    g_pan_ants = ants;
+    g_pan_head = (g_pan_head + 1) % PAN_ROWS;
+    if (g_pan_cnt < PAN_ROWS) g_pan_cnt++;
+    memcpy(g_pan_hist[g_pan_head], db, sizeof db);
+    g_pan_rhz[g_pan_head] = hz;
+    double pk = -300;
+    for (int i = 0; i < PAN_N; i++) {
+      const float d = db[i] / 100.0f;
+      g_pan_avg[i] = first ? d : g_pan_avg[i] + 0.35f * (d - g_pan_avg[i]);
+      if (g_pan_avg[i] > pk) pk = g_pan_avg[i];
+    }
+    double top = pk + 6;
+    if (top < g_pan_floor + 40) top = g_pan_floor + 40;
+    if (top > g_pan_top || g_pan_cnt == 1) g_pan_top = top;       /* up at once, down slowly */
+    else g_pan_top += 0.03 * (top - g_pan_top);
+    g_pan_t = GetTickCount() | 1;
+    if (!all && g_pan_px) {
+      GdiFlush();
+      memmove(g_pan_px + g_pan_bw, g_pan_px, (size_t)g_pan_bw * (g_pan_bh - 1) * 4);
+      pan_row(g_pan_px, g_pan_bw, db, hz);
+    }
+  }
+  if (all) pan_redraw_wf();
+  if (all || fresh || GetTickCount() - g_pan_t > 1500) InvalidateRect(h, NULL, FALSE);
+}
+
+static void pan_draw(HDC mem, int w, int h) {
+  const SpecPal *p = SP;
+  const int v = S.sdr_vfo, hs = pan_spec_h(h), top = PAN_TITLE, bot = hs - 1, yw = hs + PAN_SCALE, hw = h - yw;
+  const double dial = g_sdr_hz[v], sd = g_sdr_lsb[v] ? -1 : 1;
+  const int live = g_pan_cnt && g_pan_t && GetTickCount() - g_pan_t < 1500;
+  RECT r = { 0, 0, w, h };
+  HBRUSH bg = CreateSolidBrush(p->bg);
+  FillRect(mem, &r, bg);
+  DeleteObject(bg);
+  SetBkMode(mem, TRANSPARENT);
+  SelectObject(mem, g_font);
+  /* what the decoders hear: the pair they are on */
+  const double fm = dial + sd * S.mark, fs = dial + sd * S.space;
+  const double wd = S.baud * 0.8;
+  int xa = pan_f2x((fm < fs ? fm : fs) - wd, w), xb = pan_f2x((fm < fs ? fs : fm) + wd, w) + 1;
+  if (xb - xa < 5) { xa = (xa + xb) / 2 - 2; xb = xa + 5; }
+  RECT q = { xa, top, xb, hs };
+  HBRUSH bb = CreateSolidBrush(p->band);
+  FillRect(mem, &q, bb);
+  DeleteObject(bb);
+  /* the grid */
+  HPEN grid = CreatePen(PS_SOLID, 1, p->grid), trace = CreatePen(PS_SOLID, 1, p->trace);
+  HPEN mark = CreatePen(PS_SOLID, 1, p->mark), dot = CreatePen(PS_DOT, 1, p->dbl);
+  const HGDIOBJ pen0 = SelectObject(mem, grid);
+  static const int st[] = { 200, 500, 1000, 2000, 5000, 10000 };
+  int k = 0;
+  while (k < 5 && (double)st[k] / pan_span() * w < 64) k++;
+  SetTextColor(mem, p->frf);
+  for (double f = ceil(pan_x2f(0, w) / st[k]) * st[k]; f < pan_x2f(w, w); f += st[k]) {
+    const int x = pan_f2x(f, w);
+    wchar_t t[24];
+    MoveToEx(mem, x, top, NULL); LineTo(mem, x, hs + 3);
+    swprintf(t, 24, st[k] < 1000 ? L"%.1f" : L"%.0f", f / 1000.0);
+    SIZE z;
+    GetTextExtentPoint32W(mem, t, (int)wcslen(t), &z);
+    if (x - z.cx / 2 >= 0 && x + z.cx / 2 < w) TextOutW(mem, x - z.cx / 2, hs + 2, t, (int)wcslen(t));
+  }
+  if (g_pan_cnt) {
+    const double lo = g_pan_floor - 6, span = g_pan_top - lo;
+    SetTextColor(mem, p->dbl);
+    const int ds = span / (bot - top) * 16 > 10 ? 20 : 10;
+    for (double d = ceil(lo / ds) * ds; d < g_pan_top; d += ds) {
+      const int y = bot - (int)((d - lo) / span * (bot - top));
+      wchar_t t[16];
+      MoveToEx(mem, 0, y, NULL); LineTo(mem, w, y);
+      swprintf(t, 16, L"%.0f", d);
+      if (y - 14 >= top) TextOutW(mem, 2, y - 14, t, (int)wcslen(t));
+    }
+    static POINT pt[4100];
+    const int ww = w > 4096 ? 4096 : w;
+    const double f0 = pan_x2f(0, w), df = (double)pan_span() / w;
+    const long hz = g_pan_rhz[g_pan_head];
+    int n = 0;
+    pt[n].x = 0; pt[n++].y = bot;
+    for (int x = 0; x < ww; x++) {
+      const double b = (f0 + x * df - hz) / PAN_BIN + PAN_N / 2;
+      int a = (int)ceil(b), e = (int)ceil(b + df / PAN_BIN) - 1;
+      if (e < a) e = a;
+      double m = lo;
+      for (; a <= e; a++) if (a >= 0 && a < PAN_N && g_pan_avg[a] > m) m = g_pan_avg[a];
+      int y = bot - (int)((m - lo) / span * (bot - top));
+      if (y < top) y = top;
+      pt[n].x = x; pt[n++].y = y;
+    }
+    pt[n].x = ww - 1; pt[n++].y = bot;
+    HBRUSH fill = CreateSolidBrush(p->fill);
+    const HGDIOBJ br0 = SelectObject(mem, fill);
+    SelectObject(mem, GetStockObject(NULL_PEN));
+    Polygon(mem, pt, n);
+    SelectObject(mem, br0);
+    DeleteObject(fill);
+    SelectObject(mem, trace);
+    Polyline(mem, pt + 1, n - 2);
+  }
+  if (g_pan_bmp && hw > 0) {
+    HDC src = CreateCompatibleDC(mem);
+    const HGDIOBJ o = SelectObject(src, g_pan_bmp);
+    BitBlt(mem, 0, yw, w, hw, src, 0, 0, SRCCOPY);
+    SelectObject(src, o);
+    DeleteDC(src);
+  }
+  /* mark and space, the dial, the other VFO, the pointer */
+  SelectObject(mem, mark);
+  for (int i = 0; i < 2; i++) {
+    const int x = pan_f2x(i ? fs : fm, w);
+    MoveToEx(mem, x, top, NULL); LineTo(mem, x, top + 6);
+    MoveToEx(mem, x, hs - 6, NULL); LineTo(mem, x, hs + 1);
+    MoveToEx(mem, x, yw, NULL); LineTo(mem, x, yw + 6);
+  }
+  SelectObject(mem, dot);
+  SetTextColor(mem, p->flab);
+  for (int i = 0; i < 2; i++) {
+    const int o = i ? !v : v;
+    if (i && g_sdr_hz[o] == g_sdr_hz[v]) break;
+    const int x = pan_f2x(g_sdr_hz[o], w);
+    wchar_t t[2] = { (wchar_t)(L'A' + o), 0 };
+    MoveToEx(mem, x, top, NULL); LineTo(mem, x, hs);
+    TextOutW(mem, x + 3, top, t, 1);
+  }
+  if (g_pan_mx >= 0) {
+    SelectObject(mem, grid);
+    MoveToEx(mem, g_pan_mx, top, NULL); LineTo(mem, g_pan_mx, h);
+  }
+  /* the title row */
+  wchar_t t[160];
+  swprintf(t, 160, L"VFO %c  %.2f kHz %ls  \x00b7  %ls", L'A' + v, dial / 1000.0, g_sdr_lsb[v] ? L"LSB" : L"USB",
+           S.source == 3 ? L"IN1 + IN2" : S.sdr_ant == 2 ? L"IN2" : L"IN1");
+  SetTextColor(mem, p->mark);
+  TextOutW(mem, 4, 1, t, (int)wcslen(t));
+  SIZE zl, z;
+  GetTextExtentPoint32W(mem, t, (int)wcslen(t), &zl);
+  t[0] = 0;
+  if (g_pan_tmsg && GetTickCount() - g_pan_tmsg < 5000) wcscpy(t, g_pan_msg);
+  else if (g_pan_mx >= 0) swprintf(t, 160, L"%.2f kHz", pan_x2f(g_pan_mx + 0.5, w) / 1000.0);
+  if (t[0]) {
+    GetTextExtentPoint32W(mem, t, (int)wcslen(t), &z);
+    SetTextColor(mem, p->trace);
+    TextOutW(mem, w - z.cx - 4 > zl.cx + 14 ? w - z.cx - 4 : zl.cx + 14, 1, t, (int)wcslen(t));
+  }
+  if (!live) {
+    const wchar_t *m = S.rx_in != 2 ? L"The SDR is not in use: Settings \x2192 Receive from" : L"No data from the SDR";
+    GetTextExtentPoint32W(mem, m, (int)wcslen(m), &z);
+    SetTextColor(mem, p->mark);
+    TextOutW(mem, (w - z.cx) / 2, (top + hs) / 2 - 8, m, (int)wcslen(m));
+  }
+  SelectObject(mem, pen0);
+  DeleteObject(grid); DeleteObject(trace); DeleteObject(mark); DeleteObject(dot);
+}
+
+/* Tune so that the pair under the pointer falls on the decoders' tones. */
+static void pan_click(HWND h, int x, int w) {
+  const int v = S.sdr_vfo;
+  if (S.sdr_follow[v] && sdr_led(v)) {
+    swprintf(g_pan_msg, 120, L"VFO %c follows %ls. To tune by a click: SDR\x2026, \"set here\"", L'A' + v, S.sdr_follow[v] == 2 ? L"N1MM" : L"TCI");
+    g_pan_tmsg = GetTickCount() | 1;
+    InvalidateRect(h, NULL, FALSE);
+    return;
+  }
+  double f = pan_x2f(x + 0.5, w);
+  if (g_pan_cnt) {
+    const long hz = g_pan_rhz[g_pan_head];
+    double reach = 6.0 * pan_span() / w;              /* some pixels, a pair's width at least */
+    if (reach < 100) reach = 100;
+    if (reach > 300) reach = 300;
+    f = hz + (pan_snap(g_pan_avg, (f - hz) / PAN_BIN + PAN_N / 2, fabs(S.space - S.mark) / PAN_BIN, reach / PAN_BIN) - PAN_N / 2) * PAN_BIN;
+  }
+  const double c = 0.5 * (S.mark + S.space);
+  sdr_khz_set(v, floor((f + (g_sdr_lsb[v] ? c : -c)) / 10 + 0.5) / 100);
+  pan_tick(h);
+}
+
+static LRESULT CALLBACK pan_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
+  RECT r;
+  GetClientRect(h, &r);
+  switch (msg) {
+  case WM_ERASEBKGND: return 1;
+  case WM_GETMINMAXINFO:
+    ((MINMAXINFO *)l)->ptMinTrackSize.x = 360;
+    ((MINMAXINFO *)l)->ptMinTrackSize.y = 200;
+    return 0;
+  case WM_SIZE:
+    if (w != SIZE_MINIMIZED) pan_size(r.right, r.bottom - pan_spec_h(r.bottom) - PAN_SCALE);
+    InvalidateRect(h, NULL, FALSE);
+    return 0;
+  case WM_TIMER: pan_tick(h); return 0;
+  case WM_PAINT: {
+    PAINTSTRUCT ps;
+    HDC dc = BeginPaint(h, &ps), mem = CreateCompatibleDC(dc);
+    HBITMAP bm = CreateCompatibleBitmap(dc, r.right, r.bottom);
+    const HGDIOBJ o = SelectObject(mem, bm), f = SelectObject(mem, g_font);
+    pan_draw(mem, r.right, r.bottom);
+    BitBlt(dc, 0, 0, r.right, r.bottom, mem, 0, 0, SRCCOPY);
+    SelectObject(mem, f);
+    SelectObject(mem, o);
+    DeleteObject(bm);
+    DeleteDC(mem);
+    EndPaint(h, &ps);
+    return 0;
+  }
+  case WM_MOUSEMOVE: {
+    TRACKMOUSEEVENT t = { sizeof t, TME_LEAVE, h, 0 };
+    if (g_pan_mx < 0) TrackMouseEvent(&t);
+    g_pan_mx = (short)LOWORD(l);
+    InvalidateRect(h, NULL, FALSE);
+    return 0;
+  }
+  case WM_MOUSELEAVE:
+    g_pan_mx = -1;
+    InvalidateRect(h, NULL, FALSE);
+    return 0;
+  case WM_LBUTTONDOWN: pan_click(h, (short)LOWORD(l), r.right); return 0;
+  case WM_MOUSEWHEEL: {                     /* zoom, the frequency under the pointer stays there */
+    POINT p = { (short)LOWORD(l), (short)HIWORD(l) };
+    ScreenToClient(h, &p);
+    const double f = pan_x2f(p.x + 0.5, r.right);
+    const int z = S.pan_zoom + ((short)HIWORD(w) > 0 ? 1 : -1);
+    if (z < 0 || z >= (int)(sizeof g_pan_spans / sizeof g_pan_spans[0])) return 0;
+    S.pan_zoom = z;
+    g_pan_off += f - pan_x2f(p.x + 0.5, r.right);
+    pan_clamp();
+    pan_redraw_wf();
+    InvalidateRect(h, NULL, FALSE);
+    return 0;
+  }
+  case WM_KEYDOWN:
+    if (w == VK_ESCAPE) PostMessageW(h, WM_CLOSE, 0, 0);
+    return 0;
+  case WM_CLOSE:
+    S.pan_open = 0;
+    DestroyWindow(h);
+    return 0;
+  case WM_DESTROY: {
+    WINDOWPLACEMENT p = { sizeof p };
+    if (GetWindowPlacement(h, &p)) {
+      S.pan_x = p.rcNormalPosition.left;
+      S.pan_y = p.rcNormalPosition.top;
+      S.pan_w = p.rcNormalPosition.right - p.rcNormalPosition.left;
+      S.pan_h = p.rcNormalPosition.bottom - p.rcNormalPosition.top;
+    }
+    KillTimer(h, 1);
+    sdr_pan_want(g_sdr, 0);
+    g_pan_w = NULL;
+    if (g_pan_bmp) DeleteObject(g_pan_bmp);
+    g_pan_bmp = NULL;
+    g_pan_px = NULL;
+    free(g_pan_hist);
+    free(g_pan_rhz);
+    g_pan_hist = NULL;
+    g_pan_rhz = NULL;
+    g_pan_cnt = 0;
+    g_pan_mx = -1;
+    settings_save();
+    return 0;
+  }
+  }
+  return DefWindowProcW(h, msg, w, l);
+}
+
+static void pan_show(void) {
+  if (g_pan_w) { SetForegroundWindow(g_pan_w); return; }
+  static int reg;
+  if (!reg) {
+    WNDCLASSEXW wc = { sizeof wc };
+    wc.lpfnWndProc = pan_proc;
+    wc.hInstance = GetModuleHandleW(NULL);
+    wc.hCursor = LoadCursor(NULL, IDC_CROSS);
+    wc.lpszClassName = L"IonoTTYPan";
+    wc.hIcon = app_icon(0);
+    wc.hIconSm = app_icon(1);
+    RegisterClassExW(&wc);
+    reg = 1;
+  }
+  g_pan_hist = malloc(sizeof *g_pan_hist * PAN_ROWS);
+  g_pan_rhz = calloc(PAN_ROWS, sizeof *g_pan_rhz);
+  if (!g_pan_hist || !g_pan_rhz) { free(g_pan_hist); free(g_pan_rhz); g_pan_hist = NULL; g_pan_rhz = NULL; return; }
+  pan_clamp();
+  RECT at = { S.pan_x, S.pan_y, S.pan_x + S.pan_w, S.pan_y + S.pan_h }, mr;
+  if (S.pan_w < 100 || !MonitorFromRect(&at, MONITOR_DEFAULTTONULL)) {   /* the first time, or its screen is gone */
+    GetWindowRect(g_hwnd, &mr);
+    at.left = mr.left + 40; at.top = mr.top + 120;
+    at.right = at.left + 900; at.bottom = at.top + 380;
+  }
+  g_pan_w = CreateWindowExW(0, L"IonoTTYPan", L"IonoTTY by OK2ZAW \x2014 SDR band", WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MAXIMIZEBOX,
+                            at.left, at.top, at.right - at.left, at.bottom - at.top, g_hwnd, NULL, GetModuleHandleW(NULL), NULL);
+  if (!g_pan_w) { free(g_pan_hist); free(g_pan_rhz); g_pan_hist = NULL; g_pan_rhz = NULL; return; }
+  S.pan_open = 1;
+  if (th_on()) dk_window(g_pan_w);
+  SetTimer(g_pan_w, 1, 40, NULL);
+  ShowWindow(g_pan_w, SW_SHOWNOACTIVATE);
+}
+
 static void menu_create(void) {
   g_menu = CreateMenu();
   HMENU f = CreatePopupMenu(), v = CreatePopupMenu(), st = CreatePopupMenu(), hp = CreatePopupMenu();
@@ -4378,6 +4792,7 @@ static void menu_create(void) {
   AppendMenuW(v, MF_STRING, ID_M_TXSPEC, L"Show the T&X signal in spectrum and waterfall");
   AppendMenuW(v, MF_STRING, ID_M_RFSCALE, L"RF &frequencies under the audio scale (TCI, SDR)");
   AppendMenuW(v, MF_SEPARATOR, 0, NULL);
+  AppendMenuW(v, MF_STRING, ID_M_PAN, L"SDR &band window (48 kHz)\x2026");
   AppendMenuW(v, MF_STRING, ID_M_CONFCOL, L"C&olour letters by confidence");
   AppendMenuW(v, MF_STRING, ID_M_CLEAR, L"&Clear text");
   AppendMenuW(v, MF_SEPARATOR, 0, NULL);
@@ -4515,6 +4930,8 @@ static void ui_create(void) {
     }
     h_ssdr = mk(L"BUTTON", L"SDR\x2026", BS_PUSHBUTTON | WS_TABSTOP, ID_SDRWIN);
     pill_make(h_ssdr, RGB(128, 128, 128));
+    h_span = mk(L"BUTTON", L"Band", BS_PUSHBUTTON | WS_TABSTOP, ID_SDRPAN);   /* the band window */
+    pill_make(h_span, RGB(128, 128, 128));
   }
   for (int k = 0; k < NPANE; k++) {          /* pause / play: amber while paused */
     h_pause[k] = mk(L"BUTTON", L"", BS_PUSHBUTTON, ID_PAUSE + k);
@@ -7033,6 +7450,8 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       SetFocus(h);   /* so that the next click selects all again */
     } else if (id == ID_M_SDR || id == ID_SDRWIN) {
       sdr_show();
+    } else if (id == ID_M_PAN || id == ID_SDRPAN) {
+      pan_show();
 #ifdef IONOTTY_DIV
     } else if (id == ID_M_DIV) {
       div_show();
@@ -7400,6 +7819,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
   if (GetEnvironmentVariableW(L"IONOTTY_SHOW_DIV", NULL, 0)) div_show();             /* screenshots */
 #endif
   if (GetEnvironmentVariableW(L"IONOTTY_SHOW_SDR", NULL, 0)) sdr_show();
+  if ((S.pan_open && S.rx_in == 2) || GetEnvironmentVariableW(L"IONOTTY_SHOW_PAN", NULL, 0)) pan_show();
   if (GetEnvironmentVariableW(L"IONOTTY_SHOW_TCILOG", NULL, 0)) { g_tcilog_open = 1; tcilog_layout(); }
 
   if (g_remote) {

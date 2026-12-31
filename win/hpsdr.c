@@ -40,7 +40,8 @@ typedef struct {              /* one VFO: a pair of receivers             */
 } Vfo;
 
 /* between two IonoTTYs on one computer, so in the machine's own order */
-typedef struct { char id[4]; int vfo, hz, lsb; } Hello;
+typedef struct { char id[4]; int vfo, hz, lsb, pan; } Hello;
+typedef struct { char id[4]; int vfo, hz; short db[PAN_N]; } SharePan;
 typedef struct {
   char  id[4];
   int   vfo, state, hz, led, retuned, same, n;
@@ -57,17 +58,21 @@ struct Sdr {
   SdrAudioFn fn;
   void *user;
   HANDLE thread;
-  volatile LONG stop, hz[2], lsb[2], swap, take, vfo;
+  volatile LONG stop, hz[2], lsb[2], swap, take, vfo, want;
   SOCKET s;
   struct sockaddr_in dev;
   unsigned txseq;
   CRITICAL_SECTION lk;        /* st */
   SdrStats st;
+  SharePan pan;               /* the newest frame                         */
+  unsigned pan_seq;
   /* network thread */
   Vfo   v[2];
   SOCKET sh;                  /* bound to SHARE_PORT: the SDR is ours     */
   struct sockaddr_in peer;    /* the other IonoTTY                        */
-  int   peer_vfo;
+  int   peer_vfo, peer_pan;
+  Pan  *p[2];                 /* for this window, for the other one      */
+  int   p_of[2];              /* what each is of: VFO * 4 + antennas      */
   DWORD t_peer;               /* its last word; 0 = nobody                */
 };
 
@@ -261,10 +266,35 @@ static void publish(Sdr *t, const double lev[2], double gain, int same, unsigned
   PostMessageW(t->hwnd, t->msg, SDR_RUN, 0);
 }
 
+static void pan_keep(Sdr *t, const SharePan *m) {
+  EnterCriticalSection(&t->lk);
+  t->pan = *m;
+  t->pan_seq++;
+  LeaveCriticalSection(&t->lk);
+}
+
+/* the spectrum of the whole band, for whoever has its window open */
+static void pan_make(Sdr *t, int vfo, const float *z, int n) {
+  static SharePan m;                           /* one network thread */
+  const Vfo *v = &t->v[vfo];
+  for (int i = 0; i < 2; i++) {
+    const int ants = !i ? (int)t->want : t->t_peer ? t->peer_pan : 0;
+    if (!t->p[i] || !ants || vfo != (i ? t->peer_vfo : (int)t->vfo)) continue;
+    if (t->p_of[i] != vfo * 4 + ants || v->retuned) { t->p_of[i] = vfo * 4 + ants; pan_reset(t->p[i]); }
+    if (v->retuned || !pan_push(t->p[i], z, n, ants, m.db)) continue;
+    memcpy(m.id, "IoSP", 4);
+    m.vfo = vfo;
+    m.hz = (int)v->hz_sent;
+    if (!i) pan_keep(t, &m);
+    else sendto(t->sh, (const char *)&m, sizeof m, 0, (struct sockaddr *)&t->peer, sizeof t->peer);
+  }
+}
+
 static void samples(Sdr *t, int vfo, const float *z, int n) {
   Vfo *v = &t->v[vfo];
   float lr[2 * NAUD];
   measure(t, vfo, z, n);
+  pan_make(t, vfo, z, n);
   const int k = iq_process(v->iq, z, n, lr);
   if (k <= 0) return;
   int re = 0;
@@ -323,6 +353,7 @@ static void share_in(Sdr *t) {
     if (!t->t_peer) tci_log("SDR: druhe okno IonoTTY bere VFO %c", 'A' + h.vfo);
     t->peer = f;
     t->peer_vfo = h.vfo;
+    t->peer_pan = h.pan & 3;
     t->t_peer = GetTickCount() | 1;
     if (h.vfo != t->vfo && h.hz > 0) { t->hz[h.vfo] = h.hz; t->lsb[h.vfo] = h.lsb != 0; }
     if (t->st.state != SDR_RUN) share_out(t, h.vfo, NULL, 0, 0);
@@ -373,6 +404,7 @@ static void guest(Sdr *t) {
     h.vfo = t->vfo;
     h.hz = t->hz[h.vfo];
     h.lsb = t->lsb[h.vfo];
+    h.pan = t->want;
     if (now - t_say > 300 || memcmp(&h, &last, sizeof h)) {
       sendto(s, (const char *)&h, sizeof h, 0, (const struct sockaddr *)&to, sizeof to);
       last = h;
@@ -380,9 +412,11 @@ static void guest(Sdr *t) {
     }
     if (now - t_rx > 2500) break;
     if (!readable(s, 20)) continue;
-    Share m;
-    const int k = (int)recvfrom(s, (char *)&m, sizeof m, 0, NULL, NULL);
+    static union { Share a; SharePan p; } u;
+#define m u.a
+    const int k = (int)recvfrom(s, (char *)&u, sizeof u, 0, NULL, NULL);
     if (k < 0) { Sleep(5); continue; }
+    if (k == (int)sizeof u.p && !memcmp(u.p.id, "IoSP", 4)) { if (u.p.vfo == h.vfo) pan_keep(t, &u.p); continue; }
     if (k < (int)offsetof(Share, lr) || memcmp(m.id, "IoSA", 4) || m.n < 0 || m.n > NAUD ||
         k != (int)(offsetof(Share, lr) + sizeof(float) * 2 * (size_t)m.n)) continue;
     t_rx = now;
@@ -399,6 +433,7 @@ static void guest(Sdr *t) {
       t_pub = now | 1;
     }
     if (m.n) t->fn(t->user, m.lr, m.n, IQ_FOUT, m.retuned);
+#undef m
   }
   closesocket(s);
 }
@@ -554,6 +589,8 @@ Sdr *sdr_start(const char *host, int vfo, const long hz[2], const int lsb[2], in
   }
   if (!t->v[0].iq || !t->v[1].iq) { iq_free(t->v[0].iq); iq_free(t->v[1].iq); free(t); return NULL; }
   snprintf(t->host, sizeof t->host, "%s", host ? host : "");
+  t->p[0] = pan_new();                         /* without them there is only no band window */
+  t->p[1] = pan_new();
   t->vfo = vfo == SDR_B;
   t->swap = swap_iq;
   t->hwnd = hwnd;
@@ -565,7 +602,7 @@ Sdr *sdr_start(const char *host, int vfo, const long hz[2], const int lsb[2], in
   InitializeCriticalSection(&t->lk);
   tci_log("--- SDR start: %s ---", t->host[0] ? t->host : "hledam v siti");
   t->thread = CreateThread(NULL, 0, net, t, 0, NULL);
-  if (!t->thread) { iq_free(t->v[0].iq); iq_free(t->v[1].iq); free(t); return NULL; }
+  if (!t->thread) { pan_free(t->p[0]); pan_free(t->p[1]); iq_free(t->v[0].iq); iq_free(t->v[1].iq); free(t); return NULL; }
   return t;
 }
 
@@ -577,6 +614,8 @@ void sdr_stop(Sdr *t) {
   DeleteCriticalSection(&t->lk);
   iq_free(t->v[0].iq);
   iq_free(t->v[1].iq);
+  pan_free(t->p[0]);
+  pan_free(t->p[1]);
   free(t);
   tci_log("--- SDR stop ---");
 }
@@ -588,4 +627,18 @@ void sdr_stats(Sdr *t, SdrStats *st) {
   EnterCriticalSection(&t->lk);
   *st = t->st;
   LeaveCriticalSection(&t->lk);
+}
+void sdr_pan_want(Sdr *t, int ants) { if (t) t->want = ants & 3; }
+int sdr_pan(Sdr *t, unsigned *seq, short db[PAN_N], int *vfo, long *hz) {
+  if (!t) return 0;
+  EnterCriticalSection(&t->lk);
+  const int fresh = t->pan_seq && t->pan_seq != *seq;
+  if (fresh) {
+    *seq = t->pan_seq;
+    memcpy(db, t->pan.db, sizeof t->pan.db);
+    *vfo = t->pan.vfo;
+    *hz = t->pan.hz;
+  }
+  LeaveCriticalSection(&t->lk);
+  return fresh;
 }

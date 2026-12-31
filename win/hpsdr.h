@@ -18,6 +18,7 @@
 #else
 #include "../port/plat.h"
 #endif
+#include "../core/pan.h"
 
 typedef struct Sdr Sdr;
 enum { SDR_A = 0, SDR_B = 1 };
@@ -53,4 +54,9 @@ void sdr_set_swap(Sdr *s, int swap_iq);
 /* SDR_BUSY: take the SDR over from the program that has it. */
 void sdr_takeover(Sdr *s);
 void sdr_stats(Sdr *s, SdrStats *st);
+/* The spectrum of the whole 48 kHz around the VFO listened to: ants 0 off, 1
+ * IN1, 2 IN2, 3 both. sdr_pan gives the newest frame (pan.h) if it is not
+ * number *seq, the frequency in its middle and its VFO, and returns 1. */
+void sdr_pan_want(Sdr *s, int ants);
+int  sdr_pan(Sdr *s, unsigned *seq, short db[PAN_N], int *vfo, long *hz);
 #endif
