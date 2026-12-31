@@ -428,6 +428,8 @@ namespace DXLog.net
             _menu.Items.Add(Item("Control the first IonoTTY window", Which == 0, () => SetWhich(0)));
             _menu.Items.Add(Item("Control the second IonoTTY window", Which == 1, () => SetWhich(1)));
             _menu.Items.Add(new ToolStripSeparator());
+            _menu.Items.Add(Item("Decode the other VFO too (window IonoTTY other VFO)", Val("both") == "1",
+                () => Send("both=" + (Val("both") == "1" ? 0 : 1) + ";")));
             _menu.Items.Add(Item("Change VFO A / B with the radio in use in DXLog", Jump, () => { Jump = !Jump; SaveConfig(); }));
             _menu.Items.Add(Item("Light colours", Light, () => { Light = !Light; Colour(); ShowState(); SaveConfig(); }));
         }

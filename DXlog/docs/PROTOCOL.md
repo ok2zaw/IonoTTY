@@ -11,6 +11,7 @@
 | `TX|<text>` | text IonoTTY transmits (DXLog windows 1.5.0+ show it in another colour, older ones ignore it) | `TX|\nDL1ABC 599 001\n` |
 | `CALL|<callsign>` | optional, put a call directly into the log | `CALL|DL1ABC` |
 | `CLR|` | clear the window | `CLR|` |
+| `VFO|<A or B> <kHz> <LSB or USB>` | only on port 52068 (window *IonoTTY other VFO*): the VFO the next text is from; at each change and every 2 s | `VFO|B 14092.50 LSB` |
 
 **Sending:** buffer the characters and send after each space or line end, and at the latest 150 ms after the first buffered character (driven by a separate timer). Do not trim spaces. Socket errors are ignored (fire and forget).
 
@@ -46,9 +47,10 @@ Requests (any number in one datagram):
 | `mode` | `A`, `B`, `AS`, `BS` (S = Stereo RX, opens its window) |
 | `vfo` | `A`, `B`: that VFO as it was left, with one antenna or Stereo RX; no window comes up |
 | `ant` | `1`, `2` |
+| `both` | `1`, `0`: decode the other VFO too |
 | `show` | `band`, `sdr`, `main`: brings that window up |
 
-State: `ver`, `rx` (`off`, `search`, `busy`, `run`), `ip`, `mode`, `ant`, `in1`, `in2` (dBFS), `same` (1 = both receivers have one input), for each VFO `hz1`, `sb1` (`LSB`, `USB`), `src1`, `led1` (1 = it has a frequency from its source), and `gain` (dB, Stereo RX with a station). With `rx=off` nothing else is certain.
+State: `ver`, `rx` (`off`, `search`, `busy`, `run`), `ip`, `mode`, `ant`, `in1`, `in2` (dBFS), `same` (1 = both receivers have one input), `both`, for each VFO `hz1`, `sb1` (`LSB`, `USB`), `src1`, `led1` (1 = it has a frequency from its source), and `gain` (dB, Stereo RX with a station). With `rx=off` nothing else is certain.
 
 # GRITTY interface (used by the GRITTY window)
 GRITTY is a TCP server (default port 7500) that sends JSON lines. After a line containing `mtSystemInfo`, the client sends

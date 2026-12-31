@@ -43,6 +43,7 @@
 #include "../core/zoomfft.h"
 #include "../core/resample.h"
 #include "../core/lowcut.h"
+#include "../core/chan.h"
 #ifdef IONOTTY_DEEP
 #include "../core/deep.h"
 #endif
@@ -109,7 +110,7 @@ typedef struct {
   int     agc;           /* auto scale of the spectrum, 1..20 dB/div (0.5.3) */
   int     deep_on;       /* decoder C (DeepRTTY) and its window (0.6.0)      */
   int     deep_mode;     /* C: 0 fast (6-s windows every 0.25 s), 1 low CPU  */
-  int     fsize[3];      /* the panes' font size, pt (0.6.1)                 */
+  int     fsize[4];      /* the panes' font size, pt (0.6.1)                 */
   /* 0.7.0: a compact window */
   int     show_tx, show_ctl, show_spec;  /* TX bar, controls bar, spectrum  */
   int     dec_a, dec_b;  /* panes A and B shown (C: deep_on)                 */
@@ -117,7 +118,7 @@ typedef struct {
   int     dxl_on, dxl_port;
   wchar_t dxl_host[64];
   /* 0.9.0: each decoder's own text on its own UDP port (by pane: A, B, C) */
-  int     dxp_on[3], dxp_port[3];
+  int     dxp_on[4], dxp_port[4];
   /* the spectrum to DXLog's waterfall window, on a port of its own */
   int     dxw_on, dxw_port;
   /* 0.10.0: callsign databases merged for the suggestions */
@@ -132,7 +133,7 @@ typedef struct {
   int     wf_pal;                /* waterfall colours: 0 = as the theme, 1.. g_wf_pals */
   /* splitters: the spectrum's height (without / with the waterfall) and the
    * panes' sizes, one under another (h) or side by side (w); 0 = automatic */
-  int     spec_h[2], pane_h[3], pane_w[3];
+  int     spec_h[2], pane_h[4], pane_w[4];
   int     mark_preset;           /* HAM returns the mark here (915, 1275, 1615, 2125 or own) */
   int     click_tune;            /* a click in the spectrum tunes          */
   int     low_cut;               /* the input cut below this many Hz; 0 off */
@@ -148,6 +149,7 @@ typedef struct {
   int     sdr_hz[2], sdr_lsb[2]; /* each VFO's dial when nothing leads it  */
   int     sdr_follow[2];         /* who leads it: 0 nobody, 1 the radio's same VFO over TCI, 2 N1MM's radio 1 / 2, 3 DXLog's, from its SDR window */
   int     sdr_ant;               /* the antenna outside Stereo RX: 1 IN1, 2 IN2 */
+  int     sdr_both;              /* the VFO not chosen is decoded too, in a pane of its own (PV) */
   int     sdr_stereo[2];         /* what a VFO was left in: 1 = Stereo RX (the current one: see source) */
   int     n1mm_port;             /* where N1MM's RadioInfo comes (UDP)     */
   int     dig_offs;              /* the radio's Offset in DIGL / DIGU, Hz; -1 = as TCI says */
@@ -323,7 +325,8 @@ static void settings_load(void) {
   S.fsize[0] = ini_get_i(L"font_a", S.fsize[0]);
   S.fsize[1] = ini_get_i(L"font_b", S.fsize[1]);
   S.fsize[2] = ini_get_i(L"font_c", S.fsize[2]);
-  for (int i = 0; i < 3; i++) if (S.fsize[i] < 7 || S.fsize[i] > 36) S.fsize[i] = 11;
+  S.fsize[3] = ini_get_i(L"font_vfo", S.fsize[0]);
+  for (int i = 0; i < 4; i++) if (S.fsize[i] < 7 || S.fsize[i] > 36) S.fsize[i] = 11;
   S.rx_in = ini_get_i(L"rx_input", S.rx_in);
   if (S.rx_in < 0 || S.rx_in > 2) S.rx_in = 0;
   GetPrivateProfileStringW(g_sec, L"sdr_host", L"", S.sdr_host, 64, g_ini);
@@ -336,6 +339,10 @@ static void settings_load(void) {
     if (S.sdr_follow[v] < 0 || S.sdr_follow[v] > 3) S.sdr_follow[v] = 0;
   }
   S.sdr_ant = ini_get_i(L"sdr_antenna", S.source == 2 ? 2 : 1) == 2 ? 2 : 1;
+  S.sdr_both = ini_get_i(L"sdr_other_vfo", 0) != 0;
+  S.dxp_on[3] = ini_get_i(L"udp_other_vfo", 1) != 0;
+  S.dxp_port[3] = ini_get_i(L"udp_other_vfo_port", 52068);
+  if (S.dxp_port[3] < 1025 || S.dxp_port[3] > 65535) S.dxp_port[3] = 52068;
   S.sdr_stereo[0] = ini_get_i(L"sdr_stereo_a", 0) != 0;
   S.sdr_stereo[1] = ini_get_i(L"sdr_stereo_b", 0) != 0;
   S.n1mm_port = ini_get_i(L"n1mm_port", N1MM_PORT);
@@ -423,11 +430,11 @@ static void settings_load(void) {
   S.spec_h[0] = ini_get_i(L"spectrum_h", 0);
   S.spec_h[1] = ini_get_i(L"spectrum_wf_h", 0);
   {
-    static const wchar_t *hk[3] = { L"pane_a_h", L"pane_b_h", L"pane_c_h" }, *wk[3] = { L"pane_a_w", L"pane_b_w", L"pane_c_w" };
-    for (int k = 0; k < 3; k++) { S.pane_h[k] = ini_get_i(hk[k], 0); S.pane_w[k] = ini_get_i(wk[k], 0); }
+    static const wchar_t *hk[4] = { L"pane_a_h", L"pane_b_h", L"pane_c_h", L"pane_vfo_h" }, *wk[4] = { L"pane_a_w", L"pane_b_w", L"pane_c_w", L"pane_vfo_w" };
+    for (int k = 0; k < 4; k++) { S.pane_h[k] = ini_get_i(hk[k], 0); S.pane_w[k] = ini_get_i(wk[k], 0); }
   }
   for (int i = 0; i < 2; i++) if (S.spec_h[i] < 0 || S.spec_h[i] > 4000) S.spec_h[i] = 0;
-  for (int k = 0; k < 3; k++) {
+  for (int k = 0; k < 4; k++) {
     if (S.pane_h[k] < 0 || S.pane_h[k] > 10000) S.pane_h[k] = 0;
     if (S.pane_w[k] < 0 || S.pane_w[k] > 10000) S.pane_w[k] = 0;
   }
@@ -475,10 +482,14 @@ static void settings_save(void) {
   ini_set_i(L"font_a", S.fsize[0]);
   ini_set_i(L"font_b", S.fsize[1]);
   ini_set_i(L"font_c", S.fsize[2]);
+  ini_set_i(L"font_vfo", S.fsize[3]);
   ini_set_i(L"rx_input", S.rx_in);
   WritePrivateProfileStringW(g_sec, L"sdr_host", S.sdr_host, g_ini);
   ini_set_i(L"sdr_vfo", S.sdr_vfo);
   ini_set_i(L"sdr_antenna", S.sdr_ant);
+  ini_set_i(L"sdr_other_vfo", S.sdr_both);
+  ini_set_i(L"udp_other_vfo", S.dxp_on[3]);
+  ini_set_i(L"udp_other_vfo_port", S.dxp_port[3]);
   ini_set_i(L"sdr_stereo_a", S.sdr_vfo == 0 ? S.source == 3 : S.sdr_stereo[0]);
   ini_set_i(L"sdr_stereo_b", S.sdr_vfo == 1 ? S.source == 3 : S.sdr_stereo[1]);
   ini_set_i(L"n1mm_port", S.n1mm_port);
@@ -546,8 +557,8 @@ static void settings_save(void) {
   ini_set_i(L"spectrum_h", S.spec_h[0]);
   ini_set_i(L"spectrum_wf_h", S.spec_h[1]);
   {
-    static const wchar_t *hk[3] = { L"pane_a_h", L"pane_b_h", L"pane_c_h" }, *wk[3] = { L"pane_a_w", L"pane_b_w", L"pane_c_w" };
-    for (int k = 0; k < 3; k++) { ini_set_i(hk[k], S.pane_h[k]); ini_set_i(wk[k], S.pane_w[k]); }
+    static const wchar_t *hk[4] = { L"pane_a_h", L"pane_b_h", L"pane_c_h", L"pane_vfo_h" }, *wk[4] = { L"pane_a_w", L"pane_b_w", L"pane_c_w", L"pane_vfo_w" };
+    for (int k = 0; k < 4; k++) { ini_set_i(hk[k], S.pane_h[k]); ini_set_i(wk[k], S.pane_w[k]); }
   }
 }
 
@@ -561,8 +572,11 @@ static Front    *g_front;
  *   B: ATC slicer (MMTTY-like) with timing-marginal (Bayes) bits — holds up
  *      in flutter and multipath, where A's tone tracking falls behind. */
 #define NDEC 2
-#define NPANE 3          /* A, B and C (DeepRTTY, 0.6.0)                   */
+#define NPANE 4          /* A, B, C (DeepRTTY, 0.6.0) and PV              */
+#define PV    3          /* the SDR's other VFO                            */
 static RttyDec  *g_dec[NDEC];
+static Chan     *g_chan;            /* the SDR's other VFO, a decoder like A */
+static RttyParams g_chan_p;
 static Spectrum *g_spec;
 static LowCut    g_lowcut;          /* on the receiver's audio, before everything */
 static float     g_bins[SPEC_N / 2];
@@ -634,6 +648,25 @@ static void div_apply_locked(void) {
 }
 #endif
 
+/* The other VFO's chain, new at each change of VFO (caller holds g_lock). */
+#ifdef IONOTTY_DIV
+static Div *g_div2;
+#endif
+static void chan_rebuild_locked(void) {
+  chan_free(g_chan);
+  g_chan = S.sdr_both ? chan_new(&g_chan_p, AUDIO_FS, S.mark, S.space, S.low_cut) : NULL;
+  g_rtail[PV] = g_rhead[PV];                 /* what waits is the VFO before */
+#ifdef IONOTTY_DIV
+  if (!g_div2 && S.sdr_both) g_div2 = div_new(AUDIO_FS);
+  if (g_div2) {
+    div_set_tones(g_div2, S.mark, S.space, S.baud);
+    div_set_tc(g_div2, S.div_tc);
+    div_set_mode(g_div2, DIV_AUTO);
+    div_reset(g_div2);
+  }
+#endif
+}
+
 static void zoom_rebuild_locked(void);
 /* Rebuild the chain for the current S (caller holds g_lock). */
 static void dsp_rebuild_locked(void) {
@@ -672,6 +705,8 @@ static void dsp_rebuild_locked(void) {
   p.raw = 1;
   p.rev = S.rev;
   g_dec[0] = rtty_new(&p);
+  g_chan_p = p;
+  chan_rebuild_locked();
   /* B: ATC slicer, Bayes timing; its squelch on ATC's own LLR scale */
   p.ml = 0;
   p.bayes = 1;
@@ -1052,14 +1087,49 @@ static int tci_shift(void) {
   return g_tci_lsb ? o : -o;
 }
 
+/* The VFO not chosen: one antenna, or Stereo RX when it was left in it. Not
+ * during our TX: it would read our own signal. */
+static void other_audio(const float *lr, int n, int retuned) {
+  static float mono[4096];
+  RttyChar text[256];
+  EnterCriticalSection(&g_lock);
+  if (g_chan && !g_tx) {
+#ifdef IONOTTY_DIV
+    if (retuned && g_div2) div_reset(g_div2);
+    if (g_div2 && S.sdr_stereo[!S.sdr_vfo]) {
+      double o = 0;
+      if (S.afc) {
+        RttyStatus as;
+        chan_status(g_chan, &as);
+        o = as.centre_hz * (S.mark > S.space ? 1.0 : -1.0);
+      }
+      div_set_tones(g_div2, S.mark + o, S.space + o, S.baud);
+      div_process_lr(g_div2, lr, mono, n);
+    } else
+#endif
+    for (int i = 0; i < n; i++) mono[i] = lr[2 * i + (S.sdr_ant == 2)];
+    const int k = chan_process(g_chan, mono, n, text, 256);
+    for (int i = 0; i < k; i++) ring_put(PV, &text[i]);
+  }
+  LeaveCriticalSection(&g_lock);
+}
+
 /* network thread: 12 kS/s stereo, left = IN1 */
-static void sdr_audio(void *user, const float *lr, int n, int rate, int retuned) {
+static void sdr_audio(void *user, int vfo, const float *lr, int n, int rate, int retuned) {
   (void)user;
-  static Resampler *rs;
+  static Resampler *rsv[2];
   static float out[2 * 4096];
   if (S.rx_in != 2 || g_wav[0]) return;
-  if (!rs) rs = rs_new(rate, AUDIO_FS, 2);
+  const int other = vfo != S.sdr_vfo;
+  if (other && !S.sdr_both) return;
+  if (!rsv[vfo]) rsv[vfo] = rs_new(rate, AUDIO_FS, 2);
+  Resampler *const rs = rsv[vfo];
   if (!rs) return;
+  if (other) {
+    const int k = rs_process(rs, lr, n, out);
+    if (k > 0) other_audio(out, k, retuned);
+    return;
+  }
 #ifdef IONOTTY_DIV
   if (retuned) {                            /* the antennas' phase is a new one */
     EnterCriticalSection(&g_lock);
@@ -1390,7 +1460,8 @@ static void scp_reload(void) {
   /* B's ATC bits read about half as many LLR units for the same certainty */
   WordsParams pb = { 4.0, 3.0, 1, 0, 1, 4, 3.0, 1.0, 1.0 };
   g_words[1] = words_new(&pb, g_scp);
-  for (int i = 0; i < 2; i++) words_set_cty(g_words[i], g_cty);
+  g_words[PV] = words_new(&p, g_scp);        /* a decoder like A */
+  for (int i = 0; i < NPANE; i++) if (g_words[i]) words_set_cty(g_words[i], g_cty);
   if (g_scp) swprintf(g_scp_msg, 160, L"%d calls (merged)%ls", scp_count(g_scp), g_cty ? L" + cty.dat" : L"");
   else wcscpy(g_scp_msg, L"no callsign list");
   db_win_refresh();
@@ -1487,8 +1558,8 @@ enum {
   ID_M_DIR0 = 330,                    /* + 0 auto, 1 normal, 2 mirrored */
   ID_M_WFP0 = 350,                    /* + 0 as the theme, 1..7 the palettes */
   ID_M_DIV = 340, ID_M_DIVNULL, ID_M_DIVAUTO, ID_M_DIVOTHER,   /* STEREO RX (clear of ID_M_SPAN0..) */
-  ID_M_SDR = 344, ID_M_PAN = 345,
-  ID_SBAR0 = 910 /* + 0 VFO A, 1 VFO B, 2 Stereo A, 3 Stereo B */, ID_SANT = 914, ID_SKHZ0 = 916 /* + VFO */,
+  ID_M_SDR = 344, ID_M_PAN = 345, ID_M_BOTH = 346,
+  ID_SBAR0 = 910 /* + 0 VFO A, 1 VFO B, 2 Stereo A, 3 Stereo B */, ID_SANT = 914, ID_SBOTH = 915, ID_SKHZ0 = 916 /* + VFO */, ID_CLRV = 918, ID_RXV = 919,
   ID_M_SPAN0 = 320,                   /* + index into g_spans */
 };
 static const int g_spans[] = { 0, 250, 350, 400, 500, 600, 700, 1000 };
@@ -1499,7 +1570,7 @@ static HMENU g_menu;
 
 static HWND h_device, h_source, h_mark, h_shift, h_baud, h_afc, h_rev, h_uos, h_sq,
             h_rx[NPANE], h_lab[NPANE], h_status, h_ham, h_clear, h_scp, h_scp2app, h_scpdl, h_toapp,
-            h_rxin, h_sdr, h_sbar[4], h_sant, h_skhz[2], h_sby[2], h_ssdr, h_span, h_txout, h_com, h_efsk, h_afsk, h_tciaddr, h_txtext, h_txsend, h_txstop, h_txstat, h_wf,
+            h_rxin, h_sdr, h_sbar[4], h_sant, h_skhz[2], h_sby[2], h_ssdr, h_span, h_sboth, h_txout, h_com, h_efsk, h_afsk, h_tciaddr, h_txtext, h_txsend, h_txstop, h_txstat, h_wf,
             h_lead, h_tail, h_clr[NPANE], h_fm[NPANE], h_fp[NPANE], h_paneham, h_ctlham, h_pause[NPANE], h_ctlnote,
             h_tcilog, h_tcilogbtn, h_tcilogcopy, h_tcilogclr, h_tcirecon,
             h_dxl, h_dxlhost, h_dxlport, h_dxp[3], h_dxpp[3], h_dxw, h_dxwport, h_top, h_dark, h_theme;
@@ -1617,7 +1688,7 @@ static HBRUSH dk_ctlcolor(UINT msg, HDC dc, HWND ctl) {
     return g_dk_ctl;
   case WM_CTLCOLORSTATIC:
     if (is_class(ctl, L"Edit")) {                  /* read-only edits */
-      const int rx = ctl == h_rx[0] || ctl == h_rx[1] || ctl == h_rx[2];
+      const int rx = ctl == h_rx[0] || ctl == h_rx[1] || ctl == h_rx[2] || ctl == h_rx[PV];
       SetTextColor(dc, DK_TXT);
       SetBkColor(dc, rx ? DK_RX : DK_CTL);
       return rx ? g_dk_rx : g_dk_ctl;
@@ -1880,7 +1951,7 @@ static BOOL CALLBACK dk_child(HWND c, LPARAM mode) {
     }
     SetWindowPos(c, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
   }
-  if (p_SetWindowTheme && (c == h_rx[0] || c == h_rx[1] || c == h_rx[2] || c == h_tcilog || is_class(c, L"ComboBox"))) {
+  if (p_SetWindowTheme && (c == h_rx[0] || c == h_rx[1] || c == h_rx[2] || c == h_rx[PV] || c == h_tcilog || is_class(c, L"ComboBox"))) {
     if (p_AllowDarkModeForWindow) p_AllowDarkModeForWindow(c, (BOOL)realdark);
     p_SetWindowTheme(c, realdark ? L"DarkMode_Explorer" : NULL, NULL);   /* the scroll bars */
   }
@@ -2133,6 +2204,8 @@ static void ui_sync(void) {
     CheckMenuItem(g_menu, ID_M_DEEPLOW, S.deep_mode ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(g_menu, ID_M_DEEPLEX, S.deep_lex ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(g_menu, ID_M_DECA, S.dec_a ? MF_CHECKED : MF_UNCHECKED);
+    CheckMenuItem(g_menu, ID_M_BOTH, S.sdr_both ? MF_CHECKED : MF_UNCHECKED);
+    EnableMenuItem(g_menu, ID_M_BOTH, S.rx_in == 2 ? MF_ENABLED : MF_GRAYED);
     CheckMenuItem(g_menu, ID_M_DECB, S.dec_b ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(g_menu, ID_M_TXBAR, S.show_tx ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(g_menu, ID_M_CTLBAR, S.show_ctl ? MF_CHECKED : MF_UNCHECKED);
@@ -3037,7 +3110,7 @@ static void layout(void) {
   }
   {
     /* the SDR bar: only with the SDR; its right part goes when there is no room */
-    const int on = S.rx_in == 2, bh = rowh - 4;
+    const int on = S.rx_in == 2, bh = rowh - 4, rw = W >= 768 ? 152 : 100;   /* narrow: A+B is in the menu */
     static const int bw[4] = { 52, 52, 64, 64 };
     x = m;
     for (int i = 0; i < 4; i++) {
@@ -3049,7 +3122,7 @@ static void layout(void) {
     MoveWindow(h_sant, x, y, 52, bh, TRUE);
     x += 60;
     for (int v = 0; v < 2; v++) {
-      const int fit = x + 72 + 70 <= W - m - 104;
+      const int fit = x + 72 + 70 <= W - m - rw - 4;
       ShowWindow(h_skhz[v], on && fit ? SW_SHOW : SW_HIDE);
       ShowWindow(h_sby[v], on && fit ? SW_SHOW : SW_HIDE);
       MoveWindow(h_skhz[v], x, y - 1, 70, bh + 2, TRUE);
@@ -3058,7 +3131,9 @@ static void layout(void) {
     }
     ShowWindow(h_ssdr, on && W - m - 100 >= 304 ? SW_SHOW : SW_HIDE);
     ShowWindow(h_span, on && W - m - 100 >= 304 ? SW_SHOW : SW_HIDE);
-    x = W - m - 100 < x ? W - m - 100 : x;
+    ShowWindow(h_sboth, on && rw > 100 ? SW_SHOW : SW_HIDE);
+    x = W - m - rw < x ? W - m - rw : x;
+    MoveWindow(h_sboth, x + 104, y, 48, bh, TRUE);
     MoveWindow(h_ssdr, x, y, 48, bh, TRUE);
     MoveWindow(h_span, x + 52, y, 48, bh, TRUE);
     if (on) y += rowh + 2;
@@ -3080,11 +3155,11 @@ static void layout(void) {
   }
   /* the panes shown, in the order C, A, B; side by side, or one under
    * another when the window is narrow */
-  const int order[NPANE] = { 2, 0, 1 };
-  const int on[NPANE] = { S.dec_a, S.dec_b, S.deep_on };
+  const int order[NPANE] = { 2, 0, 1, PV };
+  const int on[NPANE] = { S.dec_a, S.dec_b, S.deep_on, S.sdr_both && S.rx_in == 2 };
   int vis[NPANE], np = 0;
   for (int i = 0; i < NPANE; i++) if (on[order[i]]) vis[np++] = order[i];
-  const int stack = np > 1 && (W - (np + 1) * m) / np < 260;
+  const int stack = np > 1 && (W - (np + 1) * m) / np < (np > 3 ? 200 : 260);
   g_spl_n = 0;
   g_pane_stack = stack;
   /* spectrum + XY: smaller in a small window; View → Spectrum hides it.
@@ -3119,8 +3194,13 @@ static void layout(void) {
      * (dragged on the splitters between them), else equal */
     const int along = stack ? H - y - m : W - 2 * m;
     const int net = along - (np > 1 ? (np - 1) * SPL : 0);
-    const int *wt = stack ? S.pane_h : S.pane_w;
-    int sum = 0, eq = 0;
+    int wt[NPANE], sum = 0, eq = 0;
+    memcpy(wt, stack ? S.pane_h : S.pane_w, sizeof wt);
+    if (on[PV] && wt[PV] <= 0 && np > 1) {     /* a new pane beside dragged ones: their mean */
+      for (int j = 0; j < np - 1; j++) sum += wt[vis[j]];
+      wt[PV] = sum / (np - 1);
+      sum = 0;
+    }
     for (int j = 0; j < np; j++) { if (wt[vis[j]] <= 0) eq = 1; sum += wt[vis[j]]; }
     if (eq || sum <= 0) sum = np;
     int pos = 0, used = 0;
@@ -4078,6 +4158,8 @@ static void sdr_bar_values(void) {
     if ((SendMessageW(h_sbar[i], BM_GETCHECK, 0, 0) == BST_CHECKED) != on)
       SendMessageW(h_sbar[i], BM_SETCHECK, on ? BST_CHECKED : BST_UNCHECKED, 0);
   }
+  if ((SendMessageW(h_sboth, BM_GETCHECK, 0, 0) == BST_CHECKED) != S.sdr_both)
+    SendMessageW(h_sboth, BM_SETCHECK, S.sdr_both ? BST_CHECKED : BST_UNCHECKED, 0);
   static const wchar_t *const AN[] = { L"ANT 1", L"ANT 2" };
   wchar_t old[16];
   GetWindowTextW(h_sant, old, 16);
@@ -4216,6 +4298,10 @@ static void sdr_choose(int vfo, int source) {
     S.sdr_stereo[S.sdr_vfo] = S.source == 3;
     S.sdr_vfo = vfo;
     sdr_listen(g_sdr, vfo);
+    rx_flush(PV);
+    EnterCriticalSection(&g_lock);
+    chan_rebuild_locked();
+    LeaveCriticalSection(&g_lock);
 #ifdef IONOTTY_DIV
     EnterCriticalSection(&g_lock);
     if (g_div) div_reset(g_div);
@@ -4844,6 +4930,7 @@ static void ctl_raise(HWND w) {
   if (!S.topmost) SetWindowPos(w, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 }
 
+static void sdr_both_set(int on);
 static void ctl_do(const char *t) {
   static const char *const SRC[] = { "here", "tci", "n1mm", "dxlog" };
   char b[64], k[8];
@@ -4883,6 +4970,7 @@ static void ctl_do(const char *t) {
     g_sdr_quiet = 0;
     chosen = 1;
   }
+  if (sdrctl_get(t, "both", b, sizeof b) && (b[0] == '1') != S.sdr_both) sdr_both_set(b[0] == '1');
   if (sdrctl_get(t, "show", b, sizeof b)) {
     if (!strcmp(b, "band")) { if (!g_pan_w) pan_show(); ctl_raise(g_pan_w); }
     else if (!strcmp(b, "sdr")) { if (!g_sdr_w) sdr_show(); ctl_raise(g_sdr_w); }
@@ -4896,9 +4984,9 @@ static void ctl_state(char *o, size_t max) {
   SdrStats q;
   memset(&q, 0, sizeof q);
   if (g_sdr) sdr_stats(g_sdr, &q);
-  int n = snprintf(o, max, "ver=" APP_VERSION ";rx=%s;ip=%s;mode=%s%s;ant=%d;in1=%.0f;in2=%.0f;same=%d;",
+  int n = snprintf(o, max, "ver=" APP_VERSION ";rx=%s;ip=%s;mode=%s%s;ant=%d;in1=%.0f;in2=%.0f;same=%d;both=%d;",
                    S.rx_in != 2 ? "off" : !g_sdr || q.state == SDR_SEARCH ? "search" : q.state == SDR_BUSY ? "busy" : "run",
-                   q.ip, S.sdr_vfo ? "B" : "A", S.source == 3 ? "S" : "", S.sdr_ant, q.lev_db[0], q.lev_db[1], q.same_input);
+                   q.ip, S.sdr_vfo ? "B" : "A", S.source == 3 ? "S" : "", S.sdr_ant, q.lev_db[0], q.lev_db[1], q.same_input, S.sdr_both);
   for (int v = 0; v < 2; v++)
     n += snprintf(o + n, max - (size_t)n, "hz%d=%.0f;sb%d=%s;src%d=%s;led%d=%d;", v + 1, sdr_shown(v), v + 1,
                   g_sdr_lsb[v] ? "LSB" : "USB", v + 1, SRC[S.sdr_follow[v]], v + 1, sdr_led(v));
@@ -4978,6 +5066,7 @@ static void menu_create(void) {
   AppendMenuW(dm, MF_STRING, ID_M_DEEP, L"&C: DeepRTTY (neural)");
   AppendMenuW(dm, MF_STRING, ID_M_DECA, L"&A: ML decoder");
   AppendMenuW(dm, MF_STRING, ID_M_DECB, L"&B: ATC + Bayes decoder");
+  AppendMenuW(dm, MF_STRING, ID_M_BOTH, L"The &other VFO too (SDR)");
   AppendMenuW(dm, MF_SEPARATOR, 0, NULL);
   AppendMenuW(dm, MF_STRING, ID_M_LOWCUT, L"Cut the &input below 300 Hz");
   AppendMenuW(dm, MF_SEPARATOR, 0, NULL);
@@ -5071,6 +5160,8 @@ static void ui_create(void) {
   h_clr[1] = mk(L"BUTTON", L"Clear", BS_PUSHBUTTON | WS_TABSTOP, ID_CLRB);
   h_lab[2] = mk(L"STATIC", L"C: DeepRTTY (neural, text ~5 s late)", SS_LEFT | SS_ENDELLIPSIS, 0);
   h_clr[2] = mk(L"BUTTON", L"Clear", BS_PUSHBUTTON | WS_TABSTOP, ID_CLRC);
+  h_lab[PV] = mk(L"STATIC", L"", SS_LEFT | SS_ENDELLIPSIS, 0);
+  h_clr[PV] = mk(L"BUTTON", L"Clear", BS_PUSHBUTTON | WS_TABSTOP, ID_CLRV);
   for (int k = 0; k < NPANE; k++) {
     h_fm[k] = mk(L"BUTTON", L"A\x2212", BS_PUSHBUTTON, ID_FMINUS + k);
     h_fp[k] = mk(L"BUTTON", L"A+", BS_PUSHBUTTON, ID_FPLUS + k);
@@ -5094,6 +5185,8 @@ static void ui_create(void) {
     pill_make(h_ssdr, RGB(128, 128, 128));
     h_span = mk(L"BUTTON", L"Band", BS_PUSHBUTTON | WS_TABSTOP, ID_SDRPAN);   /* the band window */
     pill_make(h_span, RGB(128, 128, 128));
+    h_sboth = mk(L"BUTTON", L"A + B", BS_CHECKBOX | WS_TABSTOP, ID_SBOTH);      /* decode both VFOs */
+    pill_make(h_sboth, RGB(236, 168, 40));
   }
   for (int k = 0; k < NPANE; k++) {          /* pause / play: amber while paused */
     h_pause[k] = mk(L"BUTTON", L"", BS_PUSHBUTTON, ID_PAUSE + k);
@@ -5101,7 +5194,7 @@ static void ui_create(void) {
     pill_make(h_pause[k], RGB(236, 168, 40));
   }
   for (int k = 0; k < NPANE; k++) {
-    const int id = k == 2 ? ID_RXC : k ? ID_RXB : ID_RX;
+    const int id = k == PV ? ID_RXV : k == 2 ? ID_RXC : k ? ID_RXB : ID_RX;
     h_rx[k] = CreateWindowExW(WS_EX_CLIENTEDGE, MSFTEDIT_CLASS, L"",
                               WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_AUTOVSCROLL | ES_READONLY | WS_VSCROLL,
                               0, 0, 10, 10, g_hwnd, (HMENU)(INT_PTR)id, GetModuleHandleW(NULL), NULL);
@@ -5271,6 +5364,7 @@ static void set_tx(int tx) {
   if (!g_tx && tx && g_deep) deep_mark(g_deep);
 #endif
   if (g_tx && !tx) for (int i = 0; i < NDEC; i++) if (g_dec[i]) rtty_resync(g_dec[i]);
+  if (g_tx && !tx && g_chan) chan_resync(g_chan);
   g_tx = tx;
   InterlockedExchange(&g_txmon, tx && S.tx_spec && S.tx_out != 0);
   LeaveCriticalSection(&g_lock);
@@ -5306,14 +5400,14 @@ static Wk    *g_wk;                   /* WinKeyer (tx_out 4) */
 #define WM_WK   (WM_APP + 40)
 static Tci   *g_tci;
 static Dxl   *g_dxl;                /* 0.8.0: text to DXLog over UDP */
-static Dxl   *g_dxp[3];             /* 0.9.0: each decoder on its own port */
+static Dxl   *g_dxp[NPANE];         /* 0.9.0: each decoder on its own port */
 
 static void dxp_open(int k) {
   if (g_dxp[k]) { dxl_stop(g_dxp[k]); g_dxp[k] = NULL; }
-  if (!S.dxp_on[k]) return;
+  if (!S.dxp_on[k] || (k == PV && !(S.sdr_both && S.rx_in == 2))) return;
   char host[128], hello[64];
   WideCharToMultiByte(CP_UTF8, 0, S.dxl_host, -1, host, sizeof host, NULL, NULL);
-  snprintf(hello, sizeof hello, "IonoTTY " APP_VERSION " %c", "ABC"[k]);
+  snprintf(hello, sizeof hello, "IonoTTY " APP_VERSION " %s", k == PV ? "other VFO" : k == 2 ? "C" : k ? "B" : "A");
   g_dxp[k] = dxl_start(host, S.dxp_port[k], hello);
 }
 
@@ -5334,7 +5428,7 @@ static void dxw_open(void) {
 static void dxl_open_all(void) {
   dxl_open();
   dxw_open();
-  for (int k = 0; k < 3; k++) dxp_open(k);
+  for (int k = 0; k < NPANE; k++) dxp_open(k);
 }
 
 /* The DXLog windows get the TX text as it goes out. Text a decoder still
@@ -5404,7 +5498,7 @@ static void pick_call(int k) {
   }
   c[n] = 0;
   if (n < 3 || n > 15 || !dig || !let) return;
-  dxl_cmd(g_dxl, "CALL", c);
+  if (k != PV) dxl_cmd(g_dxl, "CALL", c);   /* PV: only its own window knows the radio */
   dxl_cmd(g_dxp[k], "CALL", c);
 }
 static CRITICAL_SECTION g_txlock;   /* g_rtx, g_afsk, g_tx_end (TCI / audio thread) */
@@ -5804,7 +5898,7 @@ static void backends_open(void) { backends_reopen(0); }
  * '\r' = a new line. C's late words: rx_write (pane C), LateQ (DXLog). */
 static void tx_show(int c) {
   rx_before(2, 0);
-  for (int k = 0; k < NPANE; k++) rx_put(k, c == '\r' ? L'\r' : (wchar_t)c, TX_COLOR);
+  for (int k = 0; k < PV; k++) rx_put(k, c == '\r' ? L'\r' : (wchar_t)c, TX_COLOR);
   late_tx(&g_late_dxl, g_dxl, c);
   for (int k = 0; k < 2; k++) dxl_tx_char(g_dxp[k], c);
   late_tx(&g_late_c, g_dxp[2], c);
@@ -7123,6 +7217,52 @@ static void mix_c_flush(void) {
   g_mix_src = 0;
 }
 
+/* The other VFO's name in its pane and in DXLog's window: a line of its own
+ * where the text changes to another VFO, so an older call above it still tells
+ * whose it is; the frequency goes on top. */
+static void other_tick(void) {
+  static int was = -1;
+  static DWORD t_said;
+  static char said[48];
+  if (!(S.sdr_both && S.rx_in == 2)) { was = -1; said[0] = 0; return; }
+  const int v = !S.sdr_vfo;
+  char d[48];
+  wchar_t lab[96];
+  SdrStats q;
+  memset(&q, 0, sizeof q);
+  if (g_sdr) sdr_stats(g_sdr, &q);
+  if (v != was) {
+    const COLORREF c = RGB(20, 80, 220);
+    if (GetWindowTextLengthW(h_rx[PV])) rx_put(PV, L'\r', c);
+    for (const char *p = v ? "[VFO B]\r" : "[VFO A]\r"; *p; p++) rx_put(PV, (wchar_t)*p, c);
+    rx_flush(PV);
+    was = v;
+  }
+  snprintf(d, sizeof d, "%c %.2f %s", 'A' + v, sdr_shown(v) / 1000.0, g_sdr_lsb[v] ? "LSB" : "USB");
+  const DWORD now = GetTickCount();
+  if (g_dxp[PV] && q.shared != 1 && (strcmp(d, said) || now - t_said > 2000)) {   /* again and again: the window may open later */
+    dxl_cmd(g_dxp[PV], "VFO", d);
+    strcpy(said, d);
+    t_said = now;
+  }
+  if (q.shared == 1) swprintf(lab, 96, L"VFO %c: only in the IonoTTY that has the SDR", 'A' + v);
+  else swprintf(lab, 96, L"VFO %hs%ls", d, S.sdr_stereo[v] ? L" (Stereo RX)" : S.sdr_ant == 2 ? L" (ANT 2)" : L" (ANT 1)");
+  wchar_t old[96];
+  GetWindowTextW(h_lab[PV], old, 96);
+  if (wcscmp(old, lab)) SetWindowTextW(h_lab[PV], lab);
+}
+static void sdr_both_set(int on) {
+  S.sdr_both = on;
+  EnterCriticalSection(&g_lock);
+  chan_rebuild_locked();
+  LeaveCriticalSection(&g_lock);
+  dxp_open(PV);
+  ui_sync();
+  sdr_bar_values();
+  layout();
+  settings_save();
+}
+
 static void on_tick(void) {
   /* handshake: re-announce until the host answers, give up after the timeout */
   if (g_remote && g_rem_timer) {
@@ -7149,10 +7289,11 @@ static void on_tick(void) {
     if (++k % 5 == 0) tcilog_refresh();
   }
   tx_status();
+  other_tick();
 
   fskmon_tick();
   static RttyChar text[NPANE][4096];
-  int n[NPANE] = { 0, 0, 0 };
+  int n[NPANE] = { 0 };
   float bins[SPEC_N / 2];
   int have_bins = 0;
   EnterCriticalSection(&g_lock);
@@ -7611,6 +7752,8 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     } else if (id >= ID_SBAR0 && id < ID_SBAR0 + 4 && code == BN_CLICKED) {
       const int k = id - ID_SBAR0;
       sdr_choose(k & 1, k >= 2 ? 3 : S.sdr_ant);
+    } else if (id == ID_M_BOTH || (id == ID_SBOTH && code == BN_CLICKED)) {
+      sdr_both_set(!S.sdr_both);
     } else if (id == ID_SANT && code == BN_CLICKED) {
       sdr_choose(S.sdr_vfo, 3 - S.sdr_ant);
     } else if ((id == ID_SKHZ0 || id == ID_SKHZ0 + 1) && code == EN_SETFOCUS) {
@@ -7700,8 +7843,8 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       S.agc = !S.agc;
       g_agc_db = 10.0;
       ui_sync();
-    } else if (id == ID_CLRA || id == ID_CLRB || id == ID_CLRC) {
-      const int k = id - ID_CLRA;
+    } else if (id == ID_CLRA || id == ID_CLRB || id == ID_CLRC || id == ID_CLRV) {
+      const int k = id == ID_CLRV ? PV : id - ID_CLRA;
       SetWindowTextW(h_rx[k], L"");
       g_pane[k].run_n = 0;
       g_hold_n[k] = 0;
@@ -7719,7 +7862,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       for (int k = 0; k < NPANE; k++) { SetWindowTextW(h_rx[k], L""); g_pane[k].run_n = 0; g_hold_n[k] = 0; }
       g_txc_len = g_txc_hold = 0;
       logger_clr();
-      for (int j = 0; j < 3; j++) dxl_cmd(g_dxp[j], "CLR", "");
+      for (int j = 0; j < NPANE; j++) dxl_cmd(g_dxp[j], "CLR", "");
     } else if (id == ID_M_EXIT) {
       PostMessageW(g_hwnd, WM_CLOSE, 0, 0);
     } else if (id == ID_M_ABOUT) {
@@ -7747,6 +7890,8 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       S.fsk_com = (int)SendMessageW(h_com, CB_GETCURSEL, 0, 0) + 1;
       audio_start();
       backends_open();
+      dxp_open(PV);
+      ui_sync();
       settings_enable();
       af_win_refresh();
       wk_win_refresh();
@@ -7850,7 +7995,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       for (int k = 0; k < NPANE; k++) { SetWindowTextW(h_rx[k], L""); g_pane[k].run_n = 0; }
       g_txc_len = g_txc_hold = 0;
       logger_clr();
-      for (int j = 0; j < 3; j++) dxl_cmd(g_dxp[j], "CLR", "");
+      for (int j = 0; j < NPANE; j++) dxl_cmd(g_dxp[j], "CLR", "");
     }
     return 0;
   }
@@ -7879,7 +8024,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       HBRUSH b = dk_ctlcolor(msg, (HDC)w, (HWND)l);
       if (b) return (LRESULT)b;
     }
-    if ((HWND)l == h_rx[0] || (HWND)l == h_rx[1] || (HWND)l == h_rx[2]) {
+    if ((HWND)l == h_rx[0] || (HWND)l == h_rx[1] || (HWND)l == h_rx[2] || (HWND)l == h_rx[PV]) {
       SetBkColor((HDC)w, RGB(255, 255, 255));
       return (LRESULT)GetStockObject(WHITE_BRUSH);
     }
@@ -7897,7 +8042,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     if (g_dxl) { dxl_stop(g_dxl); g_dxl = NULL; }
     sdrctl_stop();
     if (g_dxw) { dxwf_stop(g_dxw); g_dxw = NULL; }
-    for (int k = 0; k < 3; k++) if (g_dxp[k]) { dxl_stop(g_dxp[k]); g_dxp[k] = NULL; }
+    for (int k = 0; k < NPANE; k++) if (g_dxp[k]) { dxl_stop(g_dxp[k]); g_dxp[k] = NULL; }
     WINDOWPLACEMENT wp = { sizeof wp };
     if (GetWindowPlacement(h, &wp)) {
       S.win_x = wp.rcNormalPosition.left;

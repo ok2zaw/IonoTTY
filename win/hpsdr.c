@@ -299,7 +299,7 @@ static void samples(Sdr *t, int vfo, const float *z, int n) {
   if (k <= 0) return;
   int re = 0;
   if (v->retuned && GetTickCount() - v->t_tune > 60) { v->retuned = 0; re = 1; }   /* the old samples are through */
-  if (t->vfo == vfo) t->fn(t->user, lr, k, IQ_FOUT, re);
+  t->fn(t->user, vfo, lr, k, IQ_FOUT, re);
   if (t->t_peer && t->peer_vfo == vfo) share_out(t, vfo, lr, k, re);
 }
 
@@ -432,7 +432,7 @@ static void guest(Sdr *t) {
       if (m.state == SDR_RUN) publish(t, lev, m.gain, m.same, m.packets, m.lost, 1, m.led ? m.hz : 0);
       t_pub = now | 1;
     }
-    if (m.n) t->fn(t->user, m.lr, m.n, IQ_FOUT, m.retuned);
+    if (m.n) t->fn(t->user, h.vfo, m.lr, m.n, IQ_FOUT, m.retuned);
 #undef m
   }
   closesocket(s);

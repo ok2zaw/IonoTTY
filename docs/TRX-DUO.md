@@ -89,6 +89,21 @@ here, in RF kHz (`core/pan.c`: 8192 points, 5.9 Hz, 12 frames a second).
 - Each IonoTTY window has a band window of its own VFO: two of them make a
   band view for VFO A and one for VFO B. Use the same build for both.
 
+## Both VFOs at once
+
+**A + B** in the row (or Decode, *The other VFO too*) decodes the VFO that is
+not chosen as well, in a fourth pane and in DXLog's window *IonoTTY other VFO*
+(UDP 52068, `DXlog/release/DXLogExtSdr.dll`). It has one decoder, the same as A
+(`core/chan.c`), on the antenna chosen with ANT, or on both when that VFO was
+left in Stereo RX. It pauses while IonoTTY transmits.
+
+- When the VFO changes, the two change places. A line `[VFO B]` shows whose the
+  text below it is.
+- In DXLog a click on a call first changes to the radio of that VFO, then enters
+  the call. If DXLog does not change, it beeps and enters nothing. A number is
+  entered only when that radio is already the one in use.
+- A second IonoTTY that gets its VFO from the first has only that one.
+
 ## The DXLog window
 
 `DXlog/release/DXLogExtSdr.dll` adds *IonoTTY SDR* to DXLog's menu Custom. It

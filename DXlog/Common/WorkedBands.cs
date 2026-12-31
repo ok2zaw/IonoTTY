@@ -103,12 +103,15 @@ namespace DXLog.net
         }
 
         // Aktuální pásmo zaměřeného (aktivního) rádia v DXlogu.
-        public static int CurrentBand(object cdata)
+        public static int CurrentBand(object cdata) { return CurrentBand(cdata, 0); }
+
+        // totéž pro dané rádio (1, 2; SO2V: VFO A, B); 0 = to, na kterém se pracuje
+        public static int CurrentBand(object cdata, int radio)
         {
             if (cdata == null) return Unknown;
             try
             {
-                int radio = (int)GetDouble(cdata, "FocusedRadio", "ActiveRadio");
+                if (radio == 0) radio = (int)GetDouble(cdata, "FocusedRadio", "ActiveRadio");
                 if (radio < 1 || radio > 2) radio = 1;
                 object tech = Get(cdata, "OPTechnique");
                 double f;

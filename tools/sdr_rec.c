@@ -14,8 +14,9 @@ void OutputDebugStringA(const char *s);
 
 static FILE *fo;
 static volatile int frames;
-static void audio(void *u, const float *lr, int n, int rate, int re) {
-  (void)u; (void)rate;
+static void audio(void *u, int v, const float *lr, int n, int rate, int re) {
+  (void)rate;
+  if (v != *(const int *)u) return;
   short b[2 * 256];
   for (int i = 0; i < 2 * n; i++) b[i] = (short)(lr[i] * 32000.0f);
   fwrite(b, 4, (size_t)n, fo);
@@ -39,7 +40,7 @@ int main(int c, char **v) {
   const int vfo = vb && *vb == 'B';
   const long hz[2] = { atol(v[2]), hb ? atol(hb) : atol(v[2]) };
   const int ls[2] = { lsb, lsb };
-  Sdr *s = sdr_start(strcmp(v[1], "-") ? v[1] : "", vfo, hz, ls, 0, NULL, 0, audio, NULL);
+  Sdr *s = sdr_start(strcmp(v[1], "-") ? v[1] : "", vfo, hz, ls, 0, NULL, 0, audio, (void *)&vfo);
   const int ms = (int)(atof(v[4]) * 1000);
   Sleep((DWORD)ms / 2);
   if (c > 6) sdr_tune(s, vfo, atol(v[6]), lsb);

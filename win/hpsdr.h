@@ -22,10 +22,10 @@
 
 typedef struct Sdr Sdr;
 enum { SDR_A = 0, SDR_B = 1 };
-/* From the network thread, for the VFO chosen by sdr_listen: n stereo frames,
- * left = IN1. retuned is 1 once after the frequency changed: the phase
+/* From the network thread, each VFO by itself (from another IonoTTY only the
+ * one chosen by sdr_listen): n stereo frames, left = IN1. retuned is 1 once after the frequency changed: the phase
  * between the two is a new one. */
-typedef void (*SdrAudioFn)(void *user, const float *lr, int n, int rate, int retuned);
+typedef void (*SdrAudioFn)(void *user, int vfo, const float *lr, int n, int rate, int retuned);
 
 enum { SDR_SEARCH = 0,        /* nobody has answered yet                    */
        SDR_BUSY,              /* found, but it streams to another program   */

@@ -1,5 +1,9 @@
 # Changelog: DXLog decoder windows
 
+## SDR windows 1.1.0 (branch TRX-DUO)
+
+- New window *IonoTTY other VFO* (UDP 52068) in the same `DXLogExtSdr.dll`: the text of the VFO that IonoTTY's main decoders are not on. A click on a call changes DXLog to that VFO's radio and enters the call there. Turned on in IonoTTY (*A + B*) or in the right-click menu of *IonoTTY SDR*.
+
 ## SDR window 1.0.0 (branch TRX-DUO)
 
 - New window *IonoTTY SDR* in a DLL of its own, `DXLogExtSdr.dll`: VFO A / B, Stereo A / B, antenna and frequency of the TRX-DUO in IonoTTY, which can follow DXLog's radio 1 / 2 (SO2V: VFO A / B). Needs IonoTTY from the branch TRX-DUO.
