@@ -1,6 +1,6 @@
 # DXLog.net decoder windows for IonoTTY and GRITTY
 
-Text windows **1.6.0** (GRITTY 1.2.2), waterfall windows **1.1.1**, SDR windows **1.2.0**. See the [changelog](CHANGELOG.md).
+Text windows **1.6.0** (GRITTY 1.2.2), waterfall windows **1.1.1**, SDR windows **1.3.0**. See the [changelog](CHANGELOG.md).
 
 Custom Forms (plug-in windows) for the [DXLog.net](https://dxlog.net) contest logger. They show decoded RTTY text from an external decoder, and IonoTTY's waterfall and spectrum. Click a callsign or a number to put it into the DXLog entry line.
 

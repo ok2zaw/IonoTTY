@@ -704,11 +704,21 @@ static void chan_rebuild_locked(int swap) {
   g_rtail[PV] = g_rhead[PV];                 /* what waits is the VFO before */
 #ifdef IONOTTY_DIV
   if (!g_div2 && S.sdr_both) g_div2 = div_new(AUDIO_FS);
+  /* the combiners change places too: what one has learnt of its VFO's antennas
+   * still holds, unless that VFO was on one antenna */
+  const int keep = swap && S.sdr_both && g_div && g_div2;
+  if (keep) {
+    Div *t = g_div;
+    g_div = g_div2;
+    g_div2 = t;
+    div_apply_locked();
+  }
+  if (g_div && swap && !(keep && S.sdr_stereo[S.sdr_vfo])) div_reset(g_div);
   if (g_div2) {
     div_set_tones(g_div2, S.mark, S.space, S.baud);
     div_set_tc(g_div2, S.div_tc);
     div_set_mode(g_div2, DIV_AUTO);
-    div_reset(g_div2);
+    if (!(keep && S.sdr_stereo[!S.sdr_vfo])) div_reset(g_div2);
   }
 #endif
 }
@@ -4366,11 +4376,6 @@ static void sdr_choose(int vfo, int source) {
     chan_rebuild_locked(1);
     LeaveCriticalSection(&g_lock);
     if (S.sdr_both && !g_txmon) { static SpecView t; t = g_sv[0]; g_sv[0] = g_sv[1]; g_sv[1] = t; }
-#ifdef IONOTTY_DIV
-    EnterCriticalSection(&g_lock);
-    if (g_div) div_reset(g_div);
-    LeaveCriticalSection(&g_lock);
-#endif
   }
   S.source = source;
   ui_sync();
@@ -5075,7 +5080,19 @@ static void ctl_state(char *o, size_t max) {
     n += snprintf(o + n, max - (size_t)n, "hz%d=%.0f;sb%d=%s;src%d=%s;led%d=%d;", v + 1, sdr_shown(v), v + 1,
                   g_sdr_lsb[v] ? "LSB" : "USB", v + 1, SRC[S.sdr_follow[v]], v + 1, sdr_led(v));
 #ifdef IONOTTY_DIV
-  if (S.source == 3 && g_divst_ok && g_divst.steered) snprintf(o + n, max - (size_t)n, "gain=%.1f;", g_divst.gain_db);
+  if (S.source == 3 && g_divst_ok && g_divst.steered) n += snprintf(o + n, max - (size_t)n, "gain=%.1f;", g_divst.gain_db);
+  /* each VFO: st 1 = Stereo RX is on it, gain while it holds a station; the
+   * other VFO only while it is decoded too */
+  const int other = !S.sdr_vfo, on2 = S.sdr_both && q.shared != 1 && S.sdr_stereo[other];
+  n += snprintf(o + n, max - (size_t)n, "st%d=%d;st%d=%d;", S.sdr_vfo + 1, S.source == 3, other + 1, on2);
+  if (S.source == 3 && g_divst_ok && g_divst.steered) n += snprintf(o + n, max - (size_t)n, "gain%d=%.1f;", S.sdr_vfo + 1, g_divst.gain_db);
+  if (on2 && g_div2) {
+    DivStats d;
+    EnterCriticalSection(&g_lock);
+    div_stats(g_div2, &d);
+    LeaveCriticalSection(&g_lock);
+    if (d.steered) snprintf(o + n, max - (size_t)n, "gain%d=%.1f;", other + 1, d.gain_db);
+  }
 #endif
 }
 

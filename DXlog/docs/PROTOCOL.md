@@ -50,7 +50,7 @@ Requests (any number in one datagram):
 | `both` | `1`, `0`: decode the other VFO too |
 | `show` | `band`, `sdr`, `main`: brings that window up |
 
-State: `ver`, `rx` (`off`, `search`, `busy`, `run`), `ip`, `mode`, `ant`, `in1`, `in2` (dBFS), `same` (1 = both receivers have one input), `both`, for each VFO `hz1`, `sb1` (`LSB`, `USB`), `src1`, `led1` (1 = it has a frequency from its source), and `gain` (dB, Stereo RX with a station). With `rx=off` nothing else is certain.
+State: `ver`, `rx` (`off`, `search`, `busy`, `run`), `ip`, `mode`, `ant`, `in1`, `in2` (dBFS), `same` (1 = both receivers have one input), `both`, for each VFO `hz1`, `sb1` (`LSB`, `USB`), `src1`, `led1` (1 = it has a frequency from its source), `st1` (1 = Stereo RX runs on it) and `gain1` (dB, with a station); `gain` is that of the VFO in use. With `rx=off` nothing else is certain.
 
 # GRITTY interface (used by the GRITTY window)
 GRITTY is a TCP server (default port 7500) that sends JSON lines. After a line containing `mtSystemInfo`, the client sends

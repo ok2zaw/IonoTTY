@@ -1,5 +1,9 @@
 # Changelog: DXLog decoder windows
 
+## SDR windows 1.3.0 (branch TRX-DUO)
+
+- *IonoTTY SDR*: a stereo gain bar for each VFO, also the one not in use (IonoTTY's *A + B* on, that VFO left in Stereo).
+
 ## SDR windows 1.2.0, waterfall windows 1.1.1 (branch TRX-DUO)
 
 - *IonoTTY SDR*: a LED bar with the gain of Stereo RX, + or −, and its value. What the VFOs follow is chosen in IonoTTY only; the window is one row lower.

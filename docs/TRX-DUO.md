@@ -104,7 +104,8 @@ as much CPU as the first, 30 % of one 2.1 GHz Xeon core; Decode, *C low CPU*
 is for both.
 
 - When the VFO changes, the two change places, the two Cs with them, so C's
-  text of both stations goes on. A line `[VFO B]` shows whose the
+  text of both stations goes on. The Stereo RX combiners go along too, so none
+  has to learn its antennas again. A line `[VFO B]` shows whose the
   text below it is.
 - In DXLog a click on a call first changes to the radio of that VFO, then enters
   the call. If DXLog does not change, it beeps and enters nothing. A number is
@@ -127,7 +128,8 @@ works this receiver from DXLog, IonoTTY must run on the same computer
   (*SDR…*, for DXLog *DXLog radio 1 / 2*); another one than DXLog is named beside
   it. *Set here* is typed (Enter) or turned with the wheel, 100 Hz a step, with
   Ctrl 1 kHz.
-- The LED bar is the gain of Stereo RX over the better antenna, with its value:
+- Under each VFO a LED bar is the gain of its Stereo RX over the better antenna,
+  with its value; for the VFO not chosen while A + B is on and it was left in Stereo:
   green right of the line is +, red left of it is −. The mode Auto goes back to one
   antenna rather than below it, so − comes up in the modes that null a signal.
 - The window sends DXLog's frequencies all the time, so *DXLog radio 1 / 2* works

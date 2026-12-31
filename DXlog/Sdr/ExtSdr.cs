@@ -59,7 +59,7 @@ namespace DXLog.net
         private readonly Label[] _name = new Label[2], _side = new Label[2];
         private readonly TextBox[] _khz = new TextBox[2];
         private Label _status;
-        private GainBar _bar;
+        private readonly GainBar[] _bar = new GainBar[2];
         private ContextMenuStrip _menu;
         private ToolTip _tip;
 
@@ -88,7 +88,7 @@ namespace DXLog.net
             Text = Title;
             FormID = CusFormID;
             Name = "ExtSdrIonoTTY";              // DXLog rozlišuje okna podle Name a FormID
-            ClientSize = new Size(390, 88);
+            ClientSize = new Size(390, 112);
             LoadConfig();
             _tip = new ToolTip();
             string[] mt = { "VFO A", "VFO B", "Stereo A", "Stereo B" };
@@ -115,11 +115,15 @@ namespace DXLog.net
             }
             _status = new Label { AutoSize = false, TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false };
             Controls.Add(_status);
-            _bar = new GainBar();
-            _tip.SetToolTip(_bar, "Stereo RX: what combining the two antennas gives over the better one.\n"
-                + "Green, right of the line (+): it helps. Red, left of it (\u2212): it is worse than one antenna.\n"
-                + "\u2013: no station yet, or a mode with a fixed phase (Manual, Sum), which is not measured.");
-            Controls.Add(_bar);
+            for (int v = 0; v < 2; v++)
+            {
+                _bar[v] = new GainBar();
+                _tip.SetToolTip(_bar[v], "VFO " + "AB"[v] + ", Stereo RX: what combining the two antennas gives over the better one.\n"
+                    + "Green, right of the line (+): it helps. Red, left of it (\u2212): it is worse than one antenna.\n"
+                    + "\u2013: no station yet, or a mode with a fixed phase (Manual, Sum), which is not measured.\n"
+                    + "The VFO not in use needs A + B in IonoTTY and to have been left in Stereo.");
+                Controls.Add(_bar[v]);
+            }
             _menu = new ContextMenuStrip();
             _menu.Opening += (s, e) => { FillMenu(); e.Cancel = false; };
             FillMenu();
@@ -156,16 +160,15 @@ namespace DXLog.net
                 _name[v].SetBounds(x, y, 18, h);
                 _khz[v].SetBounds(x + 20, y + (h - _khz[v].Height) / 2, kw, h);
                 _side[v].SetBounds(x + 24 + kw, y, Math.Max(lsb, xe - x - 26 - kw), h);
-                if (!one || v == 1) y += h + 3;
+                int by = y + h + 2;
+                _bar[v].SetBounds(x, by, xe - x - (one && v == 0 ? 8 : m), h - 4);
+                if (!one || v == 1) y = by + h;
             }
-            int sh = Math.Max(h - 4, Math.Min(h + 4, ClientSize.Height - y - 2));
-            int st = TextRenderer.MeasureText("IN1 -100  IN2 -100 dBFS", Font).Width + 4;
-            bool beside = w - 2 * m - st >= 130;
-            _status.Tag = beside ? st : 0;               // šířka textu, když je vedle něj ukazatel
-            _status.SetBounds(m, y, _bar.Visible && beside ? st : w - 2 * m, _bar.Visible || beside ? sh : Math.Max(sh, ClientSize.Height - y - 2));
-            if (beside) _bar.SetBounds(m + st + 2, y, w - 2 * m - st - 2, sh);
-            else _bar.SetBounds(m, y + sh + 2, w - 2 * m, sh);
+            _status.SetBounds(m, y, w - 2 * m, Math.Max(h - 4, ClientSize.Height - y - 2));
+            _need = y + h - 2;
         }
+        private int _need;                       // výška, do které se všechno vejde
+        private bool _grown;
 
         private struct Pal { public Color Bg, Text, Dim, Face, Edge, On, OnText, Field; }
         private Pal P
@@ -197,8 +200,7 @@ namespace DXLog.net
             foreach (Label l in new[] { _name[0], _name[1], _side[0], _side[1], _status }) { l.BackColor = p.Bg; l.ForeColor = p.Text; }
             for (int v = 0; v < 2; v++) { _khz[v].BackColor = p.Field; _khz[v].ForeColor = p.Text; }
             Paint1(_band, false);
-            _bar.Light = Light;
-            _bar.Invalidate();
+            foreach (GainBar g in _bar) { g.Light = Light; g.Invalidate(); }
         }
 
         private static void Set(Control c, string t) { if (c.Text != t) c.Text = t; }
@@ -237,14 +239,22 @@ namespace DXLog.net
                 if (_name[v].ForeColor != nc) _name[v].ForeColor = nc;
             }
             Set(_status, Status());
-            bool stereo = mode.EndsWith("S");
-            double g;
-            bool has = double.TryParse(Val("gain"), NumberStyles.Float, CultureInfo.InvariantCulture, out g);
-            _bar.Set(stereo, stereo && has ? g : double.NaN);
-            bool bar = run && Val("rx") == "run" && !(stereo && Val("same") == "1");
-            if (_bar.Visible != bar || _barOn != bar) { _barOn = bar; _bar.Visible = bar; Arrange(); }
+            bool one = Val("same") == "1";
+            for (int v = 0; v < 2; v++)
+            {
+                double g;
+                string n = (v + 1).ToString();
+                bool main = mode.StartsWith(v == 0 ? "A" : "B"), on = Val("st" + n) == "1" && !one;
+                bool has = double.TryParse(Val("gain" + n), NumberStyles.Float, CultureInfo.InvariantCulture, out g);
+                _bar[v].Set(on ? "" : !main && Val("both") != "1" ? "A+B off" : "Stereo off", on && has ? g : double.NaN);
+                if (_bar[v].Visible != run) _bar[v].Visible = run;
+            }
+            if (run && !_grown)                  // DXLog obnovil nižší okno ze starší verze
+            {
+                _grown = true;
+                if (ClientSize.Height < _need) ClientSize = new Size(ClientSize.Width, _need);
+            }
         }
-        private bool _barOn;
 
         private string Status()
         {
@@ -383,7 +393,7 @@ namespace DXLog.net
             bool jump = f != 0 && _focus != 0 && f != _focus && Jump && _live;
             if (f != 0) _focus = f;
             if (jump) Send(f == 2 ? "vfo=B;" : "vfo=A;");
-            else if (moved || unchecked(now - _tSent) >= (_barOn && Val("mode").EndsWith("S") ? 140 : 450)) Send("");   // ukazatel zisku ať je živý
+            else if (moved || unchecked(now - _tSent) >= (Val("st1") == "1" || Val("st2") == "1" ? 140 : 450)) Send("");   // ukazatel zisku ať je živý
             if (moved || unchecked(now - _tOther) >= 1500)      // i druhé okno IonoTTY může sledovat DXLog
             {
                 Out(Dials(), Port1 + 1 - Which);
@@ -443,7 +453,7 @@ namespace DXLog.net
         private sealed class GainBar : Control
         {
             public bool Light;
-            private bool _on;
+            private string _off = "";            // proč nesvítí, "" = stereo běží
             private double _db = double.NaN;
 
             public GainBar()
@@ -455,10 +465,10 @@ namespace DXLog.net
                 Visible = false;
             }
 
-            public void Set(bool stereo, double db)
+            public void Set(string off, double db)
             {
-                if (_on == stereo && (_db == db || double.IsNaN(_db) && double.IsNaN(db))) return;
-                _on = stereo; _db = db;
+                if (_off == off && (_db == db || double.IsNaN(_db) && double.IsNaN(db))) return;
+                _off = off; _db = db;
                 Invalidate();
             }
 
@@ -469,9 +479,9 @@ namespace DXLog.net
                 Color text = Light ? Color.Black : Color.FromArgb(232, 228, 218), dim = Light ? Color.DimGray : Color.FromArgb(120, 120, 120);
                 const double lo = -6, step = 0.75;
                 const int n = 24;
-                int vw = TextRenderer.MeasureText("+00.0 dB", Font).Width + 2, w = Width - vw, h = Height;
+                int vw = Math.Max(TextRenderer.MeasureText("+00.0 dB", Font).Width, TextRenderer.MeasureText("Stereo off", Font).Width), w = Width - vw, h = Height;
                 if (w < 2 * n) return;
-                bool has = _on && !double.IsNaN(_db);
+                bool has = _off == "" && !double.IsNaN(_db);
                 using (var b = new SolidBrush(Color.FromArgb(14, 18, 26))) g.FillRectangle(b, 0, 3, w, h - 6);
                 for (int k = 0; k < n; k++)
                 {
@@ -484,7 +494,7 @@ namespace DXLog.net
                 }
                 using (var b = new SolidBrush(Light ? Color.Black : Color.FromArgb(232, 228, 218)))
                     g.FillRectangle(b, (w - 2) * 8 / n, 1, 1, h - 2);            // 0 dB
-                string s = !_on ? "Stereo off" : !has ? "\u2013" : (_db < 0 ? "\u2212" : "+") + Math.Abs(_db).ToString("0.0", CultureInfo.InvariantCulture) + " dB";
+                string s = _off != "" ? _off : !has ? "\u2013" : (_db < 0 ? "\u2212" : "+") + Math.Abs(_db).ToString("0.0", CultureInfo.InvariantCulture) + " dB";
                 Color tc = !has ? dim : _db < -0.05 ? (Light ? Color.FromArgb(190, 40, 20) : Color.FromArgb(255, 110, 90)) : text;
                 TextRenderer.DrawText(g, s, Font, new Rectangle(w, 0, vw, h), tc,
                     TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
