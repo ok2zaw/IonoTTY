@@ -149,6 +149,7 @@ typedef struct {
   int     sdr_ant;               /* the antenna outside Stereo RX: 1 IN1, 2 IN2 */
   int     n1mm_port;             /* where N1MM's RadioInfo comes (UDP)     */
   int     dig_offs;              /* the radio's Offset in DIGL / DIGU, Hz; -1 = as TCI says */
+  int     dig_mark;              /* the Offset is the mark of Settings, whatever that is */
   int     n1mm_mark;             /* N1MM's frequency is the mark (radio in FSK), not the carrier */
   int     pan_open, pan_zoom;    /* the band window: open, index into g_pan_spans */
   int     pan_x, pan_y, pan_w, pan_h;
@@ -337,6 +338,7 @@ static void settings_load(void) {
   if (S.n1mm_port < 1025 || S.n1mm_port > 65535) S.n1mm_port = N1MM_PORT;
   S.dig_offs = ini_get_i(L"radio_dig_offset", -1);
   if (S.dig_offs < -1 || S.dig_offs > 4000) S.dig_offs = -1;
+  S.dig_mark = ini_get_i(L"radio_dig_offset_is_mark", 0) != 0;
   S.n1mm_mark = ini_get_i(L"n1mm_freq_is_mark", 0) != 0;
   S.sdr_swap = ini_get_i(L"sdr_swap_iq", 0) != 0;
   S.pan_open = ini_get_i(L"sdr_band_open", 0) != 0;
@@ -476,6 +478,7 @@ static void settings_save(void) {
   ini_set_i(L"n1mm_port", S.n1mm_port);
   ini_set_i(L"n1mm_freq_is_mark", S.n1mm_mark);
   ini_set_i(L"radio_dig_offset", S.dig_offs);
+  ini_set_i(L"radio_dig_offset_is_mark", S.dig_mark);
   for (int v = 0; v < 2; v++) {
     ini_set_i(SDR_KEY[v][0], S.sdr_hz[v]);
     ini_set_i(SDR_KEY[v][1], S.sdr_lsb[v]);
@@ -1034,9 +1037,12 @@ static int       g_tci_offs = -1;           /* TCI_EV_OFFS                   */
 /* ExpertSDR's DIGL / DIGU are LSB / USB with the VFO moved by an Offset
  * (Options, Device, TX), so that a click on a station puts it at that tone:
  * the carrier, which all our sums start from, is this much above the VFO. */
+static int dig_offset(void) {
+  return S.dig_mark ? S.mark_preset : S.dig_offs >= 0 ? S.dig_offs : g_tci_offs > 0 ? g_tci_offs : 0;
+}
 static int tci_shift(void) {
   if (g_tci_offs == -1) return 0;
-  const int o = S.dig_offs >= 0 ? S.dig_offs : g_tci_offs > 0 ? g_tci_offs : 0;
+  const int o = dig_offset();
   return g_tci_lsb ? o : -o;
 }
 
@@ -1070,8 +1076,7 @@ static long  g_n1mm_hz[2];                  /* radio 1 / 2 as N1MM says, Hz; 0 =
  * station has one frequency on both. The SDR and the sums use the carrier. */
 static int sdr_shift(int v) {
   if (S.sdr_follow[v] == 1 && (v ? g_tci_vfob : g_tci_vfo)) return tci_shift();
-  const int o = S.sdr_follow[v] == 2 && S.n1mm_mark ? S.mark_preset
-              : S.dig_offs >= 0 ? S.dig_offs : g_tci_offs > 0 ? g_tci_offs : 0;
+  const int o = S.sdr_follow[v] == 2 && S.n1mm_mark ? S.mark_preset : dig_offset();
   return S.sdr_lsb[v] ? o : -o;
 }
 static double sdr_shown(int v) { return g_sdr_hz[v] - sdr_shift(v); }
@@ -2054,6 +2059,7 @@ static void settings_enable(void) {
 
 static void sdr_win_values(void);
 static void sdr_follow_vfo(void);
+static void sdr_redial(void);
 static void ui_sync(void) {
   wchar_t b[32];
   g_ui_busy = 1;
@@ -2150,9 +2156,14 @@ static void ui_apply(void) {
    * tuning (a click in the spectrum, the host) stays */
   const double sh = (shift != 0 && fabs(shift) < 1000) ? shift : S.space - S.mark;
   if (mark > 100 && mark < 3000 && (pick || (int)(mark + 0.5) != S.mark_preset)) {
+    const int was[2] = { sdr_shift(0), sdr_shift(1) };
     S.mark_preset = (int)(mark + 0.5);
     S.mark = S.mark_preset;
-    if (S.n1mm_mark) sdr_follow_vfo();
+    if (S.dig_mark || S.n1mm_mark) {           /* the numbers stay, and the station on the mark with them */
+      for (int v = 0; v < 2; v++) S.sdr_hz[v] += sdr_shift(v) - was[v];
+      sdr_redial();
+      sdr_win_values();
+    }
   }
   S.space = S.mark + sh;
   if (baud > 10 && baud < 1200) S.baud = baud;
@@ -4039,7 +4050,7 @@ static void sdr_follow_vfo(void);
 /* ---- the SDR window: address, dial, antenna ---- */
 enum { ID_SDR_HOST = 860, ID_SDR_VFO, ID_SDR_ANT, ID_SDR_DIV, ID_SDR_SWAP, ID_SDR_TAKE, ID_SDR_ST0 /* + 0..3 */,
        ID_SDR_V0 = 880 /* + 10 * VFO: */, SV_KHZ = 0, SV_DN, SV_UP, SV_LSB, SV_FOL,
-       ID_SDR_NPORT = 900, ID_SDR_NMARK, ID_SDR_NST, ID_SDR_OFFS, ID_SDR_OFFST };
+       ID_SDR_NPORT = 900, ID_SDR_NMARK, ID_SDR_NST, ID_SDR_OFFS, ID_SDR_OFFST, ID_SDR_OFFM };
 
 /* a frequency field: not under the user's hands while it is being typed in */
 static void sdr_khz_show(HWND e, int v) {
@@ -4110,8 +4121,10 @@ static void sdr_win_values(void) {
     wchar_t b[16];
     swprintf(b, 16, L"%d", S.n1mm_port);
     SetDlgItemTextW(g_sdr_w, ID_SDR_NPORT, b);
-    swprintf(b, 16, S.dig_offs >= 0 ? L"%d" : L"", S.dig_offs);
+    swprintf(b, 16, S.dig_mark || S.dig_offs >= 0 ? L"%d" : L"", S.dig_mark ? S.mark_preset : S.dig_offs);
     SetDlgItemTextW(g_sdr_w, ID_SDR_OFFS, b);
+    EnableWindow(GetDlgItem(g_sdr_w, ID_SDR_OFFS), !S.dig_mark);
+    CheckDlgButton(g_sdr_w, ID_SDR_OFFM, S.dig_mark ? BST_CHECKED : BST_UNCHECKED);
   }
   CheckDlgButton(g_sdr_w, ID_SDR_NMARK, S.n1mm_mark ? BST_CHECKED : BST_UNCHECKED);
   CheckDlgButton(g_sdr_w, ID_SDR_SWAP, S.sdr_swap ? BST_CHECKED : BST_UNCHECKED);
@@ -4159,7 +4172,8 @@ static void sdr_win_refresh(void) {
     else swprintf(t, 80, L"1: %.2f   2: %.2f", g_n1mm_hz[0] / 1000.0, g_n1mm_hz[1] / 1000.0);
     GetDlgItemTextW(g_sdr_w, ID_SDR_NST, o, 80);
     if (wcscmp(t, o)) SetDlgItemTextW(g_sdr_w, ID_SDR_NST, t);
-    if (S.dig_offs >= 0) wcscpy(t, L"Hz, the radio's setting (empty = from TCI)");
+    if (S.dig_mark) wcscpy(t, L"Hz, the mark in Settings");
+    else if (S.dig_offs >= 0) wcscpy(t, L"Hz, the radio's setting (empty = from TCI)");
     else if (g_tci_offs >= 0) swprintf(t, 80, L"Hz: %d from TCI", g_tci_offs);
     else wcscpy(t, g_tci_offs == -2 ? L"Hz: TCI does not say, copy it from the radio" : L"Hz (empty = from TCI)");
     GetDlgItemTextW(g_sdr_w, ID_SDR_OFFST, o, 80);
@@ -4261,7 +4275,13 @@ static LRESULT CALLBACK sdr_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       const int p = (int)GetDlgItemInt(h, id, NULL, FALSE);
       if (p >= 1025 && p <= 65535 && p != S.n1mm_port) { S.n1mm_port = p; n1mm_apply(1); sdr_redial(); }
       SetDlgItemInt(h, id, (UINT)S.n1mm_port, FALSE);
-    } else if (id == ID_SDR_OFFS && code == EN_KILLFOCUS) {
+    } else if (id == ID_SDR_OFFM && code == BN_CLICKED) {
+      S.dig_mark = IsDlgButtonChecked(h, id) == BST_CHECKED;
+      sdr_redial();
+      sdr_win_values();
+      if (S.rf_scale) InvalidateRect(g_hwnd, &g_spec_rc, FALSE);
+      sdr_win_refresh();
+    } else if (id == ID_SDR_OFFS && code == EN_KILLFOCUS && !S.dig_mark) {
       BOOL ok = FALSE;
       const int o = (int)GetDlgItemInt(h, id, &ok, FALSE);
       S.dig_offs = ok && o <= 4000 ? o : -1;
@@ -4369,6 +4389,8 @@ static void sdr_show(void) {
   sdr_ctl(L"EDIT", L"", ES_NUMBER | ES_AUTOHSCROLL | WS_TABSTOP, ID_SDR_OFFS, CX, y, 60, 22);
   sdr_ctl(L"STATIC", L"", SS_LEFT | SS_ENDELLIPSIS, ID_SDR_OFFST, CX + 70, y + 3, 266, 20);
   y += 26;
+  sdr_ctl(L"BUTTON", L"Offset = the mark in Settings", BS_AUTOCHECKBOX | WS_TABSTOP, ID_SDR_OFFM, CX, y, 320, 22);
+  y += 24;
   sdr_ctl(L"BUTTON", L"N1MM's frequency is the mark (radio in FSK)", BS_AUTOCHECKBOX | WS_TABSTOP, ID_SDR_NMARK, CX, y, 320, 22);
   y += 34;
   sdr_ctl(L"STATIC", L"Decode here:", SS_LEFT, 0, M, y + 3, 108, 20);

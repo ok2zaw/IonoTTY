@@ -64,7 +64,8 @@ ExpertSDR's DIGL and DIGU are LSB and USB with the VFO moved by an *Offset*
 shift 170 and Offset 1500 the pair's middle lies 710 Hz below the VFO; with
 Offset 2125 the VFO shows the mark. The carrier = VFO + Offset in DIGL, VFO -
 Offset in DIGU. IonoTTY reads it over TCI from protocol 1.9 on; for an older
-one, and for N1MM with such a radio, type it into *DIGL/U offset*.
+one, and for N1MM with such a radio, type it into *DIGL/U offset*,
+or tick *Offset = the mark in Settings*: it then moves with the mark.
 Every VFO number in IonoTTY is then the radio's, also of a VFO that is *set
 here*, so one station has one number on both. The band window's scale is true
 RF, as the radio's panorama. Offset not known: tune both to one station with
