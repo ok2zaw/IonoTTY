@@ -1229,6 +1229,10 @@ namespace DXLog.net
                 if (res == IonoEntryField.Result.Failed || (res == IonoEntryField.Result.Ignored && IonoContest.AllDigits(data)))
                     System.Media.SystemSounds.Beep.Play();
                 if (res != IonoEntryField.Result.Ready) return;
+                // bez další aktivace okna: kurzor už stojí v poli
+                SelectCurrentField("{HOME}+{END}");
+                SendKeys.SendWait(Escape(data));
+                return;
             }
             PutToCurrentField(data);
         }
