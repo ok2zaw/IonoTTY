@@ -74,7 +74,7 @@ Die Fenster **IonoTTY UDP A** und **B** arbeiten genau wie das IonoTTY-Fenster, 
 | Aktion | Ergebnis |
 |---|---|
 | **Klick auf ein Rufzeichen** | Löscht die Eingabezeile (Alt+W) und schreibt das Rufzeichen. |
-| **Klick auf eine Zahl** (z. B. `015`) | Ersetzt das Feld, in dem der DXLog-Cursor steht (Seriennummer, Zone…). |
+| **Klick auf eine Zahl** (z. B. `015`) | Trägt die QSO-Nummer ein. Steht der Cursor im Rufzeichen- oder RST-Feld, springt er zuerst ins nächste Feld; sonst wird das Feld mit dem Cursor überschrieben (QSO-Nummer, Zone…). |
 | **Strg+Klick auf ein beliebiges Wort** | Ersetzt das aktuelle Feld durch dieses Wort (Name, Staat…). |
 | **Klick auf eine Zahl mit Fehler** (z. B. `1T4`) | Korrigiert RTTY-Fehler Buchstaben/Ziffern (QWERTYUIOP = 1234567890) und schreibt `154` ins aktuelle Feld. |
 | **Umschalt+Klick auf eine QTC-Zeile** | Füllt Time, Call und Serial im QTC-Fenster von DXLog (WAE), siehe unten. |

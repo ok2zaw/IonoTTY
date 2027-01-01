@@ -8,7 +8,7 @@
     <RootNamespace>DXLog.net</RootNamespace>
     <LangVersion>latest</LangVersion>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
-    <Version>1.3.0</Version>
+    <Version>1.3.1</Version>
     <Product>DXLog SDR window for IonoTTY</Product>
     <!-- Složka s DLL/EXE DXlogu. Výchozí: podsložka lib vedle projektu.
          Jinak: dotnet build -p:DXLogDir="C:\Program Files (x86)\DXLog.net" -->
@@ -29,6 +29,7 @@
   <ItemGroup>
     <!-- ExtVfo.cs: okno s textem druhého VFO -->
     <Compile Include="..\Common\WorkedBands.cs" Link="WorkedBands.cs" />
+    <Compile Include="..\Common\EntryField.cs" Link="EntryField.cs" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
   </ItemGroup>
 </Project>

@@ -1127,7 +1127,7 @@ namespace DXLog.net
                 else
                 {
                     string w = WordAt(text, idx);
-                    if (w.Length > 0) PutToCurrentField(ToFigures(w));
+                    if (w.Length > 0) PutNumber(ToFigures(w));
                 }
                 return;
             }
@@ -1135,11 +1135,11 @@ namespace DXLog.net
             string word = WordAt(text, idx);
             if (word.Length == 0) return;
             if (NumRx.IsMatch(word))
-                PutToCurrentField(word);
+                PutNumber(word);
             else if (FullCallRx.IsMatch(word))
                 PutCallToEntry(word);
             else if (ShiftNumRx.IsMatch(word))
-                PutToCurrentField(ToFigures(word));
+                PutNumber(ToFigures(word));
         }
 
         // Pravé tlačítko s volbou „QTC – mouse right button“ (ini qtcright=1): na řádku QTC
@@ -1396,6 +1396,7 @@ namespace DXLog.net
             SelectCurrentField("{END}{BS 24}");
             QtcLog("call " + call + ": focus " + Describe(FocusedControl()));
             SendKeys.SendWait(Escape(call));
+            _entry.CallWritten();
         }
 
         // Značka z IonoTTY (CALL|…). Když ji okno má naposledy v řádku QTC a okno QTC
@@ -1421,13 +1422,34 @@ namespace DXLog.net
             else SendKeys.SendWait(fallbackKeys);
         }
 
+        private readonly IonoEntryField _entry = new IonoEntryField();
+
+        // číslo patří ke značce, ta rádio přepne první
+        private bool OtherRadio()
+        {
+            int now = IonoWorkedBands.Focused(_cdata);
+            return now != 0 && _target != 0 && now != _target;
+        }
+
+        // Číslo spojení: z pole Callsign nebo RST nejdřív na další pole, jinde přepíše
+        // pole s kurzorem. V okně QTC vždy aktuální pole.
+        private void PutNumber(string number)
+        {
+            if (_main == null || string.IsNullOrEmpty(number)) return;
+            if (QtcTarget() == null)
+            {
+                if (OtherRadio()) { System.Media.SystemSounds.Beep.Play(); return; }
+                _main.Activate();
+                if (!_entry.GoToNumber(number, QtcLog)) { System.Media.SystemSounds.Beep.Play(); return; }
+            }
+            PutToCurrentField(number);
+        }
+
         // Přepíše obsah pole, ve kterém v DXlogu právě stojí kurzor.
         private void PutToCurrentField(string text)
         {
             if (_main == null || string.IsNullOrEmpty(text)) return;
-            int now = IonoWorkedBands.Focused(_cdata);
-            if (now != 0 && _target != 0 && now != _target)      // číslo patří ke značce, ta rádio přepne první
-            { System.Media.SystemSounds.Beep.Play(); return; }
+            if (OtherRadio()) { System.Media.SystemSounds.Beep.Play(); return; }
             ActivateTarget();
             SelectCurrentField("{HOME}+{END}"); // označí obsah pole
             SendKeys.SendWait(Escape(text));   // napsaný text ho nahradí

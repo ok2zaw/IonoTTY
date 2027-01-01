@@ -1,5 +1,9 @@
 # Changelog: DXLog decoder windows
 
+## SDR windows 1.3.1 (branch TRX-DUO)
+
+- *IonoTTY other VFO*: a clicked serial number moves from the Call or RST field to the next field, as in text windows 1.6.1.
+
 ## SDR windows 1.3.0 (branch TRX-DUO)
 
 - *IonoTTY SDR*: a stereo gain bar for each VFO, also the one not in use (IonoTTY's *A + B* on, that VFO left in Stereo).
@@ -21,6 +25,10 @@
 
 - New window *IonoTTY SDR* in a DLL of its own, `DXLogExtSdr.dll`: VFO A / B, Stereo A / B, antenna and frequency of the TRX-DUO in IonoTTY, which can follow DXLog's radio 1 / 2 (SO2V: VFO A / B). Needs IonoTTY from the branch TRX-DUO.
 - Changing the radio in use in DXLog changes VFO A / B with it, each VFO as it was left (one antenna or Stereo); can be turned off in the right-click menu.
+## 1.6.1
+
+- Fix: clicking a serial number right after a callsign overwrote the callsign, or went into the RST field. If the DXLog cursor is in the Call or RST field, the window now moves to the next field first (Space, which skips RST in DXLog). In any other field the number replaces what is there, as before. A clicked `599` still goes into RST when the cursor is there. If the cursor can't be moved out of Call, the window only beeps and leaves the callsign alone.
+- All text windows (IonoTTY, UDP A/B, GRITTY; GRITTY DLL 1.2.3).
 
 ## Waterfall window 1.0.0 (2026-12-31)
 
