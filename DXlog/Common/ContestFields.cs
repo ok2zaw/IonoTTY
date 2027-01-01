@@ -25,6 +25,7 @@ namespace DXLog.net
         }
 
         public string Name, File;
+        public bool RstVisible;                                   // pole Rcvd začíná reportem
         public readonly List<Field> Fields = new List<Field>();   // jen viditelná, v pořadí na řádku
 
         // ---------- definice ----------
@@ -147,7 +148,7 @@ namespace DXLog.net
                 k[line.Substring(0, e).Trim()] = line.Substring(e + 1).Trim();
             }
             string Key(string n) { return k.TryGetValue(n, out string v) ? v : ""; }
-            var c = new IonoContest { File = path, Name = Key("CONTESTNAME") };
+            var c = new IonoContest { File = path, Name = Key("CONTESTNAME"), RstVisible = Key("FIELD_RST_VISIBLE").ToUpperInvariant() != "NO" };
             foreach (string n in new[] { "RCVD", "RECINFO", "RECINFO2", "RECINFO3" })
             {
                 string p = "FIELD_" + n + "_", vis = Key(p + "VISIBLE").ToUpperInvariant();

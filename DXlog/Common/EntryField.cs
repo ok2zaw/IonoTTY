@@ -1,17 +1,16 @@
-// EntryField.cs – posun kurzoru ve vstupním řádku DXlogu před zápisem předaného údaje
-// (číslo, zóna, stát...; co kam patří, určí ContestFields.cs).
-// Sdílí všechna okna s textem (IonoTTY, GRITTY, druhé VFO).
+// EntryField.cs – zápis předaného údaje (číslo, zóna, stát...) do vstupního řádku DXlogu.
+// Co kam patří, určí ContestFields.cs. Sdílí všechna okna s textem (IonoTTY, GRITTY, druhé VFO).
 //
-// Po kliku na značku stojí kurzor v poli Callsign, po Tab v poli RST. Číslo patří
-// až do prvního pole za nimi. Mezerník v DXlogu skáče po polích a RST vynechává,
-// Tab jde i přes RST (dxlog.net, Keyboard and text functions). Jména polí nejsou
-// zdokumentovaná, proto se pole pozná podle jména, obsahu i podle toho, kam jsme
-// naposledy psali značku a číslo.
+// Vstupní řádek v DXLogu 2.6 (z logu uživatele, 1. 1. 2027): UCQSO s prvky KTBox
+// txtCallSign, txtSent, txtNr, txtRcvd, txtRecInfo, txtRecInfo2, txtRecInfo3.
+// txtRcvd drží report i první údaj dohromady: "599 " nebo "599 ON". KTBox píše přes
+// stávající text a výběr nezná, starý údaj se proto musí nejdřív smazat.
+// Mezerník jde Callsign -> Rcvd (kurzor za report) -> RecInfo ... -> Callsign.
 
 using System;
 using System.Collections.Generic;
-using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
@@ -20,53 +19,35 @@ namespace DXLog.net
 {
     internal sealed class IonoEntryField
     {
-        private static readonly Regex CallTextRx = new Regex(
-            @"^(?:[A-Z0-9]{1,4}/)?[A-Z0-9]{1,2}[0-9][A-Z0-9]{0,3}[A-Z](?:/[A-Z0-9]{1,4})?$", RegexOptions.Compiled);
-        private static readonly Regex ReportRx = new Regex(@"^59{1,2}$", RegexOptions.Compiled);
+        private const string CallField = "txtCallSign", RcvdField = "txtRcvd";
+        private static readonly string[] Order = { CallField, RcvdField, "txtRecInfo", "txtRecInfo2", "txtRecInfo3" };
+        private static readonly Regex ReportRx = new Regex(@"^[1-5][0-9]{1,2}[A-Z]?(?: +|$)", RegexOptions.Compiled);
 
-        // Pole se pozná podle prvku a jeho místa v okně: DXLog může mít na každé pole
-        // vlastní prvek, nebo jeden, který po řádku přesouvá.
-        private struct Spot : IEquatable<Spot>
-        {
-            public Control C;
-            public int X, Y;
-            public bool Equals(Spot o) { return ReferenceEquals(C, o.C) && X == o.X && Y == o.Y; }
-            public override bool Equals(object o) { return o is Spot s && Equals(s); }
-            public override int GetHashCode() { return (C == null ? 0 : C.GetHashCode()) ^ (X * 397) ^ Y; }
-            public bool IsText { get { return C is TextBoxBase; } }
-            public string Text { get { return C == null ? "" : (C.Text ?? "").Trim().ToUpperInvariant(); } }
-        }
-
-        private const int Unknown = -99;  // -1 Callsign, 0 první pole za RST, 1 druhé...
-        private Spot _call, _last;        // pole poslední značky; kde jsme naposledy skončili
-        private string _callText = "";
-        private Control _dumped;
-        private bool _inPlace;            // všechna pole jsou jeden prvek na jednom místě
-        private int _pos = Unknown;       // číslo pole _last
-        private readonly Dictionary<Spot, int> _known = new Dictionary<Spot, int>();
-        private readonly HashSet<int> _filled = new HashSet<int>();   // pole vyplněná pro _filledFor
+        private readonly HashSet<int> _filled = new HashSet<int>();   // pole závodu, která jsme pro _filledFor zapsali
         private string _filledFor = "";
+        private Control _last, _dumped;   // kam jsme naposledy psali; řádek už vypsaný do logu
 
         [DllImport("user32.dll")]
         private static extern IntPtr GetFocus();
 
-        private static Spot Focused()
+        private static Control Focused()
         {
             IntPtr h = GetFocus();
-            Control c = h == IntPtr.Zero ? null : Control.FromChildHandle(h);
-            var s = new Spot { C = c };
-            Form f = c?.FindForm();
-            if (f != null)
-            {
-                var p = f.PointToClient(c.PointToScreen(System.Drawing.Point.Empty));
-                s.X = p.X; s.Y = p.Y;
-            }
-            return s;
+            return h == IntPtr.Zero ? null : Control.FromChildHandle(h);
         }
 
-        private static bool NameHas(Spot s, string part)
+        private static bool Is(Control c, string name)
         {
-            return s.C != null && (s.C.Name ?? "").IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0;
+            return c != null && string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsEntry(Control c) { return Array.Exists(Order, n => Is(c, n)); }
+
+        private static Control Sibling(Control c, string name)
+        {
+            if (c?.Parent == null) return null;
+            foreach (Control x in c.Parent.Controls) if (Is(x, name)) return x;
+            return null;
         }
 
         // DXLog může pole přepínat i dodatečně (po aktivaci okna, po klávese): nechat ho to dokončit.
@@ -77,162 +58,153 @@ namespace DXLog.net
             Application.DoEvents();
         }
 
-        // Volat po zápisu značky, kurzor ještě stojí v poli Callsign.
+        // Volat po zápisu značky.
         public void CallWritten(string call)
         {
-            _call = _last = Focused();
-            _callText = call;
-            _pos = -1;
-            _known.Clear();
             _filled.Clear();
             _filledFor = call;
+            _last = null;
         }
 
-        // Číslo pole, kde kurzor stojí: -1 i pro RST (mezerník z něj jde na první pole).
-        private int PosOf(Spot s)
-        {
-            if (s.Equals(_last)) return _pos;      // i když je celý řádek jeden prvek
-            if (!s.IsText) return Unknown;
-            if (s.Equals(_call)) return -1;
-            if (_known.TryGetValue(s, out int k)) return k;
-            return IsCall(s) || IsReport(s) ? -1 : Unknown;
-        }
+        public enum Result { Done, Ignored, Failed }
 
-        private bool IsCall(Spot s)
+        // Zapíše údaj do pole podle definice závodu.
+        // Ignored = v tomto závodě a od této stanice to není předávaný údaj, nic se nenapsalo.
+        public Result Put(string word, object cdata, Action<string> log)
         {
-            if (!s.IsText || _known.ContainsKey(s)) return false;
-            return s.Equals(_call) || NameHas(s, "call") || CallTextRx.IsMatch(s.Text);
-        }
-
-        private bool IsReport(Spot s)
-        {
-            if (!s.IsText || _known.ContainsKey(s) || s.Equals(_call)) return false;
-            return NameHas(s, "rst") || ReportRx.IsMatch(s.Text);
-        }
-
-        public enum Result { Ready, Ignored, Failed }
-
-        // Najde pro údaj pole podle definice závodu a postaví do něj kurzor.
-        // Ignored = v tomto závodě a od této stanice to není předávaný údaj,
-        // Failed = do pole se nepodařilo dostat (nic se nemá psát).
-        public Result GoTo(string word, object cdata, object main, Action<string> log)
-        {
-            Settle(40);
-            Spot c = Focused();
-            bool digits = IonoContest.AllDigits(word);
+            Settle(30);
+            Control c = Focused();
             IonoContest k = IonoContest.Current(cdata);
-            string call = CurrentCall(c, main);
+            string call = (Sibling(c, CallField)?.Text ?? _filledFor).Trim().ToUpperInvariant();
             log?.Invoke("data " + word + " call " + call + " (" + IonoContest.Dxcc(call) + ") contest " +
-                        (k == null ? "not recognised" : k.Name + " [" + k.File + "]") + ": focus " + Describe(c) + " = field " + PosOf(c));
-            if (log != null && c.C?.Parent != null && !ReferenceEquals(_dumped, c.C.Parent))
+                        (k == null ? "not recognised" : k.Name + " [" + k.File + "]") + ": focus " + Describe(c));
+            Dump(c, log);
+            if (!IsEntry(c) && !Is(c, "txtSent") && !Is(c, "txtNr"))
             {
-                _dumped = c.C.Parent;            // jednou: co je na vstupním řádku
-                foreach (Control x in _dumped.Controls)
-                    log("    " + x.GetType().FullName + " '" + x.Name + "' " + x.Bounds + (x.Visible ? "" : " hidden") + " text '" + x.Text + "'");
+                log?.Invoke("  not an entry field");
+                return Result.Failed;
             }
-            // kurzor v RST a klik na report: patří tam
-            if (digits && IsReport(c) && ReportRx.IsMatch(word)) return Result.Ready;
-            if (!string.Equals(call, _filledFor, StringComparison.OrdinalIgnoreCase)) { _filled.Clear(); _filledFor = call; }
-            int cur = PosOf(c), to, count = int.MaxValue;
+            if (!string.Equals(call, _filledFor, StringComparison.OrdinalIgnoreCase)) { _filled.Clear(); _filledFor = call; _last = null; }
+
+            bool digits = IonoContest.AllDigits(word);
+            string target;
+            int to;
             if (k == null || k.Fields.Count == 0)
             {
-                // neznámý závod: číslo do prvního pole (jinde zůstane), stát/provincie K a VE za ně
-                if (digits) { if (cur != -1) return Result.Ready; to = 0; }
-                else if (!IonoContest.IsStateOrProvince(word.ToUpperInvariant(), IonoContest.Dxcc(call))) return Result.Ignored;
-                else to = _filled.Contains(0) ? 1 : 0;
+                // neznámý závod: číslo do Rcvd, stát/provincie K a VE za ně, je-li tam další pole
+                if (!digits && !IonoContest.IsStateOrProvince(word.ToUpperInvariant(), IonoContest.Dxcc(call))) return Result.Ignored;
+                Control second = Sibling(c, Order[2]);
+                to = !digits && _filled.Contains(0) && second != null && second.Visible ? 1 : 0;
+                target = Order[to + 1];
             }
             else
             {
-                count = k.Fields.Count;
                 var acc = new List<int>();
-                for (int i = 0; i < count; i++) if (IonoContest.Accepts(k.Fields[i], word, call)) acc.Add(i);
+                for (int i = 0; i < k.Fields.Count; i++) if (IonoContest.Accepts(k.Fields[i], word, call)) acc.Add(i);
                 if (acc.Count == 0) { log?.Invoke("  not an exchange item here"); return Result.Ignored; }
-                if (acc.Contains(cur) && !c.Equals(_last)) to = cur;                    // kurzor tam dal uživatel
+                int cur = k.Fields.FindIndex(f => Is(c, "txt" + f.Name));
+                if (acc.Contains(cur) && c != _last) to = cur;                          // kurzor tam dal uživatel
                 else
                 {
                     int free = acc.FindIndex(i => !_filled.Contains(i));
                     to = free >= 0 ? acc[free] : acc.Contains(cur) ? cur : acc[0];      // první nevyplněné, jinak oprava
                 }
+                target = "txt" + k.Fields[to].Name;
             }
-            if (!MoveTo(to, count, log)) { log?.Invoke("  failed"); return Result.Failed; }
-            if (digits || k != null) _filled.Add(to);
-            return Result.Ready;
+            if (!MoveTo(target, log) || !Write(word, k == null || k.RstVisible, log)) return Result.Failed;
+            _filled.Add(to);
+            _last = Focused();
+            return Result.Done;
         }
 
-        // Mezerník jde Callsign -> první pole -> druhé ... -> Callsign a RST vynechává.
-        // Kroky se počítají od Callsign; neví-li se, kde kurzor stojí, dojde se nejdřív tam.
-        private bool MoveTo(int to, int count, Action<string> log)
+        // Zapíše text do pole s kurzorem (Ctrl+klik); report v txtRcvd nechá.
+        // false = kurzor není ve vstupním řádku.
+        public bool PutHere(string word, object cdata, Action<string> log)
         {
-            Spot c = Focused();
-            int pos = PosOf(c);
-            for (int i = 0; i < 12; i++)
+            Settle(30);
+            Control c = Focused();
+            log?.Invoke("text " + word + ": focus " + Describe(c));
+            if (c == null || !IsEntry(c)) return false;
+            IonoContest k = IonoContest.Current(cdata);
+            if (!Write(word, k == null || k.RstVisible, log)) System.Media.SystemSounds.Beep.Play();
+            return true;
+        }
+
+        private static bool MoveTo(string target, Action<string> log)
+        {
+            Control c = Focused();
+            for (int i = 0; i < 10; i++)
             {
-                if (pos == to)
+                if (Is(c, target))
                 {
-                    // DXLog mohl kurzor mezitím vrátit: chvíli počkat a ověřit
-                    Settle(40);
-                    Spot n = Focused();
-                    if (n.Equals(c)) { _last = c; _pos = pos; return true; }
-                    log?.Invoke("  moved away to " + Describe(n));
+                    Settle(30);                     // nevrátil DXLog kurzor jinam?
+                    Control n = Focused();
+                    if (n == c) return true;
                     c = n;
-                    pos = PosOf(c);
                     continue;
                 }
-                string before = c.C?.Text;
                 SendKeys.SendWait(" ");
-                Spot m = Focused();
-                if (c.IsText && !_inPlace)
-                {
-                    int t = Environment.TickCount;      // přesun poznáme podle prvku, místa nebo obsahu
-                    while (m.Equals(c) && m.C.Text == before && unchecked(Environment.TickCount - t) < 250) { Settle(10); m = Focused(); }
-                    if (m.Equals(c) && (m.C.Text == before || m.C.Text == before + " "))
-                    {
-                        if (m.C.Text != before) m.C.Text = before;      // mezera se napsala do pole
-                        log?.Invoke("  Space did not move from " + Describe(c));
-                        _last = new Spot();             // kde kurzor stojí, se neví
-                        _pos = Unknown;
-                        return false;
-                    }
-                }
-                bool inPlace = m.Equals(c);             // pole se liší jen obsahem: dál jen počítat
-                if (inPlace && c.IsText) _inPlace = true;
+                int t = Environment.TickCount;
+                Control m = Focused();
+                while (m == c && unchecked(Environment.TickCount - t) < 250) { Settle(10); m = Focused(); }
+                log?.Invoke("  Space: " + Describe(m));
+                if (m == c || m == null) return false;
                 c = m;
-                if (pos != Unknown)
-                {
-                    if (!(IsReport(c) && !inPlace && NameHas(c, "rst"))) pos++;
-                    if (pos >= count) pos = -1;
-                }
-                if (!inPlace && c.IsText && (c.Equals(_call) || NameHas(c, "call"))) pos = -1;
-                else if (pos == Unknown && !inPlace && IsCall(c)) pos = -1;
-                if (pos >= 0 && !inPlace && c.IsText) _known[c] = pos;
-                log?.Invoke("  Space: " + Describe(c) + " = field " + pos);
             }
             return false;
         }
 
-        private string CurrentCall(Spot c, object main)
+        // Starý údaj smaže a napíše nový; v txtRcvd zůstane report. Výsledek ověří v poli.
+        private static bool Write(string word, bool rstVisible, Action<string> log)
         {
-            if (PosOf(c) == -1 && IsCall(c) && c.Text.Length > 0) return c.Text;
-            // stejné členy čtou veřejné ukázky skriptů (CurrentNewEntryLine.ActualQSO.Callsign)
-            string s = Get(Get(Get(main, "CurrentNewEntryLine"), "ActualQSO"), "Callsign") as string;
-            if (!string.IsNullOrWhiteSpace(s)) return s.Trim().ToUpperInvariant();
-            return _callText;
+            Control c = Focused();
+            string text = c.Text ?? "";
+            Match m = Is(c, RcvdField) && rstVisible ? ReportRx.Match(text) : Match.Empty;
+            string report = m.Value;
+            for (int i = 0; i < 4; i++)
+            {
+                string now = c.Text ?? "";
+                int old = now.TrimEnd().Length - report.Length;
+                if (old <= 0) break;
+                SendKeys.SendWait("{END}{BS " + old + "}");
+                if (c.Text == now)                  // Backspace nezabral: mazat zepředu
+                    SendKeys.SendWait("{HOME}" + (report.Length > 0 ? "{RIGHT " + report.Length + "}" : "") + "{DEL " + old + "}");
+                log?.Invoke("  cleared: text '" + c.Text + "'");
+            }
+            if (!Same(c.Text, report)) return false;
+            SendKeys.SendWait("{END}" + Escape(word));
+            bool ok = Same(c.Text, report + word);
+            log?.Invoke((ok ? "  written: text '" : "  WRONG: text '") + c.Text + "'");
+            return ok;
         }
 
-        private static object Get(object o, string name)
+        private static bool Same(string a, string b)
         {
-            const BindingFlags f = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
-            try { return o == null ? null : o.GetType().GetProperty(name, f)?.GetValue(o, null) ?? o.GetType().GetField(name, f)?.GetValue(o); }
-            catch { return null; }
+            return string.Equals((a ?? "").Replace(" ", ""), (b ?? "").Replace(" ", ""), StringComparison.OrdinalIgnoreCase);
         }
 
-        public static string FocusText() { return Describe(Focused()); }
-
-        private static string Describe(Spot s)
+        private static string Escape(string s)
         {
-            if (s.C == null) return "(none)";
-            return s.C.GetType().FullName + " '" + s.C.Name + "' #" + s.C.Handle.ToInt64().ToString("X") + " at " + s.X + "," + s.Y +
-                   " text '" + s.C.Text + "' in " + (s.C.Parent == null ? "-" : s.C.Parent.GetType().FullName + " '" + s.C.Parent.Name + "'");
+            var sb = new StringBuilder();
+            foreach (char c in s)
+                if ("+^%~(){}[]".IndexOf(c) >= 0) sb.Append('{').Append(c).Append('}');
+                else sb.Append(c);
+            return sb.ToString();
+        }
+
+        private void Dump(Control c, Action<string> log)
+        {
+            if (log == null || c?.Parent == null || _dumped == c.Parent) return;
+            _dumped = c.Parent;
+            foreach (Control x in _dumped.Controls)
+                log("    " + x.GetType().FullName + " '" + x.Name + "' " + x.Bounds + (x.Visible ? "" : " hidden") + " text '" + x.Text + "'");
+        }
+
+        private static string Describe(Control c)
+        {
+            if (c == null) return "(none)";
+            return c.GetType().FullName + " '" + c.Name + "' text '" + c.Text + "' in " +
+                   (c.Parent == null ? "-" : c.Parent.GetType().FullName + " '" + c.Parent.Name + "'");
         }
     }
 }
