@@ -1450,14 +1450,9 @@ namespace DXLog.net
             {
                 if (OtherRadio()) { System.Media.SystemSounds.Beep.Play(); return; }
                 _main.Activate();
-                var res = _entry.GoTo(data, _cdata, _main, QtcLog);
+                var res = _entry.Put(data, _cdata, QtcLog);
                 if (res == IonoEntryField.Result.Failed || (res == IonoEntryField.Result.Ignored && IonoContest.AllDigits(data)))
                     System.Media.SystemSounds.Beep.Play();
-                if (res != IonoEntryField.Result.Ready) return;
-                // bez další aktivace okna: kurzor už stojí v poli
-                SelectCurrentField("{HOME}+{END}");
-                SendKeys.SendWait(Escape(data));
-                QtcLog("  written: " + IonoEntryField.FocusText());
                 return;
             }
             PutToCurrentField(data);
@@ -1469,6 +1464,7 @@ namespace DXLog.net
             if (_main == null || string.IsNullOrEmpty(text)) return;
             if (OtherRadio()) { System.Media.SystemSounds.Beep.Play(); return; }
             ActivateTarget();
+            if (QtcTarget() == null && _entry.PutHere(text, _cdata, QtcLog)) return;   // pole vstupního řádku
             SelectCurrentField("{HOME}+{END}"); // označí obsah pole
             SendKeys.SendWait(Escape(text));   // napsaný text ho nahradí
         }
