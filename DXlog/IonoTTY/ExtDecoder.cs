@@ -38,7 +38,12 @@ namespace DXLog.net
         // zvýraznění značek
         private bool Highlight = true;
         private bool QtcRight = false;
-        private static bool QtcLogOn = false;   // ini qtclog=1: log přenosu QTC (ladění)      // WAE: pravé tlačítko jen pro QTC, menu jen tlačítkem ≡ (ini qtcright=1)
+        private static bool QtcLogOn = false; // ini qtclog=1: log přenosu QTC (ladění)      // WAE: pravé tlačítko jen pro QTC, menu jen tlačítkem ≡ (ini qtcright=1)
+#if CLICKLOG
+        private const bool ClickLog = true;     // testovací sestavení: log vždy
+#else
+        private const bool ClickLog = false;
+#endif
         private bool UseScp = true;
         private Color CallBack = Color.FromArgb(0, 70, 140);     // značka (nová / známá v SCP)
         private Color DupeBack = Color.FromArgb(110, 110, 110);  // už je v logu
@@ -1332,6 +1337,11 @@ namespace DXLog.net
                 if (res == IonoEntryField.Result.Failed || (res == IonoEntryField.Result.Ignored && IonoContest.AllDigits(data)))
                     System.Media.SystemSounds.Beep.Play();
                 if (res != IonoEntryField.Result.Ready) return;
+                // bez další aktivace okna: kurzor už stojí v poli
+                SelectCurrentField("{HOME}+{END}");
+                SendKeys.SendWait(Escape(data));
+                QtcLog("  written: " + IonoEntryField.FocusText());
+                return;
             }
             PutToCurrentField(data);
         }
@@ -1433,7 +1443,7 @@ namespace DXLog.net
         // diagnostika přenosu QTC (ini qtclog=1): %APPDATA%\DXLog.net\ExtDecoder_qtc.log
         private static void QtcLog(string s)
         {
-            if (!QtcLogOn) return;
+            if (!QtcLogOn && !ClickLog) return;
             try
             {
                 string p = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
