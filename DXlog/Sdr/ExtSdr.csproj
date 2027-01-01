@@ -30,6 +30,7 @@
     <!-- ExtVfo.cs: okno s textem druhého VFO -->
     <Compile Include="..\Common\WorkedBands.cs" Link="WorkedBands.cs" />
     <Compile Include="..\Common\EntryField.cs" Link="EntryField.cs" />
+    <Compile Include="..\Common\ContestFields.cs" Link="ContestFields.cs" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
   </ItemGroup>
 </Project>
