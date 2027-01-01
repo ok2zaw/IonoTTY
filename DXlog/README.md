@@ -1,6 +1,6 @@
 # DXLog.net decoder windows for IonoTTY and GRITTY
 
-Text windows **1.6.0** (GRITTY 1.2.2), waterfall windows **1.1.1**, SDR windows **1.3.0**. See the [changelog](CHANGELOG.md).
+Text windows **1.7.0** (GRITTY 1.3.0), waterfall windows **1.1.1**, SDR windows **1.4.0**. See the [changelog](CHANGELOG.md).
 
 Custom Forms (plug-in windows) for the [DXLog.net](https://dxlog.net) contest logger. They show decoded RTTY text from an external decoder, and IonoTTY's waterfall and spectrum. Click a callsign or a number to put it into the DXLog entry line.
 
@@ -21,7 +21,7 @@ All windows can be open at the same time.
 
 ## Features
 - **Click a callsign:** clears the entry line (Alt+W) and types the callsign.
-- **Click a number** (e.g. 015): replaces the field that currently has the cursor in DXLog.
+- **Click an exchange item** (`015`, `14`, `NY`…): goes into the field where the open contest wants it: serial number, zone, state/province, time… The report (599) stays. The ≡ menu shows the recognised contest.
 - **Ctrl+click any word:** replaces the current field with it (name, state, zone…).
 - **WAE / QTC:** words split at special characters (`599-015`, `1300-DL1ABC-015`). Shift+click a QTC line fills Time, Call and Serial in the DXLog QTC window. RTTY letters/figures errors are fixed (`1T4` → `154`).
 - **Callsign highlighting:** new call, already in the log, or not in MASTER.SCP (possible decoding error).
