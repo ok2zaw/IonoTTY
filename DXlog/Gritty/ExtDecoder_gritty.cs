@@ -297,6 +297,9 @@ namespace DXLog.net
                 try { System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + RawLogPath + "\""); } catch { }
             });
             m.Items.Add(new ToolStripSeparator());
+            var cn = new ToolStripMenuItem("Contest:") { Enabled = false };
+            m.Items.Add(cn);
+            m.Opening += (o, e) => cn.Text = "Contest: " + (IonoContest.Current(_cdata)?.Name ?? "not recognised");
             m.Items.Add("Clear window", null, (o, e) => ClearWindow());
             _rtb.ContextMenuStrip = m;
             _rtb.MouseWheel += (o, e) =>
@@ -1065,7 +1068,7 @@ namespace DXLog.net
                 else
                 {
                     string w = WordAt(text, idx);
-                    if (w.Length > 0) PutNumber(ToFigures(w));
+                    if (w.Length > 0) PutData(ToFigures(w));
                 }
                 return;
             }
@@ -1073,11 +1076,13 @@ namespace DXLog.net
             string word = WordAt(text, idx);
             if (word.Length == 0) return;
             if (NumRx.IsMatch(word))
-                PutNumber(word);
+                PutData(word);
             else if (FullCallRx.IsMatch(word))
                 PutCallToEntry(word);
             else if (ShiftNumRx.IsMatch(word))
-                PutNumber(ToFigures(word));
+                PutData(ToFigures(word));
+            else if (QtcTarget() == null)
+                PutData(word);                 // stát, provincie, jméno...: jen má-li je závod
         }
 
         // celé slovo mezi mezerami (pro Ctrl+klik)
@@ -1195,7 +1200,7 @@ namespace DXLog.net
             // před starou). Po vymazání nevadí.
             SelectCurrentField("{END}{BS 24}");
             SendKeys.SendWait(Escape(call));
-            _entry.CallWritten();
+            _entry.CallWritten(call);
         }
 
         [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "GetFocus")]
@@ -1212,17 +1217,20 @@ namespace DXLog.net
 
         private readonly IonoEntryField _entry = new IonoEntryField();
 
-        // Číslo spojení: z pole Callsign nebo RST nejdřív na další pole, jinde přepíše
-        // pole s kurzorem. V okně QTC vždy aktuální pole.
-        private void PutNumber(string number)
+        // Předaný údaj (číslo, zóna, stát...) do pole, kam podle závodu patří.
+        // V okně QTC vždy aktuální pole.
+        private void PutData(string data)
         {
-            if (_main == null || string.IsNullOrEmpty(number)) return;
+            if (_main == null || string.IsNullOrEmpty(data)) return;
             if (QtcTarget() == null)
             {
                 _main.Activate();
-                if (!_entry.GoToNumber(number, null)) { System.Media.SystemSounds.Beep.Play(); return; }
+                var res = _entry.GoTo(data, _cdata, _main, null);
+                if (res == IonoEntryField.Result.Failed || (res == IonoEntryField.Result.Ignored && IonoContest.AllDigits(data)))
+                    System.Media.SystemSounds.Beep.Play();
+                if (res != IonoEntryField.Result.Ready) return;
             }
-            PutToCurrentField(number);
+            PutToCurrentField(data);
         }
 
         // Přepíše obsah pole, ve kterém v DXlogu právě stojí kurzor.
