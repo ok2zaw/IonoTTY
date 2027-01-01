@@ -40,6 +40,7 @@ namespace DXLog.net
         private const int Unknown = -99;  // -1 Callsign, 0 první pole za RST, 1 druhé...
         private Spot _call, _last;        // pole poslední značky; kde jsme naposledy skončili
         private string _callText = "";
+        private Control _dumped;
         private bool _inPlace;            // všechna pole jsou jeden prvek na jednom místě
         private int _pos = Unknown;       // číslo pole _last
         private readonly Dictionary<Spot, int> _known = new Dictionary<Spot, int>();
@@ -123,6 +124,12 @@ namespace DXLog.net
             string call = CurrentCall(c, main);
             log?.Invoke("data " + word + " call " + call + " (" + IonoContest.Dxcc(call) + ") contest " +
                         (k == null ? "not recognised" : k.Name + " [" + k.File + "]") + ": focus " + Describe(c) + " = field " + PosOf(c));
+            if (log != null && c.C?.Parent != null && !ReferenceEquals(_dumped, c.C.Parent))
+            {
+                _dumped = c.C.Parent;            // jednou: co je na vstupním řádku
+                foreach (Control x in _dumped.Controls)
+                    log("    " + x.GetType().FullName + " '" + x.Name + "' " + x.Bounds + (x.Visible ? "" : " hidden") + " text '" + x.Text + "'");
+            }
             // kurzor v RST a klik na report: patří tam
             if (digits && IsReport(c) && ReportRx.IsMatch(word)) return Result.Ready;
             if (!string.Equals(call, _filledFor, StringComparison.OrdinalIgnoreCase)) { _filled.Clear(); _filledFor = call; }
