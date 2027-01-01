@@ -19,6 +19,8 @@ Open the file and click **Download raw file**.
 - **Band**: spectrum and waterfall of the whole 48 kHz; a click tunes.
 - DXLog: new windows *IonoTTY SDR* (control), *IonoTTY other VFO* (text) and
   *IonoTTY waterfall VFO B*.
+- Package updated 2027-01-01: DXLog text windows 1.7.0 and SDR windows 1.4.0, a clicked
+  exchange item goes into the field of the contest. `ionotty.exe` is the same.
 
 **Install**
 
@@ -33,7 +35,7 @@ Open the file and click **Download raw file**.
    work with it too; to go back, copy the release's DLLs there again and delete `DXLogExtSdr.dll`.
 
 Details: [docs/TRX-DUO.md](https://github.com/ok2zaw/IonoTTY/blob/TRX-DUO/docs/TRX-DUO.md).
-Source: branch [TRX-DUO](https://github.com/ok2zaw/IonoTTY/tree/TRX-DUO), commit `9761f05`, GPL-3.0.
+Source: branch [TRX-DUO](https://github.com/ok2zaw/IonoTTY/tree/TRX-DUO), commit `c03479b`, GPL-3.0.
 The inputs of the TRX-DUO need protection when you transmit near its antennas.
 
 ## Česky
@@ -44,6 +46,7 @@ z [windows/](../windows) nebo [macos/](../macos).
 **1.5.0-beta1** přijímá přímo z SDR **TRX-DUO** (jen Windows): dvě VFO, dvě antény,
 Stereo RX, dekódování obou VFO najednou (**A + B**), okno celého pásma a nová okna do DXLogu.
 Rozbal ji do nové složky, ostrá verze zůstane beze změny. Celý postup je v balíčku
-v souboru `CTI-ME.txt`.
+v souboru `CTI-ME.txt`. Od 1. 1. 2027 jsou v balíčku nová okna pro DXLog (textová 1.7.0, SDR 1.4.0),
+`ionotty.exe` je stejný.
 
 Otevři soubor zip a klikni na **Download raw file**.
