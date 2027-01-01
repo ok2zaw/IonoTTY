@@ -89,7 +89,8 @@ def jarts(rng, i, m):
 
 
 CONTESTS = [("cqww-rtty", "CQWWR.txt", cqww), ("arrl-roundup", "ARRL_RTTY.txt", arrl), ("cqwpx-rtty", "CQWPXR.txt", wpx),
-            ("bartg-hf", "BARTG_HF.txt", bartg), ("ea-rtty", "EA_RTTY.txt", ea), ("jarts", "JARTS.txt", jarts)]
+            ("bartg-hf", "BARTG_HF.txt", bartg), ("ea-rtty", "EA_RTTY.txt", ea), ("jarts", "JARTS.txt", jarts),
+            ("sartg-ww", "SARTG.txt", wpx)]
 
 
 def exchange(rng, call, ex, mixed):

@@ -31,6 +31,8 @@
     <Compile Include="..\Common\WorkedBands.cs" Link="Common\WorkedBands.cs" />
     <!-- sdílené: kurzor ve vstupním řádku před zápisem čísla -->
     <Compile Include="..\Common\EntryField.cs" Link="Common\EntryField.cs" />
+    <!-- sdílené: pole podle definice závodu -->
+    <Compile Include="..\Common\ContestFields.cs" Link="Common\ContestFields.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
