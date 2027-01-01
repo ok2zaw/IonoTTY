@@ -1,5 +1,10 @@
 # Changelog: DXLog decoder windows
 
+## 1.6.1
+
+- Fix: clicking a serial number right after a callsign overwrote the callsign, or went into the RST field. If the DXLog cursor is in the Call or RST field, the window now moves to the next field first (Space, which skips RST in DXLog). In any other field the number replaces what is there, as before. A clicked `599` still goes into RST when the cursor is there. If the cursor can't be moved out of Call, the window only beeps and leaves the callsign alone.
+- All text windows (IonoTTY, UDP A/B, GRITTY; GRITTY DLL 1.2.3).
+
 ## Waterfall window 1.0.0 (2026-12-31)
 
 - New window *IonoTTY waterfall* in a DLL of its own, `DXLogExtWaterfall.dll`: IonoTTY's waterfall, spectrum or both, over UDP port 52064. The text windows are unchanged. Needs IonoTTY 1.4.0 or newer.

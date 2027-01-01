@@ -1065,7 +1065,7 @@ namespace DXLog.net
                 else
                 {
                     string w = WordAt(text, idx);
-                    if (w.Length > 0) PutToCurrentField(ToFigures(w));
+                    if (w.Length > 0) PutNumber(ToFigures(w));
                 }
                 return;
             }
@@ -1073,11 +1073,11 @@ namespace DXLog.net
             string word = WordAt(text, idx);
             if (word.Length == 0) return;
             if (NumRx.IsMatch(word))
-                PutToCurrentField(word);
+                PutNumber(word);
             else if (FullCallRx.IsMatch(word))
                 PutCallToEntry(word);
             else if (ShiftNumRx.IsMatch(word))
-                PutToCurrentField(ToFigures(word));
+                PutNumber(ToFigures(word));
         }
 
         // celé slovo mezi mezerami (pro Ctrl+klik)
@@ -1195,6 +1195,7 @@ namespace DXLog.net
             // před starou). Po vymazání nevadí.
             SelectCurrentField("{END}{BS 24}");
             SendKeys.SendWait(Escape(call));
+            _entry.CallWritten();
         }
 
         [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "GetFocus")]
@@ -1207,6 +1208,21 @@ namespace DXLog.net
             var tb = Control.FromHandle(GetFocusHwnd()) as TextBoxBase;
             if (tb != null) tb.SelectAll();
             else SendKeys.SendWait(fallbackKeys);
+        }
+
+        private readonly IonoEntryField _entry = new IonoEntryField();
+
+        // Číslo spojení: z pole Callsign nebo RST nejdřív na další pole, jinde přepíše
+        // pole s kurzorem. V okně QTC vždy aktuální pole.
+        private void PutNumber(string number)
+        {
+            if (_main == null || string.IsNullOrEmpty(number)) return;
+            if (QtcTarget() == null)
+            {
+                _main.Activate();
+                if (!_entry.GoToNumber(number, null)) { System.Media.SystemSounds.Beep.Play(); return; }
+            }
+            PutToCurrentField(number);
         }
 
         // Přepíše obsah pole, ve kterém v DXlogu právě stojí kurzor.
