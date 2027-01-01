@@ -1,9 +1,13 @@
 # Changelog: DXLog decoder windows
 
-## 1.6.1
+## 1.7.0
 
-- Fix: clicking a serial number right after a callsign overwrote the callsign, or went into the RST field. If the DXLog cursor is in the Call or RST field, the window now moves to the next field first (Space, which skips RST in DXLog). In any other field the number replaces what is there, as before. A clicked `599` still goes into RST when the cursor is there. If the cursor can't be moved out of Call, the window only beeps and leaves the callsign alone.
-- All text windows (IonoTTY, UDP A/B, GRITTY; GRITTY DLL 1.2.3).
+- A clicked item goes into the field where the contest wants it. The window reads the definition file of the open contest (the same text file DXLog uses: fields, types, lengths, conditions per country). Zone and state/province in CQ WW RTTY, state/province or serial in the ARRL RTTY Roundup, serial in CQ WPX and SARTG, serial and time in BARTG, and so on. Click the callsign first, then each item in any order; a second click of the same kind corrects the field.
+- States, provinces and names now need only a plain click. A word the contest does not use (`TEST`, a state from a DX station) does nothing; a number it does not use only beeps. Ctrl+click still writes any word into the current field.
+- The settings menu (≡) shows the recognised contest. If it says *not recognised*, a number goes into the first field after RST, and a US state or Canadian province next to it.
+- Fix: clicking a number right after a callsign overwrote the callsign, or went into the RST field. The window moves with Space, which skips RST in DXLog. A clicked `599` still goes into RST when the cursor is there. If the field can't be reached, the window only beeps.
+- QTC clicks are unchanged.
+- All text windows (IonoTTY, UDP A/B, GRITTY; GRITTY DLL 1.3.0).
 
 ## Waterfall window 1.0.0 (2026-12-31)
 

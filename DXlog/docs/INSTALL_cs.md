@@ -74,7 +74,7 @@ Okna **IonoTTY UDP A** a **B** fungují stejně jako okno IonoTTY, každé má v
 | Akce | Výsledek |
 |---|---|
 | **Klik na značku** | Vymaže vstupní řádek (Alt+W) a zapíše značku. |
-| **Klik na číslo** (např. `015`) | Zapíše číslo spojení. Stojí-li kurzor v poli značky nebo RST, skočí nejdřív na další pole; jinak přepíše pole s kurzorem (číslo spojení, zóna…). |
+| **Klik na předaný údaj** (`015`, `14`, `NY`…) | Zapíše údaj do pole, kam v otevřeném závodě patří (číslo, zóna, stát/provincie, čas…). Rozpoznaný závod ukazuje menu ≡. |
 | **Ctrl+klik na libovolné slovo** | Přepíše aktuální pole tímto slovem (jméno, stát…). |
 | **Klik na číslo s chybou** (např. `1T4`) | Opraví chybu přeřazení písmena/číslice v RTTY (QWERTYUIOP = 1234567890) a zapíše `154` do aktuálního pole. |
 | **Shift+klik na řádek QTC** | Vyplní Time, Call a Serial v okně QTC v DXlogu (WAE), viz níže. |
