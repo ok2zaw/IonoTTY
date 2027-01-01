@@ -1,35 +1,13 @@
 # Changelog: DXLog decoder windows
 
-## SDR windows 1.3.1 (branch TRX-DUO)
+## 1.7.0
 
-- *IonoTTY other VFO*: a clicked serial number moves from the Call or RST field to the next field, as in text windows 1.6.1.
-
-## SDR windows 1.3.0 (branch TRX-DUO)
-
-- *IonoTTY SDR*: a stereo gain bar for each VFO, also the one not in use (IonoTTY's *A + B* on, that VFO left in Stereo).
-
-## SDR windows 1.2.0, waterfall windows 1.1.1 (branch TRX-DUO)
-
-- *IonoTTY SDR*: a LED bar with the gain of Stereo RX, + or −, and its value. What the VFOs follow is chosen in IonoTTY only; the window is one row lower.
-- *IonoTTY other VFO* and the waterfall windows: a label in colour, VFO A blue, VFO B green.
-
-## Waterfall windows 1.1.0 (branch TRX-DUO)
-
-- Second window *IonoTTY waterfall VFO B* (UDP port 52069, ini `ExtWaterfallB.ini`) in the same `DXLogExtWaterfall.dll`: the SDR's VFO B while IonoTTY receives both (*A + B*). *IonoTTY waterfall* then stays on VFO A. The VFO is named in the corner.
-
-## SDR windows 1.1.0 (branch TRX-DUO)
-
-- New window *IonoTTY other VFO* (UDP 52068) in the same `DXLogExtSdr.dll`: the text of the VFO that IonoTTY's main decoders are not on. A click on a call changes DXLog to that VFO's radio and enters the call there. Turned on in IonoTTY (*A + B*) or in the right-click menu of *IonoTTY SDR*.
-
-## SDR window 1.0.0 (branch TRX-DUO)
-
-- New window *IonoTTY SDR* in a DLL of its own, `DXLogExtSdr.dll`: VFO A / B, Stereo A / B, antenna and frequency of the TRX-DUO in IonoTTY, which can follow DXLog's radio 1 / 2 (SO2V: VFO A / B). Needs IonoTTY from the branch TRX-DUO.
-- Changing the radio in use in DXLog changes VFO A / B with it, each VFO as it was left (one antenna or Stereo); can be turned off in the right-click menu.
-
-## 1.6.1
-
-- Fix: clicking a serial number right after a callsign overwrote the callsign, or went into the RST field. If the DXLog cursor is in the Call or RST field, the window now moves to the next field first (Space, which skips RST in DXLog). In any other field the number replaces what is there, as before. A clicked `599` still goes into RST when the cursor is there. If the cursor can't be moved out of Call, the window only beeps and leaves the callsign alone.
-- All text windows (IonoTTY, UDP A/B, GRITTY; GRITTY DLL 1.2.3).
+- A clicked item goes into the field where the contest wants it. The window reads the definition file of the open contest (the same text file DXLog uses: fields, types, lengths, conditions per country). Zone and state/province in CQ WW RTTY, state/province or serial in the ARRL RTTY Roundup, serial in CQ WPX and SARTG, serial and time in BARTG, and so on. Click the callsign first, then each item in any order; a second click of the same kind corrects the field.
+- States, provinces and names now need only a plain click. A word the contest does not use (`TEST`, a state from a DX station) does nothing; a number it does not use only beeps. Ctrl+click still writes any word into the current field.
+- The settings menu (≡) shows the recognised contest. If it says *not recognised*, a number goes into the first field after RST, and a US state or Canadian province next to it.
+- Fix: clicking a number right after a callsign overwrote the callsign, or went into the RST field. The window moves with Space, which skips RST in DXLog. A clicked `599` still goes into RST when the cursor is there. If the field can't be reached, the window only beeps.
+- QTC clicks are unchanged.
+- All text windows (IonoTTY, UDP A/B, GRITTY; GRITTY DLL 1.3.0).
 
 ## Waterfall window 1.0.0 (2026-12-31)
 

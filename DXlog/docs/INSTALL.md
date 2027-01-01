@@ -74,7 +74,7 @@ The windows **IonoTTY UDP A** and **B** work exactly like the IonoTTY window, ea
 | Action | Result |
 |---|---|
 | **Click a callsign** | Clears the entry line (Alt+W) and types the callsign. |
-| **Click a number** (e.g. `015`) | Enters the serial number. If the cursor is in the Call or RST field, it first moves to the next field; otherwise it replaces the field with the cursor (serial number, zone…). |
+| **Click an exchange item** (`015`, `14`, `NY`…) | Enters it in the field where the open contest wants it (serial number, zone, state/province, time…). The ≡ menu shows the recognised contest. |
 | **Ctrl+click any word** | Replaces the current field with that word (name, state…). |
 | **Click a number with a typo** (e.g. `1T4`) | Fixes RTTY letters/figures errors (QWERTYUIOP = 1234567890) and fills the current field: `154`. |
 | **Shift+click a QTC line** | Fills Time, Call and Serial in the DXLog QTC window (WAE), see below. |
