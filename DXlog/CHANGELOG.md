@@ -25,6 +25,7 @@
 
 - New window *IonoTTY SDR* in a DLL of its own, `DXLogExtSdr.dll`: VFO A / B, Stereo A / B, antenna and frequency of the TRX-DUO in IonoTTY, which can follow DXLog's radio 1 / 2 (SO2V: VFO A / B). Needs IonoTTY from the branch TRX-DUO.
 - Changing the radio in use in DXLog changes VFO A / B with it, each VFO as it was left (one antenna or Stereo); can be turned off in the right-click menu.
+
 ## 1.6.1
 
 - Fix: clicking a serial number right after a callsign overwrote the callsign, or went into the RST field. If the DXLog cursor is in the Call or RST field, the window now moves to the next field first (Space, which skips RST in DXLog). In any other field the number replaces what is there, as before. A clicked `599` still goes into RST when the cursor is there. If the cursor can't be moved out of Call, the window only beeps and leaves the callsign alone.
