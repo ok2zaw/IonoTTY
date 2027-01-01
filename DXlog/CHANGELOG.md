@@ -1,11 +1,12 @@
 # Changelog: DXLog decoder windows
 
-## 1.7.0
+## 1.7.0 (2027-01-01)
 
 - A clicked item goes into the field where the contest wants it. The window reads the definition file of the open contest (the same text file DXLog uses: fields, types, lengths, conditions per country). Zone and state/province in CQ WW RTTY, state/province or serial in the ARRL RTTY Roundup, serial in CQ WPX and SARTG, serial and time in BARTG, and so on. Click the callsign first, then each item in any order; a second click of the same kind corrects the field.
-- States, provinces and names now need only a plain click. A word the contest does not use (`TEST`, a state from a DX station) does nothing; a number it does not use only beeps. Ctrl+click still writes any word into the current field.
-- The settings menu (≡) shows the recognised contest. If it says *not recognised*, a number goes into the first field after RST, and a US state or Canadian province next to it.
-- Fix: clicking a number right after a callsign overwrote the callsign, or went into the RST field. The window moves with Space, which skips RST in DXLog. A clicked `599` still goes into RST when the cursor is there. If the field can't be reached, the window only beeps.
+- States, provinces and names now need only a plain click. A word the contest does not use (`TEST`, a state from a DX station) does nothing; a number it does not use only beeps. Ctrl+click still writes any word into the field with the cursor.
+- The settings menu (≡) shows the recognised contest. If it says *not recognised*, a number goes into the Rcvd field, and a US state or Canadian province there or into the next one.
+- Fix: clicking a number right after a callsign overwrote the callsign or the report. DXLog keeps the report and the received exchange in one field (`599 ON`): the report now stays and the item is written after it, replacing an older or prefilled one. Ctrl+click keeps the report too.
+- With `qtclog=1` the log lists the DXLog entry fields, the recognised contest and what was written.
 - QTC clicks are unchanged.
 - All text windows (IonoTTY, UDP A/B, GRITTY; GRITTY DLL 1.3.0).
 

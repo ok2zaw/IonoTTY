@@ -165,8 +165,9 @@ callsign or a number in the text to put it into the DXLog entry line.
 | IonoTTY waterfall | spectrum from IonoTTY over UDP `127.0.0.1:52064` | `DXLogExtWaterfall.dll` |
 
 - **Click a callsign:** clears the entry line (Alt+W) and types the call.
-  **Click a number:** replaces the current field. **Ctrl+click** any word
-  puts it into the current field.
+  **Click a serial number, zone, state…:** goes into the field where the open
+  contest wants it (windows 1.7.0). **Ctrl+click** any word puts it into the
+  field with the cursor.
 - **Callsign highlighting:** blue = new, gray = already in the log,
   orange = not in MASTER.SCP (probably a decoding error).
 - Colours, font and MASTER.SCP path in the right-click menu; settings in
@@ -533,6 +534,9 @@ shipped with the EXE).
 
 ## Changelog
 
+- **DXLog windows 1.7.0** (IonoTTY stays 1.4.0): a clicked serial number, zone,
+  state/province or time goes into the field where the open contest wants it,
+  after the report. Before, a number could overwrite the callsign or the 599.
 - **1.4.0:** waterfall and spectrum in DXLog: IonoTTY sends its spectrum to
   the new DXLog window *IonoTTY waterfall* (`DXLogExtWaterfall.dll`) on a UDP
   port of its own (Settings → DXLog waterfall, default 52064, on). DXLog text
