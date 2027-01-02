@@ -7,6 +7,7 @@ release from [windows/](../windows) or [macos/](../macos).
 | File | What is new |
 |---|---|
 | [ionotty-1.5.0-beta1-win64.zip](ionotty-1.5.0-beta1-win64.zip) | receives straight from the SDR **TRX-DUO** (Windows only) |
+| [start.sh](start.sh) | for the SD card of the TRX-DUO: inputs IN1 and IN2 for both VFOs (the same file is in the package) |
 
 Open the file and click **Download raw file**.
 
@@ -27,7 +28,8 @@ Open the file and click **Download raw file**.
 1. SD card of the TRX-DUO: Pavel Demin's image
    `red-pitaya-alpine-3.22-armv7-20251012.zip` from his
    [red-pitaya-notes releases](https://github.com/pavel-demin/red-pitaya-notes/releases/tag/20251012),
-   and `SD-card/start.sh` from this package to the top of the card.
+   and [start.sh](start.sh) (in the package: `SD-card/start.sh`) to the top of the card.
+   If you edit it, keep the Unix line ends (LF).
 2. Unpack `ionotty.exe` to a **new folder**, the release stays as it is.
 3. *Settings → Receive from: SDR (TRX-DUO, HPSDR)*, then *SDR…*.
 4. DXLog: close it, copy the DLLs from `DXLog` to `%APPDATA%\DXLog.net\CustomForms`,
@@ -49,4 +51,7 @@ Rozbal ji do nové složky, ostrá verze zůstane beze změny. Celý postup je v
 v souboru `CTI-ME.txt`. Od 1. 1. 2027 jsou v balíčku nová okna pro DXLog (textová 1.7.0, SDR 1.4.0),
 `ionotty.exe` je stejný.
 
-Otevři soubor zip a klikni na **Download raw file**.
+Soubor [start.sh](start.sh) patří do kořene SD karty v TRX-DUO (stejný je i v balíčku ve složce `SD-card`).
+Pokud ho budeš upravovat, zachovej unixové konce řádků (LF).
+
+Otevři soubor, který chceš stáhnout, a klikni na **Download raw file**.
